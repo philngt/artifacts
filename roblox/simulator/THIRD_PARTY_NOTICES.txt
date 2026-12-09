@@ -1,0 +1,13 @@
+Roblox Hub Simulator: browser runtime notices
+
+Wasmoon 1.16.0 — MIT
+https://github.com/ceifa/wasmoon
+Distributed files: vendor/wasmoon.js, vendor/glue.wasm
+Full Wasmoon license: vendor/WASMOON-LICENSE.txt
+
+Lua 5.4 (embedded by Wasmoon) — MIT
+https://www.lua.org/license.html
+Full Lua license: vendor/LUA-LICENSE.txt
+
+All browser runtime code and WASM are hosted beside this page.
+This fixture simulator does not connect to Roblox services.

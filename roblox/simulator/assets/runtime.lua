@@ -1,0 +1,509 @@
+-- Deterministic Roblox API subset for the repository's real hub bundle.
+-- This is a local fixture engine, not a Roblox client or server implementation.
+local M = {}
+local hostDebug, hostDate = debug, os.date
+local unpack = table.unpack
+local function array(t) return setmetatable(t or {}, {__jsonKind = 'array'}) end
+local function finite(n) return type(n) == 'number' and n == n and n ~= math.huge and n ~= -math.huge end
+local function jsonString(s)
+    return '"' .. tostring(s):gsub('[%z\1-\31\\"]', function(c)
+        local escapes = {['"']='\\"', ['\\']='\\\\', ['\n']='\\n', ['\r']='\\r', ['\t']='\\t'}
+        return escapes[c] or string.format('\\u%04x', string.byte(c))
+    end) .. '"'
+end
+function M.encode(value)
+    local seen = {}
+    local function encode(v)
+        local kind = type(v)
+        if kind == 'nil' then return 'null' end
+        if kind == 'boolean' then return v and 'true' or 'false' end
+        if kind == 'number' then return finite(v) and string.format('%.15g', v) or 'null' end
+        if kind == 'string' then return jsonString(v) end
+        assert(kind == 'table', 'Cannot serialize ' .. kind)
+        assert(not seen[v], 'Cannot serialize cyclic data'); seen[v] = true
+        local parts, isArray = {}, getmetatable(v) and getmetatable(v).__jsonKind == 'array'
+        if isArray then for i = 1, #v do parts[#parts+1] = encode(v[i]) end
+        else
+            local keys = {}; for key in pairs(v) do keys[#keys+1] = tostring(key) end; table.sort(keys)
+            for _, key in ipairs(keys) do parts[#parts+1] = jsonString(key) .. ':' .. encode(v[key]) end
+        end
+        seen[v] = nil
+        return (isArray and '[' or '{') .. table.concat(parts, ',') .. (isArray and ']' or '}')
+    end
+    return encode(value)
+end
+local function shallow(t) local r = {}; for k,v in pairs(t or {}) do r[k]=v end; return r end
+local function clamp(v,low,high) return math.max(low,math.min(high,v)) end
+local function rect(x,y,w,h) return {x=x,y=y,width=math.max(0,w),height=math.max(0,h)} end
+local function intersect(a,b)
+    local x,y=math.max(a.x,b.x),math.max(a.y,b.y)
+    return rect(x,y,math.min(a.x+a.width,b.x+b.width)-x,math.min(a.y+a.height,b.y+b.height)-y)
+end
+local function contains(r,x,y) return r.width>0 and r.height>0 and x>=r.x and y>=r.y and x<r.x+r.width and y<r.y+r.height end
+local vecMeta = {}
+local function vector(x,y,z) return setmetatable({X=x or 0,Y=y or 0,Z=z or 0},vecMeta) end
+vecMeta.__add=function(a,b)return vector(a.X+b.X,a.Y+b.Y,a.Z+b.Z)end
+vecMeta.__sub=function(a,b)return vector(a.X-b.X,a.Y-b.Y,a.Z-b.Z)end
+vecMeta.__mul=function(a,b) if type(a)=='number' then a,b=b,a end; return vector(a.X*b,a.Y*b,a.Z*b) end
+vecMeta.__index=function(v,k)if k=='Magnitude' then return math.sqrt(v.X*v.X+v.Y*v.Y+v.Z*v.Z)end end
+local function udim2(xs,x,ys,y)return {X={Scale=xs or 0,Offset=x or 0},Y={Scale=ys or 0,Offset=y or 0}}end
+local function cf(x,y,z)
+    local p=type(x)=='table' and vector(x.X,x.Y,x.Z) or vector(x,y,z)
+    return {Position=p,X=p.X,Y=p.Y,Z=p.Z}
+end
+local function color(r,g,b)return {R=r or 0,G=g or 0,B=b or 0}end
+local function hex(c) c=c or color(1,1,1);return string.format('#%02x%02x%02x',math.floor(clamp(c.R,0,1)*255+.5),math.floor(clamp(c.G,0,1)*255+.5),math.floor(clamp(c.B,0,1)*255+.5))end
+local inheritance={TextButton='GuiButton',ImageButton='GuiButton',GuiButton='GuiObject',Frame='GuiObject',ScrollingFrame='GuiObject',TextLabel='GuiObject',ImageLabel='GuiObject',TextBox='GuiObject',GuiObject='GuiBase2d',ScreenGui='LayerCollector',LayerCollector='GuiBase2d',Part='BasePart',MeshPart='BasePart',BasePart='PVInstance',Model='PVInstance',Workspace='Model',Tool='BackpackItem'}
+local eventNames={Activated=true,MouseButton1Click=true,InputBegan=true,InputChanged=true,InputEnded=true,Destroying=true,Idled=true,DescendantAdded=true,DescendantRemoving=true,ChildAdded=true,ChildRemoved=true,AncestryChanged=true,Changed=true,CharacterAdded=true,CharacterRemoving=true,Heartbeat=true,RenderStepped=true,Loaded=true,Triggered=true}
+
+function M.new(options)
+    options=options or {}
+    local sim={now=0,scenario=options.scenario or 'samurai',width=options.width or 1000,height=options.height or 650,events=array(),seq=0,jobs={},signals={},instances={},liveInstances=0,nextId=0,clipboard='',lastError=nil,layoutDirty=true,layout={},pointer=nil}
+    assert(sim.scenario=='samurai' or sim.scenario=='sasp' or sim.scenario=='unsupported','Unknown scenario')
+    sim.placeId=sim.scenario=='samurai' and 120076752101491 or (sim.scenario=='sasp' and 74183246285569 or 999999)
+    sim.capabilities={getconnections=true,fireproximityprompt=true,firesignal=true,virtualUser=true,clipboard=true,taskCancel=true}
+    for k,v in pairs(options.capabilities or {}) do if sim.capabilities[k]~=nil then sim.capabilities[k]=v==true end end
+    sim.controls={level=90,requiredLevel=100,readable=true,openerMode='normal',openerDelay=1}
+    for k,v in pairs(options.controls or {})do sim.controls[k]=v end
+    sim.metrics={rebirths=0,paidActions=0,afkDown=0,afkUp=0,toolActivations=0,popupOpens=0,prompts={}}
+    sim.worldObjects={}
+    function sim:event(kind,message)
+        self.seq=self.seq+1
+        self.events[#self.events+1]={seq=self.seq,time=self.now,kind=kind,message=tostring(message):sub(1,1500)}
+        while #self.events>250 do table.remove(self.events,1)end
+    end
+    local function enqueue(callback,args,delay)
+        local active=0;for _,job in ipairs(sim.jobs)do if not job.cancelled and coroutine.status(job.co)~='dead'then active=active+1 end end
+        assert(active<2000,'Simulator task limit reached')
+        local co=type(callback)=='thread' and callback or coroutine.create(function()return callback(unpack(args or {}))end)
+        sim.jobs[#sim.jobs+1]={co=co,wake=sim.now+(delay or 0),serial=#sim.jobs+1}
+        return co
+    end
+    local function pruneSignals()
+        -- Keep callbacks that may still run or reconnect through a live owner.
+        -- Disconnected callbacks must not root entire stopped module sessions.
+        local retained={}
+        for _,s in ipairs(sim.signals)do
+            if s.owner and s.owner._destroyed then
+                s.connections={}
+            else
+                local connected={}
+                for _,c in ipairs(s.connections)do if c.Connected then connected[#connected+1]=c end end
+                s.connections=connected
+                retained[#retained+1]=s
+            end
+        end
+        sim.signals=retained
+    end
+    function sim:advance(seconds)
+        assert(finite(seconds) and seconds>=0 and seconds<=300,'Advance must be between 0 and 300 seconds')
+        local untilTime=self.now+seconds
+        for _=1,20000 do
+            local selected
+            for _,job in ipairs(self.jobs) do
+                if not job.cancelled and coroutine.status(job.co)~='dead' and job.wake<=untilTime and (not selected or job.wake<selected.wake)then selected=job end
+            end
+            if not selected then
+                self.now=untilTime
+                local retained={};for _,job in ipairs(self.jobs)do if not job.cancelled and coroutine.status(job.co)~='dead'then retained[#retained+1]=job end end;self.jobs=retained
+                pruneSignals()
+                return
+            end
+            self.now=selected.wake
+            local ticks=0
+            hostDebug.sethook(selected.co,function()ticks=ticks+1;if ticks>100 then error('Simulator instruction budget exceeded',0)end end,'',10000)
+            local ok,delay=coroutine.resume(selected.co)
+            hostDebug.sethook(selected.co)
+            if not ok then
+                selected.cancelled=true;self.lastError=tostring(delay);self:event('runtime.error',delay)
+            elseif coroutine.status(selected.co)~='dead' then
+                selected.wake=self.now+math.max(finite(delay) and delay or .01,.001)
+            end
+        end
+        error('Simulator scheduler work limit exceeded')
+    end
+    local function signal(owner,name)
+        local s={connections={},owner=owner,name=name}
+        sim.signals[#sim.signals+1]=s
+        function s:Connect(callback)
+            assert(type(callback)=='function','Signal callback must be a function')
+            local c={Connected=true,Enabled=true,LuaConnection=true,ForeignState=false,Function=callback}
+            function c:Disconnect()self.Connected=false;self.Enabled=false end
+            function c:Disable()self.Enabled=false end
+            function c:Enable()if self.Connected then self.Enabled=true end end
+            self.connections[#self.connections+1]=c;return c
+        end
+        function s:Once(callback)local c;c=self:Connect(function(...)c:Disconnect();return callback(...)end);return c end
+        function s:Emit(...)
+            local args={...}
+            for _,c in ipairs({unpack(self.connections)})do if c.Connected and c.Enabled then enqueue(c.Function,args,0)end end
+        end
+        function s:Wait()
+            local result,done
+            local c=self:Connect(function(...)result={...};done=true end)
+            while not done do coroutine.yield(.01)end;c:Disconnect();return unpack(result)
+        end
+        return s
+    end
+    local methods={}
+    function methods:IsA(class)
+        if class=='Instance'then return true end
+        local current=self._class
+        while current do if current==class then return true end;current=inheritance[current]end
+        return false
+    end
+    function methods:GetChildren()return {unpack(self._children)}end
+    function methods:GetDescendants()
+        local result={};local function visit(node)for _,c in ipairs(node._children)do result[#result+1]=c;assert(#result<=5000,'Instance limit reached');visit(c)end end;visit(self);return result
+    end
+    function methods:FindFirstChild(name,recursive)
+        for _,c in ipairs(self._children)do if c.Name==name then return c end end
+        if recursive then for _,c in ipairs(self._children)do local found=c:FindFirstChild(name,true);if found then return found end end end
+    end
+    function methods:WaitForChild(name,timeout)
+        local began=sim.now;local found=self:FindFirstChild(name)
+        while not found and sim.now-began<(timeout or 20) do coroutine.yield(.05);found=self:FindFirstChild(name)end
+        return found
+    end
+    function methods:FindFirstChildOfClass(class)for _,c in ipairs(self._children)do if c.ClassName==class then return c end end end
+    function methods:FindFirstChildWhichIsA(class,recursive)
+        for _,c in ipairs(self._children)do if c:IsA(class)then return c end end
+        if recursive then for _,c in ipairs(self._children)do local found=c:FindFirstChildWhichIsA(class,true);if found then return found end end end
+    end
+    function methods:IsDescendantOf(parent)local p=self.Parent;while p do if p==parent then return true end;p=p.Parent end;return false end
+    function methods:GetFullName()local names,node={},self;while node do table.insert(names,1,node.Name);node=node.Parent end;return table.concat(names,'.')end
+    function methods:GetAttribute(name)return self._attributes[name]end
+    function methods:SetAttribute(name,value)self._attributes[name]=value end
+    function methods:GetPropertyChangedSignal(name)
+        self._properties[name]=self._properties[name] or signal(self,name);return self._properties[name]
+    end
+    function methods:Destroy()
+        if self._destroyed or self._destroying then return end
+        self._destroying=true
+        -- Destroying listeners run immediately, as lifecycle cleanup must precede deletion.
+        for _,c in ipairs({unpack(self.Destroying.connections)})do if c.Connected and c.Enabled then local ok,err=pcall(c.Function);if not ok then sim:event('runtime.error',err)end end end
+        for _,c in ipairs(self:GetChildren())do c:Destroy()end
+        self.Parent=nil;self._destroyed=true
+        sim.instances[self._id]=nil
+        sim.liveInstances=sim.liveInstances-1
+        for _,s in pairs(self._events)do for _,c in ipairs(s.connections)do c:Disconnect()end end
+        for _,s in pairs(self._properties)do for _,c in ipairs(s.connections)do c:Disconnect()end end
+        sim.layoutDirty=true
+    end
+    function methods:GetGuiObjectsAtPosition(x,y)return sim:hits(x,y)end
+    function methods:Activate()
+        assert(self:IsA('Tool'),'Activate is only implemented for Tool')
+        sim.metrics.toolActivations=sim.metrics.toolActivations+1
+        sim:event('fixture.tool','Equipped tool activated (simulated)')
+        local target,dist
+        for _,entry in ipairs(sim.worldObjects)do if entry.kind=='npc' or entry.kind=='boss'then
+            local h=entry.object:FindFirstChildOfClass('Humanoid');local part=entry.object.PrimaryPart
+            local d=(part.Position-sim.characterRoot.Position).Magnitude
+            if h.Health>0 and (not dist or d<dist)then target,dist=entry,d end
+        end end
+        if target and dist<=12 then local h=target.object:FindFirstChildOfClass('Humanoid');h.Health=math.max(0,h.Health-10)end
+    end
+    local function instance(class)
+        assert(sim.liveInstances<5000,'Simulator live instance limit reached')
+        sim.nextId=sim.nextId+1;sim.liveInstances=sim.liveInstances+1
+        local o={_id='i'..sim.nextId,_order=sim.nextId,_class=class,_props={Name=class,Visible=true,Enabled=true,Text='',Size=udim2(0,100,0,100),Position=udim2(),AnchorPoint=vector(),BackgroundColor3=color(.64,.64,.64),BackgroundTransparency=0,TextColor3=color(0,0,0),TextSize=14,ZIndex=1,DisplayOrder=0,LayoutOrder=0,CanvasPosition=vector(),CanvasSize=udim2(),Active=false},_children={},_events={},_properties={},_attributes={},_destroyed=false}
+        sim.instances[o._id]=o
+        if class=='ScreenGui'then o._props.BackgroundTransparency=1 end
+        if class=='ProximityPrompt'then o._props.ActionText='Interact';o._props.ObjectText='Object';o._props.MaxActivationDistance=10 end
+        if class=='Humanoid'then o._props.Health=100 end
+        if class=='Part' or class=='MeshPart'then o._props.Position=vector();o._props.CFrame=cf()end
+        return setmetatable(o,{
+            __index=function(t,key)
+                if key=='ClassName'then return t._class end
+                if key=='Parent'then return rawget(t,'_parent')end
+                if key=='AbsolutePosition' or key=='AbsoluteSize'then
+                    sim:layoutGui();local r=sim.layout[t._id];r=r and r.rect or rect(0,0,0,0)
+                    return key=='AbsolutePosition' and vector(r.x,r.y) or vector(r.width,r.height)
+                end
+                if methods[key]then return methods[key]end
+                if eventNames[key]then t._events[key]=t._events[key] or signal(t,key);return t._events[key]end
+                local value=t._props[key];if value~=nil then return value end
+                return methods.FindFirstChild(t,key)
+            end,
+            __newindex=function(t,key,value)
+                if key:sub(1,1)=='_'then rawset(t,key,value);return end
+                if key=='Parent'then
+                    local old=rawget(t,'_parent');if old==value then return end
+                    if value then assert(not value._destroyed,'Cannot parent into destroyed Instance');assert(value~=t and not value:IsDescendantOf(t),'Parent cycle')end
+                    if old then for i,c in ipairs(old._children)do if c==t then table.remove(old._children,i);break end end;old.ChildRemoved:Emit(t)end
+                    rawset(t,'_parent',value)
+                    if value then value._children[#value._children+1]=t;value.ChildAdded:Emit(t);local ancestor=value;while ancestor do ancestor.DescendantAdded:Emit(t);ancestor=ancestor.Parent end end
+                    t.AncestryChanged:Emit(t,value)
+                else
+                    local old=t._props[key];t._props[key]=value
+                    if key=='CFrame'and t:IsA('BasePart')then t._props.Position=value.Position or vector(value.X,value.Y,value.Z)
+                    elseif key=='Position'and t:IsA('BasePart')then t._props.CFrame=cf(value)end
+                    if old~=value then if t._properties[key]then t._properties[key]:Emit()end;if t._events.Changed then t._events.Changed:Emit(key)end end
+                end
+                sim.layoutDirty=true
+            end,
+        })
+    end
+    sim.instance=instance
+    local function make(class,name,parent,props)local o=instance(class);o.Name=name or class;for k,v in pairs(props or {})do o[k]=v end;o.Parent=parent;return o end
+    local function size(w,h)return udim2(0,w,0,h)end
+    local function pos(x,y)return udim2(0,x,0,y)end
+    local player=make('Player','SimulatorPlayer',nil,{UserId=123456789,DisplayName='Simulator Player'})
+    local pg=make('PlayerGui','PlayerGui',player)
+    local workspace=make('Workspace','Workspace')
+    workspace.CurrentCamera=make('Camera','Camera',workspace,{ViewportSize=vector(sim.width,sim.height),CFrame=cf()})
+    local uis=make('UserInputService','UserInputService',nil,{TouchEnabled=true,MouseEnabled=true})
+    sim.player,sim.pg,sim.workspace,sim.uis=player,pg,workspace,uis
+    local executor,globals={},{}
+    sim.executor,sim.globals=executor,globals
+    local enum=setmetatable({},{__index=function(t,k)local values=setmetatable({},{__index=function(v,n)local e=k..'.'..n;rawset(v,n,e);return e end});rawset(t,k,values);return values end})
+    local safeTable=shallow(table);safeTable.find=function(t,v)for i,x in ipairs(t)do if x==v then return i end end end;safeTable.clear=function(t)for k in pairs(t)do t[k]=nil end end
+    local safeMath=shallow(math);safeMath.clamp=clamp
+    local E={_G=globals,assert=assert,error=error,ipairs=ipairs,pairs=pairs,next=next,pcall=pcall,xpcall=xpcall,select=select,tonumber=tonumber,tostring=tostring,type=type,rawequal=rawequal,rawget=rawget,rawset=rawset,setmetatable=setmetatable,getmetatable=getmetatable,table=safeTable,string=shallow(string),math=safeMath,coroutine=shallow(coroutine),utf8=shallow(utf8)}
+    E.Instance={new=instance};E.Enum=enum;E.UDim2={new=udim2,fromOffset=function(x,y)return size(x,y)end,fromScale=function(x,y)return udim2(x,0,y,0)end};E.UDim={new=function(s,o)return {Scale=s,Offset=o}end};E.Vector2={new=vector};E.Vector3={new=vector};E.CFrame={new=cf};E.Color3={new=color,fromRGB=function(r,g,b)return color(r/255,g/255,b/255)end}
+    -- A fixed UTC epoch makes recorded sessions replay byte-for-byte.
+    E.os={clock=function()return sim.now end,date=function(format,timestamp)
+        format=format or '!%c';if format:sub(1,1)~='!'then format='!'..format end
+        return hostDate(format,timestamp or (1700000000+math.floor(sim.now)))
+    end};E.workspace=workspace
+    E.getgenv=function()return executor end
+    E.typeof=function(v)if type(v)=='table' and rawget(v,'_class')then return 'Instance'end;return type(v)end
+    local function logArgs(kind,... )local pieces={};for i=1,select('#',...)do pieces[#pieces+1]=tostring(select(i,...))end;sim:event(kind,table.concat(pieces,' '))end
+    E.print=function(...)logArgs('print',...)end;E.warn=function(...)logArgs('warn',...)end
+    E.task={spawn=function(fn,...)return enqueue(fn,{...},0)end,defer=function(fn,...)return enqueue(fn,{...},0)end,delay=function(delay,fn,...)return enqueue(fn,{...},delay)end,wait=function(seconds)return coroutine.yield(seconds or .01)end}
+    local vu={CaptureController=function()assert(sim.capabilities.virtualUser,'VirtualUser unavailable')end,Button2Down=function()assert(sim.capabilities.virtualUser,'VirtualUser unavailable');sim.metrics.afkDown=sim.metrics.afkDown+1;sim:event('fixture.afk','VirtualUser button down')end,Button2Up=function()sim.metrics.afkUp=sim.metrics.afkUp+1;sim:event('fixture.afk','VirtualUser button up')end}
+    local services={Players={LocalPlayer=player,GetPlayerFromCharacter=function(_,model)return model==player.Character and player or nil end},UserInputService=uis,Workspace=workspace,VirtualUser=vu,GuiService={GetGuiInset=function()return vector(),vector()end},RunService={Heartbeat=signal(nil,'Heartbeat'),RenderStepped=signal(nil,'RenderStepped')},StarterGui={SetCore=function(_,key,value)sim:event('notification',key..': '..tostring(value))end},HttpService={}}
+    E.game={PlaceId=sim.placeId,GameId=sim.scenario=='unsupported'and 999999 or 123456,Loaded=signal(nil,'Loaded')}
+    function E.game:IsLoaded()return true end
+    function E.game:GetService(name)assert(services[name],'Unsupported simulated service: '..tostring(name));return services[name]end
+    sim.env=E
+    function sim:applyCapabilities(values)
+        for k,v in pairs(values or {})do assert(self.capabilities[k]~=nil,'Unknown capability: '..tostring(k));self.capabilities[k]=v==true end
+        E.getconnections=self.capabilities.getconnections and function(s)return s.connections end or nil
+        E.firesignal=self.capabilities.firesignal and function(s,...)assert(s and s.Emit,'Expected signal');s:Emit(...)end or nil
+        E.fireproximityprompt=self.capabilities.fireproximityprompt and function(p)assert(p:IsA('ProximityPrompt'),'Expected prompt');if p.Enabled then p.Triggered:Emit(player)end end or nil
+        E.setclipboard=self.capabilities.clipboard and function(value)self.clipboard=tostring(value);self:event('clipboard','Captured '..#self.clipboard..' characters')end or nil
+        E.toclipboard=E.setclipboard
+        E.task.cancel=self.capabilities.taskCancel and function(co)for _,job in ipairs(self.jobs)do if job.co==co then job.cancelled=true end end end or nil
+        self:event('capabilities','Executor capabilities updated')
+    end
+    sim:applyCapabilities({})
+    function sim:layoutGui()
+        if not self.layoutDirty then return end
+        self.layoutDirty=false;self.layout={}
+        local viewport=rect(0,0,self.width,self.height)
+        local function visit(node,parentRect,clip,visible,display,z,listOffset)
+            local p=node._props;local isGui=node:IsA('GuiObject');local r=parentRect
+            if node:IsA('ScreenGui')then visible=visible and p.Enabled~=false;display=p.DisplayOrder or 0;z=0;r=viewport
+            elseif isGui then
+                local d,pd=p.Size or size(100,100),p.Position or pos(0,0)
+                local w,h=parentRect.width*d.X.Scale+d.X.Offset,parentRect.height*d.Y.Scale+d.Y.Offset
+                local anchor=p.AnchorPoint or vector()
+                local x=parentRect.x+parentRect.width*pd.X.Scale+pd.X.Offset-w*anchor.X
+                local y=parentRect.y+(listOffset or (parentRect.height*pd.Y.Scale+pd.Y.Offset))-h*anchor.Y
+                r=rect(x,y,w,h);visible=visible and p.Visible~=false
+                local shown=intersect(r,clip);local effective=math.max(z,p.ZIndex or 1)
+                self.layout[node._id]={object=node,rect=r,clip=clip,visible=visible and shown.width>0 and shown.height>0,display=display,z=effective}
+                z=effective
+            end
+            local childClip=clip
+            if isGui and (p.ClipsDescendants or node:IsA('ScrollingFrame'))then childClip=intersect(clip,r)end
+            local layout
+            for _,c in ipairs(node._children)do if c.ClassName=='UIListLayout'then layout=c;break end end
+            local children=node:GetChildren()
+            if layout then table.sort(children,function(a,b)local al,bl=a.LayoutOrder or 0,b.LayoutOrder or 0;return al==bl and a._order<b._order or al<bl end)end
+            local total=0;local offsets={};local padding=layout and layout.Padding or {Scale=0,Offset=0}
+            if layout then for _,c in ipairs(children)do if c:IsA('GuiObject')then offsets[c]=total;local d=c.Size;total=total+r.height*d.Y.Scale+d.Y.Offset+r.height*(padding.Scale or 0)+(padding.Offset or 0)end end end
+            local scroll=0
+            if node:IsA('ScrollingFrame')then
+                local cs=p.CanvasSize or udim2();local height=math.max(total,r.height*cs.Y.Scale+cs.Y.Offset)
+                scroll=clamp((p.CanvasPosition or vector()).Y,0,math.max(0,height-r.height));p.CanvasPosition=vector(0,scroll)
+                node._maxScroll=math.max(0,height-r.height)
+            end
+            local childRect=rect(r.x,r.y-scroll,r.width,r.height)
+            for _,c in ipairs(children)do visit(c,childRect,childClip,visible,display,z,offsets[c])end
+        end
+        for _,root in ipairs(self.pg:GetChildren())do visit(root,viewport,viewport,true,0,0)end
+    end
+    function sim:hits(x,y)
+        self:layoutGui();local found={}
+        for _,item in pairs(self.layout)do if item.visible and contains(item.rect,x,y)and contains(item.clip,x,y)then found[#found+1]=item end end
+        table.sort(found,function(a,b)if a.display~=b.display then return a.display>b.display end;if a.z~=b.z then return a.z>b.z end;return a.object._order>b.object._order end)
+        local result={};for _,item in ipairs(found)do result[#result+1]=item.object end;return result
+    end
+    local function targetAt(x,y)
+        for _,node in ipairs(sim:hits(x,y))do
+            local candidate=node
+            while candidate and candidate:IsA('GuiObject')do
+                if candidate:IsA('GuiButton')or candidate.Active or (candidate._events.InputBegan and #candidate._events.InputBegan.connections>0)then return candidate end
+                candidate=candidate.Parent
+            end
+        end
+    end
+    function sim:input(phase,x,y,inputType)
+        assert(finite(x)and finite(y),'Pointer coordinates must be numeric')
+        if phase=='down'then
+            local target=targetAt(x,y)
+            local input={UserInputType=inputType=='touch'and enum.UserInputType.Touch or enum.UserInputType.MouseButton1,Position=vector(x,y),UserInputState=enum.UserInputState.Begin}
+            self.pointer={input=input,target=target,x=x,y=y}
+            uis.InputBegan:Emit(input,target~=nil);if target then target.InputBegan:Emit(input)end
+        elseif phase=='move'then
+            if self.pointer then
+                local input=self.pointer.input
+                if input.UserInputType==enum.UserInputType.Touch then input.Position=vector(x,y);uis.InputChanged:Emit(input)
+                else uis.InputChanged:Emit({UserInputType=enum.UserInputType.MouseMovement,Position=vector(x,y),UserInputState=enum.UserInputState.Change})end
+            end
+        elseif phase=='up'then
+            local pointer=self.pointer
+            if pointer then
+                local input=pointer.input;input.Position=vector(x,y);input.UserInputState=enum.UserInputState.End
+                uis.InputEnded:Emit(input,false)
+                local target=pointer.target
+                if target and not target._destroyed then
+                    target.InputEnded:Emit(input)
+                    if target:IsA('GuiButton')and target==targetAt(x,y)and math.abs(x-pointer.x)+math.abs(y-pointer.y)<8 then
+                        target.MouseButton1Click:Emit();target.Activated:Emit(input,1)
+                        self:event('input.click',target:GetFullName()..' | '..tostring(target.Text or ''))
+                    end
+                end
+                self.pointer=nil
+            end
+        else error('Unknown pointer phase')end
+        self:advance(0)
+    end
+    local function fixtureButton(name,text,parent,x,y,w,h,callback,event)
+        local b=make('TextButton',name,parent,{Text=text,Position=pos(x,y),Size=size(w,h),BackgroundColor3=color(.15,.3,.37),TextColor3=color(1,1,1),TextSize=15})
+        if callback then b[event or 'Activated']:Connect(callback)end;return b
+    end
+    local gameGui=make('ScreenGui','FixtureGameGui',pg,{DisplayOrder=0,ResetOnSpawn=false})
+    local gameMain=make('Frame','Main',gameGui,{Size=udim2(1,0,1,0),BackgroundTransparency=1})
+    sim.gameGui,sim.gameMain=gameGui,gameMain
+    function sim:createCharacter()
+        if player.Character then player.CharacterRemoving:Emit(player.Character);player.Character:Destroy()end
+        local character=make('Model','Character',workspace)
+        local root=make('Part','HumanoidRootPart',character,{Position=vector(0,0,0)});character.PrimaryPart=root
+        make('Humanoid','Humanoid',character,{Health=100})
+        make('Tool','TrainingSword',character)
+        player.Character=character;sim.characterRoot=root;player.CharacterAdded:Emit(character)
+    end
+    sim:createCharacter()
+    if sim.scenario=='samurai'then
+        local menu=make('Frame','Menu',gameMain,{Position=pos(18,sim.height-110),Size=size(180,90),BackgroundTransparency=1})
+        local popup=make('Frame','Popup',gameMain,{Position=udim2(.5,-150,.4,-20),Size=size(300,185),Visible=false,BackgroundColor3=color(.1,.17,.22),ZIndex=3})
+        make('TextLabel','PopupTitle',popup,{Text='Rebirth • local fixture',Position=pos(12,10),Size=size(276,26),BackgroundTransparency=1,TextColor3=color(1,1,1),TextSize=18})
+        local bar=make('TextLabel','LevelBar',popup,{Position=pos(12,50),Size=size(276,34),BackgroundTransparency=1,TextColor3=color(.75,.9,.95),TextSize=18})
+        local buttons=make('Frame','Buttons',popup,{Position=pos(12,106),Size=size(276,56),BackgroundTransparency=1})
+        fixtureButton('Confirm','Rebirth',buttons,0,0,132,42,function()
+            if not popup.Visible then sim:event('fixture.rejected','Hidden rebirth button rejected');return end
+            if not sim.controls.readable or sim.controls.level<sim.controls.requiredLevel then sim:event('fixture.rejected','Insufficient simulated level');return end
+            sim.metrics.rebirths=sim.metrics.rebirths+1;sim.controls.level=1;popup.Visible=false;sim:updateFixture();sim:event('fixture.rebirth','Simulated rebirth accepted; level reset to 1')
+        end,'MouseButton1Click')
+        fixtureButton('Skip','Skip',buttons,144,0,132,42,function()sim.metrics.paidActions=sim.metrics.paidActions+1;sim:event('fixture.paid','Paid sentinel clicked; no purchase occurs')end)
+        local opener=fixtureButton('Rebirth','Rebirth',menu,0,0,160,42,function()
+            local mode=sim.controls.openerMode
+            if mode=='error'then error('Injected opener callback error')end
+            sim.metrics.popupOpens=sim.metrics.popupOpens+1;sim:event('fixture.popup','Opener invoked ('..mode..')')
+            if mode=='noop'then return end
+            if mode=='delayed'then enqueue(function()if not popup._destroyed then popup.Visible=true end end,{},sim.controls.openerDelay)
+            else popup.Visible=not popup.Visible end
+        end)
+        sim.popup,sim.levelBar,sim.opener=popup,bar,opener
+        function sim:updateFixture()
+            self.levelBar.Text=self.controls.readable and ('Level '..tostring(self.controls.level)..'/'..tostring(self.controls.requiredLevel)) or 'Loading...'
+            self.opener.Name=self.controls.openerMode=='unknown'and 'Icon7'or 'Rebirth'
+            self.opener.Text=self.controls.openerMode=='unknown'and '?'or 'Rebirth'
+        end
+        sim:updateFixture()
+    elseif sim.scenario=='sasp'then
+        local function entity(name,kind,x,z,health)
+            local object
+            if health then object=make('Model',name,workspace);local part=make('Part','HumanoidRootPart',object,{Position=vector(x,0,z)});object.PrimaryPart=part;make('Humanoid','Humanoid',object,{Health=health})
+            else object=make('Part',name,workspace,{Position=vector(x,0,z)})end
+            sim.worldObjects[#sim.worldObjects+1]={object=object,kind=kind};return object
+        end
+        entity('Training Mob','npc',8,0,100);entity('Boss King','boss',20,10,250)
+        local base=entity('HomeBase','base',-8,-6);base:SetAttribute('OwnerUserId',player.UserId)
+        local places={{'CollectPack','collect',6,5,'Collect Pack'},{'OpenPack','open',10,-3,'Open Pack'},{'TrainingBench','train',3,8,'Train Power'},{'RebirthShrine','rebirth',-4,3,'Rebirth'},{'UpgradeBench','upgrade',-5,8,'Buy Upgrade'}}
+        for _,record in ipairs(places)do
+            local part=entity(record[1],record[2],record[3],record[4]);local prompt=make('ProximityPrompt',record[1]..'Prompt',part,{ActionText=record[5],ObjectText=record[1],MaxActivationDistance=12})
+            prompt.Triggered:Connect(function()sim.metrics.prompts[record[2]]=(sim.metrics.prompts[record[2]]or 0)+1;sim:event('fixture.prompt',record[2]..' prompt accepted (simulated)')end)
+        end
+        local menu=make('Frame','GameActions',gameMain,{Position=udim2(1,-215,1,-230),Size=size(195,210),BackgroundTransparency=1})
+        for i,record in ipairs({{'OpenPack','Open Pack'},{'Rebirth','Rebirth'},{'BuyUpgrade','Buy Upgrade'},{'EquipBest','Equip Best'}})do
+            fixtureButton(record[1],record[2],menu,0,(i-1)*48,190,40,function()local key='gui.'..record[1];sim.metrics.prompts[key]=(sim.metrics.prompts[key]or 0)+1;sim:event('fixture.gui',record[2]..' accepted (simulated)')end)
+        end
+    end
+    function sim:execute(source)
+        assert(type(source)=='string'and #source>0,'Expected a Lua bundle')
+        local chunk,err=load(source,'RobloxHubBundle','t',E)
+        if not chunk then self.lastError=err;self:event('runtime.compile_error',err);return self:snapshot()end
+        enqueue(function()local result=chunk();if type(result)=='table'then self.lastHub=result end end,{},0)
+        self:event('hub.execute','Executing actual bundled hub source')
+        self:advance(0)
+        self.lastHub=executor.__ROBLOX_UNIVERSAL_HUB or self.lastHub
+        return self:snapshot()
+    end
+    function sim:snapshot()
+        self:layoutGui()
+        local nodes=array()
+        for _,item in pairs(self.layout)do local n,p=item.object,item.object._props
+            local radius=0;for _,child in ipairs(n._children)do if child.ClassName=='UICorner'then radius=(child.CornerRadius and child.CornerRadius.Offset)or 0 end end
+            nodes[#nodes+1]={id=n._id,parentId=n.Parent and n.Parent._id or '',className=n.ClassName,name=n.Name,text=tostring(p.Text or ''),rect=item.rect,visible=item.visible,backgroundColor=hex(p.BackgroundColor3),backgroundTransparency=p.BackgroundTransparency or 0,textColor=hex(p.TextColor3),textSize=p.TextSize or 14,zIndex=item.z,displayOrder=item.display,clipRect=item.clip,isButton=n:IsA('GuiButton'),scrollable=n:IsA('ScrollingFrame'),scrollY=(p.CanvasPosition or vector()).Y,maxScroll=n._maxScroll or 0,cornerRadius=radius,textXAlignment=tostring(p.TextXAlignment or ''),textYAlignment=tostring(p.TextYAlignment or ''),textWrapped=p.TextWrapped==true,order=n._order}
+        end
+        table.sort(nodes,function(a,b)if a.displayOrder~=b.displayOrder then return a.displayOrder<b.displayOrder end;if a.zIndex~=b.zIndex then return a.zIndex<b.zIndex end;return a.order<b.order end)
+        local h=executor.__ROBLOX_UNIVERSAL_HUB or self.lastHub
+        local raw=h and h.Active and h.Active.Raw
+        if type(raw)=='table'then self.lastModule=raw end
+        local sm=executor.__SAMURAI_AFK_REBIRTH_V1 or self.lastModule
+        local moduleRunning=h and h.Active and h.Active.Gui and h.Active.Gui.Parent~=nil and h.Running==true
+        local connections,jobs=0,0
+        for _,s in ipairs(self.signals)do for _,c in ipairs(s.connections)do if c.Connected and c.Enabled then connections=connections+1 end end end
+        for _,job in ipairs(self.jobs)do if not job.cancelled and coroutine.status(job.co)~='dead'then jobs=jobs+1 end end
+        local metrics=shallow(self.metrics);metrics.prompts=shallow(self.metrics.prompts);metrics.connections=connections;metrics.jobs=jobs
+        metrics.instances=self.liveInstances;metrics.signals=#self.signals
+        local highlighted={};metrics.highlights=0
+        for _,node in ipairs(self.pg:GetDescendants())do if node:IsA('Highlight') and node.Adornee then highlighted[node.Adornee]=true;metrics.highlights=metrics.highlights+1 end end
+        local world=array()
+        if self.characterRoot and self.characterRoot.Parent then world[#world+1]={id='character',name='Local player',kind='player',x=self.characterRoot.Position.X,z=self.characterRoot.Position.Z,health=player.Character:FindFirstChildOfClass('Humanoid').Health}end
+        for _,entry in ipairs(self.worldObjects)do local o=entry.object;if o.Parent then local part=o:IsA('Model')and o.PrimaryPart or o;local hum=o:FindFirstChildOfClass('Humanoid');world[#world+1]={id=o._id,name=o.Name,kind=entry.kind,x=part.Position.X,z=part.Position.Z,health=hum and hum.Health or nil,highlighted=highlighted[o]==true}end end
+        local logs='';if h and type(h.ExportLogs)=='function'then local ok,result=pcall(h.ExportLogs);logs=ok and tostring(result)or tostring(result)end
+        local result={schemaVersion=1,scenario=self.scenario,placeId=self.placeId,time=self.now,viewport={width=self.width,height=self.height},hub={status=h and h.Status or 'not-loaded',version=h and h.Version or '',selected=h and h.Selected and h.Selected.slug or '',running=h and h.Running==true or false,collapsed=h and h.Collapsed==true or false},module={slug=h and h.Selected and h.Selected.slug or '',running=moduleRunning==true,autoRebirth=sm and sm.AutoRebirth==true or false,antiAfk=sm and sm.AntiAFK==true or false,learning=sm and sm.Learning==true or false,attempts=sm and sm.Attempts or 0},nodes=nodes,world=world,metrics=metrics,events=self.events,clipboard=self.clipboard,logs=logs,capabilities=shallow(self.capabilities),controls=shallow(self.controls),lastError=self.lastError or ''}
+        if self.popup then result.controls.popupVisible=self.popup.Visible end
+        return result
+    end
+    function sim:command(request)
+        assert(type(request)=='table','Expected command object')
+        local action=request.action or 'snapshot'
+        if action=='advance'then self:advance(request.seconds or 0)
+        elseif action=='click'then
+            local x,y=request.x,request.y
+            if request.id then self:layoutGui();local item=self.layout[request.id];assert(item and item.visible,'Target is not visible');local clipped=intersect(item.rect,item.clip);x,y=clipped.x+clipped.width/2,clipped.y+clipped.height/2 end
+            self:input('down',x,y,request.inputType);self:input('up',x,y,request.inputType)
+        elseif action=='pointer'then self:input(request.phase,request.x,request.y,request.inputType)
+        elseif action=='scroll'then local n=self.instances[request.id];assert(n and n:IsA('ScrollingFrame'),'Expected scrolling frame');n.CanvasPosition=vector(0,math.max(0,n.CanvasPosition.Y+(request.delta or 0)));self.layoutDirty=true
+        elseif action=='configure'then
+            for k,v in pairs(request.values or {})do
+                assert(k=='level'or k=='requiredLevel'or k=='readable'or k=='openerMode'or k=='openerDelay','Unknown fixture control: '..tostring(k))
+                if k=='level'or k=='requiredLevel'then assert(finite(v)and v>=0 and v<=1e12,'Invalid level')
+                elseif k=='openerDelay'then assert(finite(v)and v>=0 and v<=30,'Invalid opener delay')
+                elseif k=='readable'then assert(type(v)=='boolean','Readable must be boolean')
+                else assert(v=='normal'or v=='delayed'or v=='noop'or v=='error'or v=='unknown','Invalid opener mode')end
+                self.controls[k]=v
+            end
+            if self.updateFixture then self:updateFixture()end;self:event('fixture.configure','Fixture controls updated')
+        elseif action=='idle'then player.Idled:Emit();self:advance(0)
+        elseif action=='respawn'then self:createCharacter();self:event('fixture.respawn','Local character recreated');self:advance(0)
+        elseif action=='capabilities'then self:applyCapabilities(request.values)
+        elseif action=='hub'then
+            local allowed={Load=true,StopModule=true,Stop=true,ToggleTools=true,SetCollapsed=true}
+            assert(allowed[request.method],'Unsupported hub method')
+            local h=executor.__ROBLOX_UNIVERSAL_HUB or self.lastHub;assert(h and type(h[request.method])=='function','Hub is not loaded')
+            enqueue(function()if request.method=='SetCollapsed'then h.SetCollapsed(request.value==true)else h[request.method]()end end,{},0);self:advance(0)
+        elseif action~='snapshot'then error('Unsupported simulator command: '..tostring(action))end
+        return self:snapshot()
+    end
+    sim:event('fixture.ready','Local '..sim.scenario..' fixture created; no Roblox connection')
+    sim:advance(0)
+    return sim
+end
+return M

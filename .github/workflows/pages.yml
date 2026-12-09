@@ -1,0 +1,78 @@
+# Install this file as .github/workflows/pages.yml in philngt/artifacts.
+# The private source publisher updates only roblox/simulator, never this workflow.
+name: Deploy simulator to GitHub Pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: github-pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify simulator artifact
+        working-directory: roblox/simulator
+        run: |
+          set -euo pipefail
+          test -f index.html
+          sha256sum -c SHA256SUMS
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path(".")
+          meta = json.loads((root / "assets/build.json").read_text())
+          if meta.get("kind") != "roblox-simulator-web":
+              raise SystemExit("Unexpected build metadata")
+          if any(p.is_symlink() or p.name == ".git" for p in root.rglob("*")):
+              raise SystemExit("Pages files must not contain symlinks or Git metadata")
+          expected = set(meta["files"]) | {"assets/build.json", "SHA256SUMS"}
+          actual = {p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file()}
+          if actual != expected:
+              raise SystemExit("Unexpected or missing browser artifact files")
+          PY
+      - name: Prepare a clean Pages root
+        run: |
+          mkdir -p _site/roblox/simulator
+          cp -R roblox/simulator/. _site/roblox/simulator/
+          touch _site/.nojekyll
+          cat > _site/index.html <<'HTML'
+          <!doctype html>
+          <html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+          <meta http-equiv="refresh" content="0;url=./roblox/simulator/">
+          <title>Roblox Hub Simulator</title>
+          <p><a href="./roblox/simulator/">Mở Roblox Hub Simulator</a></p></html>
+          HTML
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+        # First-time enablement is performed by the authorized private publisher
+        # when its existing token permits it, or once in repository Settings.
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - name: Require this public snapshot to still be main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUBLIC_REPOSITORY: ${{ github.repository }}
+          EXPECTED_PUBLIC_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          current="$(gh api "repos/$PUBLIC_REPOSITORY/git/ref/heads/main" --jq '.object.sha')"
+          if [[ "$current" != "$EXPECTED_PUBLIC_SHA" ]]; then
+            echo "::error::Public main advanced; refusing to deploy an older snapshot. Re-run this workflow for current main."
+            exit 1
+          fi
+      - name: Deploy simulator
+        id: deployment
+        uses: actions/deploy-pages@v4

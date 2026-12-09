@@ -28,3 +28,15 @@ Lưu thành **Roblox Hub** để dùng chung cho các game được hỗ trợ. 
 `loader.lua` là bundle đầy đủ, chứa các module đã pin version; không tải thêm script riêng cho từng game. `Reload` nạp lại module trong bundle hiện tại. Chạy lại dòng loader để lấy hub mới nhất đã phát hành.
 
 Tự nhận diện diễn ra khi script chạy. Mỗi phiên Roblox mới cần chạy lại cùng loader, hoặc dùng Auto Execute nếu executor của bạn hỗ trợ. `Tools` ẩn/hiện giao diện; `Stop` dừng module; `X` dừng module và đóng hub. Các bản hiện tại đã kiểm tra bằng mock, chưa được kiểm chứng trực tiếp trong Roblox/Delta.
+
+## Roblox Hub Simulator — chạy trên trình duyệt
+
+[Mở simulator](https://philngt.github.io/artifacts/roblox/simulator/)
+
+Simulator chạy bundle hub thật trong Lua 5.4 WebAssembly trên trình duyệt. Chọn Samurai, Steal a Superpower hoặc game chưa hỗ trợ, bấm Run Hub, rồi thao tác trực tiếp trên GUI, chỉnh dữ kiện game và tiến thời gian. Không cần cài Python, Lua hay Docker.
+
+Nút Run tests chạy 14 kịch bản trong các worker độc lập. Xuất báo cáo JSON để lưu phiên; Replay kiểm tra đúng hash bundle và trạng thái cuối trước khi thay phiên hiện tại. Các file runtime được phục vụ cùng trang, không dùng CDN hoặc API Python.
+
+Gói tĩnh nằm tại `roblox/simulator/`; `assets/build.json` ghi commit source, phiên bản và checksum. GitHub Pages được xuất bản bằng workflow **Deploy simulator to GitHub Pages** sau khi kiểm tra gói. URL có hiệu lực sau lần deployment thành công.
+
+Kết quả mô phỏng chỉ áp dụng cho fixture cục bộ, không xác nhận hành vi của game server Roblox hoặc Delta thật.
