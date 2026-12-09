@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "game": "steal-a-superpower",
+  "name": "Steal a Superpower!",
+  "placeIds": [
+    74183246285569
+  ],
+  "version": "v0.1.0",
+  "status": "experimental",
+  "platforms": [
+    "Android"
+  ],
+  "verifiedInGame": false,
+  "sourcePath": "games/steal-a-superpower/versions/v0.1.0/main.lua",
+  "sha256": "d2c63f403c5f32e8e71983bffa5fa81c2420f78e30f7af2e7d004d1873e8afb5"
+}
