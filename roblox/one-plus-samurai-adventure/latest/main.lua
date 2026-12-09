@@ -1,9 +1,9 @@
--- +1 Samurai Adventure | Rebirth, Anti-AFK, Open 3 and passive learning | v1.4.0
+-- +1 Samurai Adventure | Rebirth, Anti-AFK, Open 3 and passive learning | v1.4.1
 -- Game: https://www.roblox.com/games/120076752101491
 -- Standalone module: no downloaded code, HTTP requests, or guessed remotes.
 --
 -- HOW TO USE
--- Run through Roblox Hub v2.1.0 for all twelve shared controls. Automation starts
+-- Run through Roblox Hub v2.1.1 for all twelve shared controls. Automation starts
 -- OFF; Record events starts ON and observes only natural mouse/touch gestures.
 -- Known Rebirth controls can be recognized from the existing popup structure.
 -- For an unknown icon, click the game's real Rebirth menu normally once while
@@ -72,7 +72,7 @@ local S = {
     OpenInput = nil, OpenNext = "Activated", OpenFailures = 0,
     Learning = false, LearnConnections = {}, LearnEpoch = 0,
     Pick = nil, PickGesture = nil,
-    Epoch = 0, Version = "1.4.0", Embedded = false,
+    Epoch = 0, Version = "1.4.1", Embedded = false,
     RecordEvents = true, ObserverEpoch = 0, ObserverState = "waiting", ObserverReason = "Click the normal Rebirth icon once to learn it.",
     Observation = nil, InteractionEvents = {}, InteractionSequence = 0, EventLimit = 100,
     LearnedProfile = rememberedProfile, ObserverCallbacks = setmetatable({}, {__mode = "k"}),
@@ -292,7 +292,7 @@ S.Collapsed = false
 make("UICorner", panel, {CornerRadius = UDim.new(0, 10)})
 local title = make("TextLabel", panel, {
     Size = UDim2.new(1, -44, 0, 32), Position = UDim2.fromOffset(8, 0),
-    Text = "SAMURAI v1.4.0 | Auto Rebirth", Active = true,
+    Text = "SAMURAI v1.4.1 | Auto Rebirth", Active = true,
     BackgroundTransparency = 1, TextColor3 = Color3.new(1, 1, 1),
     Font = Enum.Font.GothamBold, TextSize = 13,
     TextXAlignment = Enum.TextXAlignment.Left,
@@ -354,7 +354,7 @@ local function refresh()
     openEventButton.Text = "Mo: " .. S.OpenMode
     learnButton.Text = S.Learning and "Huy chon" or "Chon nut mo"
     pickerLayer.Visible = S.Learning and (S.Embedded or not S.Collapsed)
-    title.Text = S.Collapsed and "SAMURAI v1.4.0" or "SAMURAI v1.4.0 | Auto Rebirth"
+    title.Text = S.Collapsed and "SAMURAI v1.4.1" or "SAMURAI v1.4.1 | Auto Rebirth"
     collapseButton.Text = S.Collapsed and "+" or "-"
     saveButton.BackgroundColor3 = S.Learning and S.Pick
         and Color3.fromRGB(45, 110, 77) or Color3.fromRGB(55, 66, 85)
@@ -566,11 +566,13 @@ local function actionRecords(requireVisible)
     return localRecords
 end
 
+local rememberPopupContext
 local function visibleAction()
     local found = actionRecords(true)
     if #found == 1 then
         local r = found[1]
         S.Target, S.Bar, S.PopupScope = r.Button, r.Bar, r.Scope
+        if rememberPopupContext then rememberPopupContext(r) end
         return r, 1
     end
     return nil, #found
@@ -608,6 +610,26 @@ local function objectPath(b)
     return b == playerGui and result or nil
 end
 
+local function safeObjectPath(object)
+    local path = objectPath(object)
+    if not path or #path > 32 then return nil end
+    for _, part in ipairs(path) do
+        if safeText(part.Name, 300) ~= part.Name then return nil end
+    end
+    return serializable(path)
+end
+
+local function objectPathKey(object)
+    local path = objectPath(object)
+    if not path or #path > 32 then return nil end
+    local parts = {}
+    for _, part in ipairs(path) do
+        -- Length prefixes avoid collisions when instance names contain slashes.
+        parts[#parts + 1] = #part.Name .. ":" .. part.Name .. #part.ClassName .. ":" .. part.ClassName
+    end
+    return table.concat(parts, "|")
+end
+
 local function resolvePath(path)
     if type(path) ~= "table" then return nil end
     local node = playerGui
@@ -622,6 +644,15 @@ local function resolvePath(path)
         node = match
     end
     return node ~= playerGui and node or nil
+end
+
+rememberPopupContext = function(record)
+    local actionPath, levelPath, popupPath = safeObjectPath(record.Button), safeObjectPath(record.Bar), safeObjectPath(record.Scope)
+    if not actionPath or not levelPath or not popupPath then return end
+    S.ValidatedActionPath = actionPath
+    if type(S.LearnedProfile) == "table" then
+        S.LearnedProfile.actionPath, S.LearnedProfile.levelPath, S.LearnedProfile.popupPath = actionPath, levelPath, popupPath
+    end
 end
 
 local function rememberOpener(b, input, path)
@@ -685,18 +716,17 @@ local function findOpener()
 end
 
 local function popupPending(opener)
-    if S.Target and visible(S.Target) then return true end
-    if S.PopupScope and visible(S.PopupScope) then return true end
-    if not opener then return false end
-    -- A recreated action may already be visible while its new level label still
-    -- says Loading. Do not toggle its popup shut just because parsing must wait.
-    for _, node in ipairs(playerGui:GetDescendants()) do
-        if isText(node) and not node:IsDescendantOf(gui)
-            and clean(node.Text) == "rebirth" and visible(node) then
-            local b = nearestButton(node)
-            if b and b ~= opener and not blockedButton(b) and exactRebirth(b) then return true end
-        end
+    local function knownVisible(buttonObject)
+        return buttonObject and buttonObject ~= opener and buttonObject:IsA("GuiButton")
+            and visible(buttonObject) and not blockedButton(buttonObject)
     end
+    if knownVisible(S.Target) then return true end
+    if S.ValidatedActionPath and knownVisible(resolvePath(S.ValidatedActionPath)) then return true end
+    local profile = S.LearnedProfile
+    if type(profile) == "table" and type(profile.actionPath) == "table"
+        and knownVisible(resolvePath(profile.actionPath)) then return true end
+    -- A menu label or shared visible container is not proof of an open popup.
+    -- Only a previously validated confirmation may pause us while its level loads.
     return false
 end
 
@@ -1045,18 +1075,39 @@ local function passiveCandidate(input)
     return nil, "no-button"
 end
 local function popupSnapshot(opener)
-    local found = actionRecords(true)
-    local pending = false
-    for _, node in ipairs(playerGui:GetDescendants()) do
-        if isText(node) and not ownedUI(node) and visible(node) and clean(node.Text) == "rebirth" then
-            local buttonObject = nearestButton(node)
-            if buttonObject and buttonObject ~= opener and not blockedButton(buttonObject) then pending = true; break end
+    local found, evidence, relatedCount = {}, {}, 0
+    for _, record in ipairs(actionRecords(true)) do
+        local action = record.Button
+        local related = opener and (action == opener or action:IsDescendantOf(opener) or opener:IsDescendantOf(action))
+        if related then
+            relatedCount = relatedCount + 1
+        else
+            found[#found + 1] = record
+            if #evidence < 4 then
+                local current, required = levels(record.Bar)
+                evidence[#evidence + 1] = {buttonPath = pathText(objectPath(action)),
+                    levelPath = pathText(objectPath(record.Bar)), scopePath = pathText(objectPath(record.Scope)),
+                    currentLevel = current, requiredLevel = required}
+            end
         end
     end
     local current, required
     if #found == 1 then current, required = levels(found[1].Bar) end
-    return {count = #found, pending = pending, record = #found == 1 and found[1] or nil,
-        currentLevel = current, requiredLevel = required}
+    return {count = #found, record = #found == 1 and found[1] or nil, evidence = evidence,
+        relatedCount = relatedCount, currentLevel = current, requiredLevel = required}
+end
+local function captureVisibleButtons()
+    local baseline = {Buttons = {}, Paths = {}, Count = 0, Truncated = false}
+    for _, node in ipairs(playerGui:GetDescendants()) do
+        if node:IsA("GuiButton") and not ownedUI(node) and not sensitiveUI(node) and visible(node) then
+            baseline.Count = baseline.Count + 1
+            if baseline.Count > 512 then baseline.Truncated = true; break end
+            baseline.Buttons[node] = true
+            local key = objectPathKey(node)
+            if key then baseline.Paths[key] = true end
+        end
+    end
+    return baseline
 end
 local function interaction(kind, details)
     local fields = serializable(details or {})
@@ -1077,12 +1128,20 @@ local function finishObservation(reason, accepted, evidence)
     observation.Connections = {}
     S.ObserverState = not S.Running and "stopped" or not S.RecordEvents and "disabled" or accepted and "learned" or "rejected"
     S.ObserverReason = reason
-    local fields = evidence or {
+    local snapshot = observation.LastSnapshot or observation.Before
+    local trigger = snapshot.evidence and snapshot.evidence[1]
+    local fields = {
+        phase = "observe",
         path = pathText(observation.Path), buttonClass = observation.Metadata.buttonClass,
         label = observation.Metadata.label, imageId = observation.Metadata.imageId,
         inputType = observation.InputType, beforePopupCount = observation.Before.count,
-        afterPopupCount = observation.LastCount or 0, delaySeconds = math.max(0, os.clock() - observation.Started),
+        afterPopupCount = snapshot.count, delaySeconds = math.max(0, os.clock() - observation.Started),
+        beforeVisibleButtonCount = observation.Baseline.Count,
+        beforeRelatedActionCount = observation.Before.relatedCount,
+        beforePopupEvidence = observation.Before.evidence, afterPopupEvidence = snapshot.evidence,
+        triggerKind = reason, triggerPath = trigger and trigger.buttonPath, triggerScope = trigger and trigger.scopePath,
     }
+    for key, value in pairs(evidence or {}) do fields[key] = value end
     fields.reason = reason
     interaction(accepted and "interaction.accepted" or "interaction.rejected", fields)
 end
@@ -1105,10 +1164,10 @@ local function evaluateObservation(observation)
     if S.Observation ~= observation or observation.Cancelled then return end
     if not S.Running or not S.RecordEvents or S.Learning then finishObservation("observer-disabled-or-manual", false); return end
     local snapshot = popupSnapshot(observation.Button)
-    observation.LastCount = snapshot.count
+    observation.LastCount, observation.LastSnapshot = snapshot.count, snapshot
     if snapshot.count > 1 then finishObservation("ambiguous-popup", false); return end
     if not observation.Clicked then
-        if snapshot.count > 0 or snapshot.pending then finishObservation("popup-before-click", false) end
+        if snapshot.count > 0 then finishObservation("popup-before-click", false) end
         return
     end
     if not observation.Released or observation.Dragged then return end
@@ -1119,6 +1178,16 @@ local function evaluateObservation(observation)
     if snapshot.record.Button == observation.Button or inPopup(observation.Button, {snapshot.record}) then
         finishObservation("candidate-is-popup-action", false); return
     end
+    local action, baseline = snapshot.record.Button, observation.Baseline
+    local actionKey = objectPathKey(action)
+    local wasVisible, samePath = baseline.Buttons[action], actionKey and baseline.Paths[actionKey]
+    if wasVisible or samePath then
+        finishObservation("confirmation-already-visible", false, {
+            triggerKind = wasVisible and "same-button-visible-before-click" or "same-path-visible-before-click",
+            triggerPath = pathText(objectPath(action)), triggerScope = pathText(objectPath(snapshot.record.Scope)),
+        })
+        return
+    end
     if observation.LastPopup ~= snapshot.record.Button then
         observation.LastPopup, observation.Stable = snapshot.record.Button, 0
     end
@@ -1126,6 +1195,10 @@ local function evaluateObservation(observation)
     if observation.Stable < 2 or os.clock() - observation.ClickAt < 0.1 then return end
     if resolvePath(observation.Path) ~= observation.Button or blockedButton(observation.Button) or sensitiveUI(observation.Button) then
         finishObservation("candidate-changed-or-invalid", false); return
+    end
+    local actionPath, levelPath, popupPath = safeObjectPath(action), safeObjectPath(snapshot.record.Bar), safeObjectPath(snapshot.record.Scope)
+    if not actionPath or not levelPath or not popupPath or resolvePath(actionPath) ~= action then
+        finishObservation("confirmation-context-unavailable", false); return
     end
     local family, familyEvidence = replayFamily(observation)
     local events = {}
@@ -1137,10 +1210,15 @@ local function evaluateObservation(observation)
         observedEvents = table.concat(events, "+"), beforePopupCount = observation.Before.count,
         afterPopupCount = snapshot.count, currentLevel = snapshot.currentLevel, requiredLevel = snapshot.requiredLevel,
         delaySeconds = math.max(0, os.clock() - observation.ClickAt), origin = "observed-user",
+        phase = "observe", beforeVisibleButtonCount = baseline.Count,
+        triggerKind = "new-confirmation-after-click", triggerPath = pathText(actionPath), triggerScope = pathText(popupPath),
     }
     rememberOpener(observation.Button, observation.Input, observation.Path)
     S.LearnedProfile = {schemaVersion = 1, origin = "observed-user", placeId = game.PlaceId,
-        moduleVersion = S.Version, path = serializable(observation.Path), evidence = serializable(evidence)}
+        moduleVersion = S.Version, path = serializable(observation.Path), evidence = serializable(evidence),
+        actionPath = actionPath, levelPath = levelPath, popupPath = popupPath}
+    S.Target, S.Bar, S.PopupScope = action, snapshot.record.Bar, snapshot.record.Scope
+    rememberPopupContext(snapshot.record)
     if family ~= "Auto" then S.OpenNext = family end
     finishObservation("closed-to-one-valid-rebirth-popup", true, evidence)
     report("Da tu hoc icon Rebirth tu thao tac binh thuong. Co the bat Auto Rebirth; khong can Choose/Save.")
@@ -1161,21 +1239,34 @@ connect(UIS.InputBegan, function(input)
         return
     end
     local before = popupSnapshot(buttonObject)
-    if before.count ~= 0 or before.pending then
-        S.ObserverState, S.ObserverReason = "rejected", "popup-already-open"
-        interaction("interaction.rejected", {reason = "popup-already-open", beforePopupCount = before.count, afterPopupCount = before.count})
+    local baseline = captureVisibleButtons()
+    if before.count ~= 0 or baseline.Truncated then
+        local reason = before.count ~= 0 and "popup-already-open" or "visibility-baseline-limit"
+        local trigger = before.evidence[1]
+        S.ObserverState, S.ObserverReason = "rejected", reason
+        interaction("interaction.rejected", {reason = reason, phase = "input-began",
+            path = pathText(path), buttonClass = metadata.buttonClass, label = metadata.label,
+            imageId = metadata.imageId, inputType = safeText(input.UserInputType, 48),
+            beforePopupCount = before.count, afterPopupCount = before.count,
+            beforeVisibleButtonCount = baseline.Count, visibilityTruncated = baseline.Truncated,
+            beforeRelatedActionCount = before.relatedCount,
+            beforePopupEvidence = before.evidence, afterPopupEvidence = before.evidence,
+            triggerKind = before.count ~= 0 and "readable-popup-record" or "visible-button-limit",
+            triggerPath = trigger and trigger.buttonPath, triggerScope = trigger and trigger.scopePath})
         return
     end
     S.Epoch = S.Epoch + 1 -- Stop any rebirth dispatch that was awaiting earlier UI.
     S.EggEpoch = S.EggEpoch + 1
     local observation = {Button = buttonObject, Input = input, InputType = safeText(input.UserInputType, 48),
-        Path = path, Metadata = metadata, Before = before, Events = {}, Connections = {},
+        Path = path, Metadata = metadata, Before = before, Baseline = baseline, Events = {}, Connections = {},
         Started = os.clock(), Deadline = os.clock() + CONFIG.OpenWait, StartPosition = input.Position,
         Released = false, Clicked = false, Stable = 0}
     S.Observation = observation
     S.ObserverState, S.ObserverReason = "observing", "Waiting for this real click and one valid Rebirth popup."
     interaction("interaction.begin", {path = pathText(path), buttonClass = metadata.buttonClass, label = metadata.label,
-        imageId = metadata.imageId, inputType = observation.InputType, beforePopupCount = before.count})
+        imageId = metadata.imageId, inputType = observation.InputType, beforePopupCount = before.count,
+        beforeVisibleButtonCount = baseline.Count, beforeRelatedActionCount = before.relatedCount,
+        beforePopupEvidence = before.evidence, phase = "input-began"})
     for _, name in ipairs({"MouseButton1Click", "Activated"}) do
         local callback = function(eventInput)
             if S.Observation ~= observation or observation.Cancelled or not S.RecordEvents or not S.Running then return end
@@ -1186,6 +1277,7 @@ connect(UIS.InputBegan, function(input)
             if observation.Dragged then finishObservation("dragged-gesture", false); return end
             observation.Events[name] = true
             local after = popupSnapshot(buttonObject)
+            observation.LastCount, observation.LastSnapshot = after.count, after
             if after.count > 1 then finishObservation("ambiguous-popup", false); return end
             if after.count == 1 and not observation.DirectEvent then observation.DirectEvent = name end
             if not observation.Clicked then
@@ -1534,6 +1626,7 @@ S.RunAction = function(id)
     elseif id == "clear-opener" then
         S.CancelObservation("binding-cleared")
         S.LearnedProfile = nil
+        S.Target, S.Bar, S.PopupScope, S.ValidatedActionPath = nil, nil, nil, nil
         S.ObserverState = S.RecordEvents and "waiting" or "disabled"
         S.ObserverReason = "Binding cleared. A normal Rebirth click can teach a new one."
         if S.Learning then cancelLearning("clear-binding") end
@@ -1633,4 +1726,3 @@ task.spawn(function()
         task.wait(math.max(2, CONFIG.Interval))
     end
 end)
-

@@ -1,5 +1,5 @@
 // Shared browser protocol validation; the native CLI uses the same field names.
-export const SIMULATOR_VERSION = "1.3.0";
+export const SIMULATOR_VERSION = "1.3.1";
 export const SCENARIOS = Object.freeze([
   {id: "samurai", name: "+1 Samurai Adventure", placeId: 120076752101491, description: "Level, popup Rebirth, chọn nút và Anti-AFK."},
   {id: "sasp", name: "Steal a Superpower!", placeId: 74183246285569, description: "NPC, boss, packs, prompts và bộ công cụ hiện có."},
