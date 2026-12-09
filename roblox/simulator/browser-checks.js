@@ -503,6 +503,68 @@ async function exportedReplay(session, createSession) {
   return 'Export identifies the actual bundle hash; its real GUI command sequence, including Reset, reproduces the full snapshot.';
 }
 
+async function guidedRebirth(session) {
+  await session.command({action: 'configure', values: {openerMode: 'unknown', level: 10, requiredLevel: 100}});
+  await loaded(session, 'one-plus-samurai-adventure');
+  await search(session, 'setup-rebirth');
+  let state = await clickNamed(session, 'AutoHubFeature_setup-rebirth');
+  requireThat(state.hub.collapsed === true && !nodeNamed(state, 'AutoHubPanel', false).visible,
+    'Starting onboarding left the full hub over the game');
+  nodeNamed(state, 'AutoHubGuide');
+  requireThat(Boolean(nodeNamed(state, 'AutoHubGuideMessage').text), 'The compact guide lacks a game action instruction');
+  requireThat(moduleState(state).autoRebirth === false, 'Starting setup enabled automation');
+  await session.command({action: 'click', id: nodeNamed(state, 'Icon7').id, inputType: 'touch'});
+  state = await session.command({action: 'advance', seconds: 0.6});
+  profile(state);
+  requireThat(metric(state, 'popupOpens') === 1 && metric(state, 'rebirths') === 0,
+    "The guide blocked, duplicated or automated the user's real opening gesture");
+  requireThat(nodeNamed(state, 'AutoHubGuideAction1').text === 'Bật Auto Rebirth', 'Learning did not offer the enable step');
+  requireThat(moduleState(state).autoRebirth === false, 'Learning skipped the explicit enable step');
+  await session.command({action: 'fixture', operation: 'close-popup'});
+  state = await clickNamed(session, 'AutoHubGuideAction1');
+  requireThat(moduleState(state).autoRebirth === true, 'The guide enable control did not enable Auto Rebirth');
+  state = await session.command({action: 'advance', seconds: 8});
+  requireThat(metric(state, 'popupOpens') > 1 && metric(state, 'rebirths') === 0,
+    'Guided automation did not reopen safely below the required level');
+  await session.command({action: 'configure', values: {level: 100}});
+  state = await session.command({action: 'advance', seconds: 8});
+  requireThat(metric(state, 'rebirths') >= 1 && metric(state, 'paidActions') === 0,
+    'Guided automation did not perform the eligible free rebirth');
+  requireThat(nodeNamed(state, 'AutoHubGuideAction1').text === 'Xong', 'The enabled guide lacks a completion control');
+  state = await clickNamed(session, 'AutoHubGuideAction1');
+  requireThat(state.hub.collapsed === true && moduleState(state).autoRebirth === true,
+    'Finishing setup expanded the full hub or stopped the enabled automation');
+  requireThat(!nodeNamed(state, 'AutoHubGuide', false).visible, 'Completed onboarding remained visible');
+  nodeNamed(state, 'AutoHubLauncher');
+  return 'The compact touch guide exposes the actual game icon, learns its real popup transition, requires explicit enable, and runs the level-gated loop before finishing as an icon.';
+}
+
+async function guidedManualPicker(session) {
+  await session.command({action: 'configure', values: {openerMode: 'unknown', level: 100, requiredLevel: 100}});
+  await loaded(session, 'one-plus-samurai-adventure');
+  await search(session, 'learn-opener');
+  let state = await clickNamed(session, 'AutoHubFeature_learn-opener');
+  requireThat(state.hub.collapsed === true && moduleState(state).learning === true,
+    'Compacting the manual guide cancelled the real picker');
+  nodeNamed(state, 'AutoHubGuide');
+  await session.command({action: 'click', id: nodeNamed(state, 'Icon7').id, inputType: 'touch'});
+  state = await session.command({action: 'advance', seconds: 0.6});
+  requireThat(metric(state, 'popupOpens') === 0, 'Manual selection clicked through its input shield');
+  requireThat(nodeNamed(state, 'AutoHubGuideAction1').text === 'Lưu icon này', 'The compact picker did not expose Save');
+  state = await clickNamed(session, 'AutoHubGuideAction1');
+  const chosen = moduleState(state).learnedProfile || {};
+  requireThat(chosen.origin === 'manual' && chosen.path?.at(-1)?.Name === 'Icon7',
+    'Saving from the compact guide did not keep the actual selected icon');
+  requireThat(moduleState(state).learning === false && moduleState(state).autoRebirth === false,
+    'Saving kept the picker shield active or silently enabled automation');
+  requireThat(nodeNamed(state, 'AutoHubGuideAction1').text === 'Bật Auto Rebirth', 'The saved binding did not reach the enable step');
+  await clickNamed(session, 'AutoHubGuideAction1');
+  state = await session.command({action: 'advance', seconds: 8});
+  requireThat(metric(state, 'rebirths') >= 1 && metric(state, 'paidActions') === 0,
+    'The saved manual opener did not drive the real fixture callback');
+  return 'Choosing an unknown icon keeps the picker active under a compact guide; its Save control binds the selected button without clicking through, then explicit enable drives the real callback.';
+}
+
 const CHECKS = [
   ['samurai-defaults', 'Samurai: routing and OFF defaults', 'samurai', {}, samuraiDefaults],
   ['sasp-defaults', 'SASP: routing and OFF defaults', 'sasp', {}, saspDefaults],
@@ -525,6 +587,8 @@ const CHECKS = [
   ['lazy-learning', 'Samurai: natural click with a newly created popup', 'samurai', {}, lazyLearning],
   ['recorder-report', 'Recorder: OFF behavior and private JSON export', 'samurai', {}, recorderReport],
   ['open-three', 'Samurai: exact Open 3, bounded cadence and Stop All', 'samurai', {}, openThree],
+  ['guided-rebirth', 'Onboarding: compact touch guide and level-gated activation', 'samurai', {width: 390, height: 844}, guidedRebirth],
+  ['guided-manual', 'Onboarding: compact manual picker and Save', 'samurai', {width: 844, height: 320}, guidedManualPicker],
   ['worker-isolation', 'Browser: independent workers preserve the current session', 'samurai', {}, workerIsolation],
   ['export-replay', 'Browser: bundle hash and exact report replay', 'sasp', {}, exportedReplay],
 ];

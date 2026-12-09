@@ -1,15 +1,18 @@
 -- Generated Roblox Hub; modules are pinned and bundled locally.
-local HUB_VERSION = "v2.1.1"
-local HUB_CATALOG = {{["name"] = "+1 Samurai Adventure", ["placeIds"] = {120076752101491}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "executor", ["guiName"] = "__SAMURAI_AFK_REBIRTH_V1", ["hideMethod"] = "CancelSelection", ["key"] = "__SAMURAI_AFK_REBIRTH_V1", ["logMethod"] = "ExportLogs", ["preserveFields"] = {"OpenPath", "LearnedProfile"}, ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "a03d24053a39974b13e5b057de5a9d9acb5b909515bd3017f18f24eaa60b318f", ["slug"] = "one-plus-samurai-adventure", ["sourcePath"] = "games/one-plus-samurai-adventure/versions/v1.4.1/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v1.4.1"}, {["name"] = "Steal a Superpower!", ["placeIds"] = {74183246285569}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "global", ["guiName"] = "SASPSelfContainedHub", ["key"] = "SASPHubState", ["logMethod"] = "ExportLogs", ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "d36bc830905101f0fa753e50ed77a3f87a357d824071078126d04128865ff545", ["slug"] = "steal-a-superpower", ["sourcePath"] = "games/steal-a-superpower/versions/v0.2.0/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v0.2.0"}}
+local HUB_VERSION = "v2.2.0"
+local HUB_CATALOG = {{["name"] = "+1 Samurai Adventure", ["placeIds"] = {120076752101491}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "executor", ["guiName"] = "__SAMURAI_AFK_REBIRTH_V1", ["hideMethod"] = "CancelSelection", ["key"] = "__SAMURAI_AFK_REBIRTH_V1", ["logMethod"] = "ExportLogs", ["preserveFields"] = {"OpenPath", "LearnedProfile"}, ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "1df8350c5df90409882618a09a14efc7a059f640fb587952b2294c8a63ed77fc", ["slug"] = "one-plus-samurai-adventure", ["sourcePath"] = "games/one-plus-samurai-adventure/versions/v1.5.0/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v1.5.0"}, {["name"] = "Steal a Superpower!", ["placeIds"] = {74183246285569}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "global", ["guiName"] = "SASPSelfContainedHub", ["key"] = "SASPHubState", ["logMethod"] = "ExportLogs", ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "d36bc830905101f0fa753e50ed77a3f87a357d824071078126d04128865ff545", ["slug"] = "steal-a-superpower", ["sourcePath"] = "games/steal-a-superpower/versions/v0.2.0/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v0.2.0"}}
 local HUB_MODULES = {}
 HUB_MODULES["one-plus-samurai-adventure"] = function()
--- +1 Samurai Adventure | Rebirth, Anti-AFK, Open 3 and passive learning | v1.4.1
+-- +1 Samurai Adventure | Rebirth, Anti-AFK, Open 3 and passive learning | v1.5.0
 -- Game: https://www.roblox.com/games/120076752101491
 -- Standalone module: no downloaded code, HTTP requests, or guessed remotes.
 --
 -- HOW TO USE
--- Run through Roblox Hub v2.1.1 for all twelve shared controls. Automation starts
+-- Run through Roblox Hub v2.2.0 for all shared controls. Automation starts
 -- OFF; Record events starts ON and observes only natural mouse/touch gestures.
+-- The embedded hub offers guided setup and compacts its board while the user
+-- touches the real game icon. Natural learning and explicit manual selection
+-- both finish with a separate Enable action; saving an icon never enables auto.
 -- Known Rebirth controls can be recognized from the existing popup structure.
 -- For an unknown icon, click the game's real Rebirth menu normally once while
 -- its popup is closed. A unique visible popup with a readable Level bar teaches
@@ -77,10 +80,11 @@ local S = {
     OpenInput = nil, OpenNext = "Activated", OpenFailures = 0,
     Learning = false, LearnConnections = {}, LearnEpoch = 0,
     Pick = nil, PickGesture = nil,
-    Epoch = 0, Version = "1.4.1", Embedded = false,
+    Epoch = 0, Version = "1.5.0", Embedded = false,
     RecordEvents = true, ObserverEpoch = 0, ObserverState = "waiting", ObserverReason = "Click the normal Rebirth icon once to learn it.",
     Observation = nil, InteractionEvents = {}, InteractionSequence = 0, EventLimit = 100,
     LearnedProfile = rememberedProfile, ObserverCallbacks = setmetatable({}, {__mode = "k"}),
+    Guidance = nil, GuidanceSequence = 0,
     DispatchDepth = 0, DispatchUntil = 0,
     AutoOpenThree = false, AutoOpen3 = false, EggEpoch = 0, EggNextAt = 0, EggAttempts = 0, EggCycles = 0,
     EggStatus = "OFF",
@@ -190,6 +194,7 @@ S.ExportLogs = function()
                 .. " | selecting=" .. tostring(S.Learning),
             "Observer=" .. S.ObserverState .. " | recording=" .. tostring(S.RecordEvents) .. " | pending=" .. tostring(S.Observation ~= nil),
             "Observer reason: " .. safeText(S.ObserverReason),
+            "Onboarding: " .. (S.Guidance and safeText(S.Guidance.Step or "starting") or "inactive"),
             "Profile origin: " .. (S.LearnedProfile and safeText(S.LearnedProfile.origin) or "none"),
             "Egg Open 3=" .. tostring(S.AutoOpenThree) .. " | attempts=" .. S.EggAttempts .. " | observed UI cycles=" .. S.EggCycles,
             "Modes: open=" .. S.OpenMode .. " | rebirth=" .. S.Mode,
@@ -245,6 +250,7 @@ end
 
 S.Stop = function(reason)
     if not S.Running then return true end
+    if S.CancelGuidance then S.CancelGuidance("module-stop") end
     if S.CancelObservation then S.CancelObservation("module-stop") end
     S.RecordEvents, S.AutoOpenThree, S.AutoOpen3 = false, false, false
     S.ObserverState = "stopped"
@@ -297,7 +303,7 @@ S.Collapsed = false
 make("UICorner", panel, {CornerRadius = UDim.new(0, 10)})
 local title = make("TextLabel", panel, {
     Size = UDim2.new(1, -44, 0, 32), Position = UDim2.fromOffset(8, 0),
-    Text = "SAMURAI v1.4.1 | Auto Rebirth", Active = true,
+    Text = "SAMURAI v1.5.0 | Auto Rebirth", Active = true,
     BackgroundTransparency = 1, TextColor3 = Color3.new(1, 1, 1),
     Font = Enum.Font.GothamBold, TextSize = 13,
     TextXAlignment = Enum.TextXAlignment.Left,
@@ -359,7 +365,7 @@ local function refresh()
     openEventButton.Text = "Mo: " .. S.OpenMode
     learnButton.Text = S.Learning and "Huy chon" or "Chon nut mo"
     pickerLayer.Visible = S.Learning and (S.Embedded or not S.Collapsed)
-    title.Text = S.Collapsed and "SAMURAI v1.4.1" or "SAMURAI v1.4.1 | Auto Rebirth"
+    title.Text = S.Collapsed and "SAMURAI v1.5.0" or "SAMURAI v1.5.0 | Auto Rebirth"
     collapseButton.Text = S.Collapsed and "+" or "-"
     saveButton.BackgroundColor3 = S.Learning and S.Pick
         and Color3.fromRGB(45, 110, 77) or Color3.fromRGB(55, 66, 85)
@@ -667,17 +673,18 @@ local function rememberOpener(b, input, path)
     logEvent("opener.bound", {button = pathText(S.OpenPath)}, "opener.bound")
 end
 
+local OPENER_NAMES = {
+    rebirth = true, rebirthbutton = true, rebirthbtn = true,
+    openrebirth = true, rebirthopen = true, rebirthmenu = true,
+    rebirthicon = true, openrebirthbutton = true,
+}
 local function findOpener()
     local path = S.OpenPath
     if type(path) ~= "table" then
         -- Preserve the known structural route. A readable existing popup and one
         -- semantic Rebirth opener are required; unknown icons are never probed.
         local records = actionRecords(false)
-        local names = {
-            rebirth = true, rebirthbutton = true, rebirthbtn = true,
-            openrebirth = true, rebirthopen = true, rebirthmenu = true,
-            rebirthicon = true, openrebirthbutton = true,
-        }
+        local names = OPENER_NAMES
         local candidates = {}
         if #records == 1 then
             for _, candidate in ipairs(playerGui:GetDescendants()) do
@@ -718,6 +725,26 @@ local function findOpener()
     end
     S.OpenButton = cached
     return cached
+end
+
+local function awaitingKnownStructure()
+    -- A known semantic control may exist before its level label has loaded.
+    -- Keep the old waiting loop in that case. This is not an opener binding and
+    -- grants no dispatch: ensureOpen still uses findOpener's complete structure.
+    if S.OpenPath or #actionRecords(false) > 0 then return false end
+    local count = 0
+    for _, candidate in ipairs(playerGui:GetDescendants()) do
+        if candidate:IsA("GuiButton") and visible(candidate) and candidate.Active ~= false
+            and not blockedButton(candidate) then
+            local name = clean(candidate.Name):gsub("[%s_%-]", "")
+            local parentName = candidate.Parent and clean(candidate.Parent.Name):gsub("[%s_%-]", "") or ""
+            local ok, interactable = pcall(function() return candidate.Interactable end)
+            if (OPENER_NAMES[name] or OPENER_NAMES[parentName]) and (not ok or interactable ~= false) then
+                count = count + 1
+            end
+        end
+    end
+    return count == 1
 end
 
 local function popupPending(opener)
@@ -762,6 +789,7 @@ local function press(buttonObject, mode, input, preferred, epoch, target)
     target = target or "unknown"
     local function permitted()
         if not S.Running or S.Learning or S.Observation then return false end
+        if S.Guidance and not S.Guidance.Enabled then return false end
         if target == "egg-open-three" then return S.AutoOpenThree and S.EggEpoch == epoch end
         return S.AutoRebirth and S.Epoch == epoch
     end
@@ -834,6 +862,7 @@ local function cancelLearning(reason)
     if S.Running then refresh() end
 end
 S.CancelSelection = function(reason)
+    if S.Guidance and S.CancelGuidance then return S.CancelGuidance(reason or "selection-cancelled") end
     if not S.Running or not S.Learning then return end
     cancelLearning(reason)
     report("Da huy chon; nut mo da luu van duoc giu.")
@@ -1335,7 +1364,8 @@ S.ExportEventReport = function()
     local reportData = {
         schemaVersion = 1, placeId = game.PlaceId, moduleVersion = S.Version,
         state = {recording = S.RecordEvents, observerState = S.ObserverState, observerReason = S.ObserverReason,
-            autoRebirth = S.AutoRebirth, antiAfk = S.AntiAFK, autoOpenThree = S.AutoOpenThree, pending = S.Observation ~= nil},
+            autoRebirth = S.AutoRebirth, antiAfk = S.AntiAFK, autoOpenThree = S.AutoOpenThree, pending = S.Observation ~= nil,
+            guidanceStep = S.Guidance and S.Guidance.Step or nil},
         profile = serializable(S.LearnedProfile), recentEvents = serializable(S.InteractionEvents),
     }
     local ok, result = pcall(httpService.JSONEncode, httpService, reportData)
@@ -1536,8 +1566,189 @@ local function featureAvailability(id)
     return true
 end
 
+-- The module owns the workflow; the hub renders it above the game as a small
+-- movable guide. Reading this contract never clicks, selects or enables a tool.
+local function guideAction(id, label, enabled)
+    return {id = id, label = label, enabled = enabled ~= false}
+end
+local function guideView(guide, step, titleText, message, progress, actions)
+    if guide.Step ~= step then
+        logEvent("guide.step", {step = step, previous = guide.Step or "starting", token = guide.Token})
+        guide.Step = step
+    end
+    return {id = "auto-rebirth", token = guide.Token, active = true, step = step,
+        title = titleText, message = message, progress = progress, actions = actions or {}}
+end
+S.CancelGuidance = function(reason)
+    local guide = S.Guidance
+    if not guide then return true end
+    S.Guidance = nil
+    if S.Observation then S.CancelObservation("onboarding-cancelled") end
+    if S.Learning then cancelLearning("onboarding-cancelled") end
+    logEvent("guide.cancel", {reason = reason or "cancel", step = guide.Step or "starting",
+        token = guide.Token, autoRebirth = S.AutoRebirth})
+    return true
+end
+local function beginGuidance(reason, manual)
+    if not S.Running then return false, "Module has stopped. Reload it first." end
+    S.CancelGuidance("restarted")
+    if S.Observation then S.CancelObservation("onboarding-started") end
+    if S.Learning then cancelLearning("onboarding-started") end
+    S.AutoRebirth = false
+    S.Epoch, S.EggEpoch, S.OpenFailures = S.Epoch + 1, S.EggEpoch + 1, 0
+    S.GuidanceSequence = S.GuidanceSequence + 1
+    S.Guidance = {Token = S.GuidanceSequence, Reason = reason, StartSequence = S.InteractionSequence,
+        Manual = manual == true, Enabled = false}
+    logEvent("guide.start", {reason = reason, manual = manual == true, token = S.GuidanceSequence})
+    if manual then startLearning() end
+    refresh()
+    return true, "Làm theo thanh hướng dẫn nhỏ để thiết lập Auto Rebirth."
+end
+local function currentGuideLevel()
+    local record = visibleAction()
+    if record then
+        local current, required = levels(record.Bar)
+        if current and required then return "Level " .. current .. "/" .. required .. ". " end
+    end
+    return ""
+end
+S.GetGuidance = function()
+    local guide = S.Guidance
+    if not S.Running or not guide then return nil end
+    if guide.Enabled then
+        if S.AutoRebirth then
+            return guideView(guide, "enabled", "Auto Rebirth đã bật",
+                currentGuideLevel() .. "Tự mở popup, chờ đủ Level rồi Rebirth. Bấm Xong để tiếp tục chơi.", "3/3",
+                {guideAction("done", "Xong"), guideAction("disable", "Tắt Auto Rebirth")})
+        end
+        return guideView(guide, "paused", "Auto Rebirth đang tạm dừng",
+            "Lần thử chưa hoàn tất. Kiểm tra lại icon hoặc Copy log để xem Level và sự kiện đã gọi.", "3/3",
+            {guideAction("retry", "Kiểm tra lại"), guideAction("copy-log", "Copy log")})
+    end
+    if S.Learning then
+        if S.Pick then
+            return guideView(guide, "review-selection", "Xác nhận icon đã chọn",
+                "Đã chọn icon. Bấm Lưu icon này để giữ lựa chọn; bước này chưa xác minh nút mở được popup.", "2/3",
+                {guideAction("save", "Lưu icon này"), guideAction("retake", "Chọn lại")})
+        end
+        local hint = "Chạm icon Rebirth ở menu game, không chạm nút xác nhận trong popup. Kéo thanh này nếu che icon."
+        local kind = S.PickGesture and S.PickGesture.Kind
+        if kind == "blocked" then hint = "Nút vừa chạm không phù hợp. Chạm icon Rebirth ở menu, tránh nút Auto, Skip hoặc mua hàng."
+        elseif kind == "action" then hint = "Đó là nút xác nhận trong popup. Hãy chạm icon Rebirth ở menu game."
+        elseif kind == "empty" or kind == "unsupported" then hint = "Chưa chọn được nút. Chạm đúng icon Rebirth ở menu; kéo thanh hướng dẫn nếu đang che icon."
+        elseif kind == "unavailable" then hint = "Không đọc được nút tại điểm chạm. Hủy hướng dẫn và Copy log để kiểm tra hỗ trợ của executor." end
+        return guideView(guide, "select", "Chọn icon Rebirth ở menu", hint, "1/3",
+            {guideAction("retake", "Chọn lại"), guideAction("natural", "Học bằng thao tác")})
+    end
+    local available = featureAvailability("auto-rebirth")
+    if not available then
+        return guideView(guide, "capability", "Chưa thể bật Auto Rebirth",
+            "Executor chưa cung cấp getconnections. Chức năng chưa thể gọi nút Rebirth; Copy log để kiểm tra.", "1/3",
+            {guideAction("copy-log", "Copy log")})
+    end
+    local opener = findOpener()
+    if opener then
+        local manual = S.LearnedProfile and S.LearnedProfile.origin == "manual"
+        local message = manual
+            and "Đã lưu icon do bạn chọn; chưa xác minh callback. Khi bật, script sẽ thử mở popup và chỉ Rebirth khi đủ Level."
+            or currentGuideLevel() .. "Đã xác định nút mở. Bật Auto Rebirth để tự mở popup và kiểm tra Level mỗi vòng."
+        return guideView(guide, "ready", "Sẵn sàng bật Auto Rebirth", message, "3/3",
+            {guideAction("enable", "Bật Auto Rebirth"), guideAction("manual", "Chọn icon khác")})
+    end
+    if not S.RecordEvents then
+        return guideView(guide, "recorder", "Bật ghi nhận thao tác",
+            "Ghi nhận đang OFF. Bật để học từ một lần chạm icon Rebirth bình thường, hoặc chọn icon thủ công.", "1/3",
+            {guideAction("enable-recording", "Bật ghi nhận"), guideAction("manual", "Chọn thủ công")})
+    end
+    local canObserve = featureAvailability("record-events")
+    if not canObserve then
+        return guideView(guide, "capability", "Chưa đọc được nút trong game",
+            "Executor chưa hỗ trợ dò nút tại vị trí chạm. Copy log để kiểm tra; chưa thể học hoặc chọn icon.", "1/3",
+            {guideAction("copy-log", "Copy log")})
+    end
+    if S.Observation then
+        return guideView(guide, "observing", "Đang kiểm tra popup Rebirth",
+            "Đợi popup hiện thanh Level. Script chỉ học khi xác nhận đúng lần chạm vừa rồi; Auto Rebirth vẫn OFF.", "2/3",
+            {guideAction("waiting", "Đang kiểm tra", false), guideAction("manual", "Chọn thủ công")})
+    end
+    local _, count = visibleAction()
+    if count > 0 or popupPending(nil) then
+        return guideView(guide, "close-popup", count > 1 and "Đóng các popup Rebirth" or "Đóng popup Rebirth trước",
+            "Đóng bảng Rebirth bằng nút của game. Sau đó chạm icon Rebirth ở menu một lần để học nút mở.", "1/3",
+            {guideAction("manual", "Chọn thủ công"), guideAction("retry", "Kiểm tra lại")})
+    end
+    local message = "Chạm icon Rebirth ở menu một lần rồi thả tay. Đợi popup và thanh Level xuất hiện; không cần Choose/Save."
+    local latest = S.InteractionEvents[#S.InteractionEvents]
+    if latest and latest.seq > guide.StartSequence and latest.kind == "interaction.rejected" then
+        local reason = latest.details and latest.details.reason
+        if reason == "dragged-gesture" or reason == "no-click-signal" then
+            message = "Chạm nhanh rồi thả icon Rebirth, không kéo icon. Có thể dùng Chọn thủ công nếu game không phát sự kiện chạm."
+        elseif reason == "ambiguous-popup" then
+            message = "Có nhiều nút Rebirth nên chưa thể học. Đóng các popup rồi thử lại icon Rebirth ở menu."
+        else
+            message = "Chưa xác nhận được lần mở popup. Thử lại icon Rebirth ở menu, đợi thanh Level, hoặc dùng Chọn thủ công."
+        end
+    end
+    return guideView(guide, "observe", "Chạm icon Rebirth trong game", message, "1/3",
+        {guideAction("manual", "Chọn thủ công"), guideAction("retry", "Thử lại")})
+end
+S.RunGuidanceAction = function(id)
+    if type(id) ~= "string" or not S.Running then return false, "Hướng dẫn không còn hoạt động." end
+    local guide = S.Guidance
+    if not guide then return false, "Hướng dẫn không còn hoạt động." end
+    if id == "cancel" then
+        S.CancelGuidance("user-cancelled")
+        return true, "Đã đóng hướng dẫn và bỏ lựa chọn chưa lưu."
+    end
+    local view, permitted = S.GetGuidance(), false
+    for _, action in ipairs(view and view.actions or {}) do
+        if action.id == id and action.enabled ~= false then permitted = true; break end
+    end
+    if not permitted then return false, "Thao tác không phù hợp với bước hiện tại." end
+    logEvent("guide.action", {action = id, step = guide.Step, token = guide.Token})
+    if id == "done" then
+        S.Guidance = nil
+        logEvent("guide.complete", {autoRebirth = S.AutoRebirth, token = guide.Token})
+        return true, "Auto Rebirth tiếp tục chạy; hub đã thu thành icon."
+    elseif id == "disable" then
+        return S.SetFeature("auto-rebirth", false)
+    elseif id == "copy-log" then
+        local copied = S.CopyLogs()
+        return copied, copied and "Đã copy log chẩn đoán."
+            or "Clipboard chưa hỗ trợ; log đã in ra console của executor."
+    elseif id == "enable-recording" then
+        local ok, reason = S.SetFeature("record-events", true)
+        if not ok then return false, reason end
+        guide.StartSequence = S.InteractionSequence
+    elseif id == "manual" or id == "retake" then
+        local ok, reason = featureAvailability("learn-opener")
+        if not ok then return false, reason end
+        if S.Learning then cancelLearning("guided-retake") end
+        guide.Manual = true
+        startLearning()
+    elseif id == "save" then
+        local ok, reason = saveOpener()
+        if not ok then return false, reason end
+        guide.Manual = false
+    elseif id == "natural" or id == "retry" then
+        if S.Learning then cancelLearning("guided-natural") end
+        if S.Observation then S.CancelObservation("guided-retry") end
+        guide.Manual, guide.Enabled, guide.StartSequence = false, false, S.InteractionSequence
+    elseif id == "enable" then
+        local opener = findOpener()
+        if not opener then return false, "Icon đã thay đổi. Hãy học hoặc chọn lại icon." end
+        local ok, reason = S.SetFeature("auto-rebirth", true)
+        if not ok or not S.AutoRebirth then return false, reason or "Chưa bật được Auto Rebirth." end
+        guide.Enabled = true
+    end
+    S.GetGuidance()
+    refresh()
+    return true
+end
+
 local FEATURES = {
-    {id = "auto-rebirth", label = "Auto Rebirth", description = "Open the real popup and check the required level before each attempt.", group = "Automation", kind = "toggle", field = "AutoRebirth"},
+    {id = "auto-rebirth", label = "Auto Rebirth", description = "Tự mở popup và kiểm tra Level. Hướng dẫn tự hiện nếu cần nhận diện icon.", group = "Automation", kind = "toggle", field = "AutoRebirth"},
+    {id = "setup-rebirth", label = "Thiết lập Auto Rebirth", description = "Hướng dẫn từng bước; hub thu nhỏ để chạm icon, học nút mở rồi bật Auto Rebirth.", group = "Bắt đầu", kind = "action"},
     {id = "auto-open-three", label = "Auto Open 3", description = "Attempt only one exact enabled Open 3 control in a visible egg popup; at least 3 seconds apart.", group = "Automation", kind = "toggle", field = "AutoOpenThree"},
     {id = "anti-afk", label = "Anti-AFK", description = "Send a guarded virtual-input pulse when the idle event occurs.", group = "Automation", kind = "toggle", field = "AntiAFK"},
     {id = "record-events", label = "Record events", description = "Passively learn a Rebirth opener from one normal game click. No clicks are generated.", group = "Observation", kind = "toggle", field = "RecordEvents", passive = true},
@@ -1593,7 +1804,12 @@ S.SetFeature = function(id, value)
         if not value then releaseInput() end
         afkStatus.Text = value and "AFK: cho su kien idle." or "AFK: OFF"
     else
+        if value and S.Embedded and not findOpener() and not awaitingKnownStructure() then
+            return beginGuidance("auto-rebirth-requested", false)
+        end
+        if not value and S.Guidance then S.CancelGuidance("auto-rebirth-disabled") end
         S.AutoRebirth = value
+        if value and S.Guidance then S.Guidance.Enabled = true end
         S.Epoch = S.Epoch + 1
         S.OpenFailures = 0
         logEvent("toggle.rebirth", {enabled = value, reason = "feature-api"})
@@ -1611,7 +1827,9 @@ S.RunAction = function(id)
     if not known then return false, "Unknown action: " .. safeText(id) end
     local available, reason = featureAvailability(id)
     if not available then return false, reason end
-    if id == "clear-event-log" then
+    if id == "setup-rebirth" then
+        return beginGuidance("setup-action", false)
+    elseif id == "clear-event-log" then
         S.CancelObservation("event-log-cleared")
         S.InteractionEvents, S.Logs, logDedup = {}, {}, {}
         S.ObserverState = S.RecordEvents and (S.LearnedProfile and "learned" or "waiting") or "disabled"
@@ -1621,6 +1839,7 @@ S.RunAction = function(id)
     elseif id == "copy-event-report" then
         return copyEventReport()
     elseif id == "learn-opener" then
+        if S.Embedded then return beginGuidance("advanced-picker", true) end
         if not S.Learning then startLearning() end
         return true, "Tap the game menu icon, then choose Save selection."
     elseif id == "save-opener" then
@@ -1629,6 +1848,7 @@ S.RunAction = function(id)
         S.CancelSelection("feature-api")
         return true, "Selection cancelled. Saved opener kept."
     elseif id == "clear-opener" then
+        S.CancelGuidance("binding-cleared")
         S.CancelObservation("binding-cleared")
         S.LearnedProfile = nil
         S.Target, S.Bar, S.PopupScope, S.ValidatedActionPath = nil, nil, nil, nil
@@ -1659,6 +1879,7 @@ end
 S.StopAll = function()
     if not S.Running then return false, "Module has stopped." end
     S.AutoRebirth, S.AntiAFK, S.AutoOpenThree, S.AutoOpen3, S.RecordEvents = false, false, false, false, false
+    S.CancelGuidance("stop-all")
     S.CancelObservation("stop-all")
     S.ObserverState, S.ObserverReason = "disabled", "Stop All disabled recording and every automation."
     S.EggEpoch, S.EggStatus = S.EggEpoch + 1, "OFF"
@@ -1692,6 +1913,7 @@ S.GetDiagnostics = function()
         detail = (S.ObserverReason or "") .. "\n" .. (S.StatusText or "") .. "\nEgg: " .. S.EggStatus,
         metrics = {
             {label = "Observer", value = S.ObserverState},
+            {label = "Onboarding", value = S.Guidance and S.Guidance.Step or "Inactive"},
             {label = "Profile origin", value = S.LearnedProfile and S.LearnedProfile.origin or "None"},
             {label = "Interaction events", value = #S.InteractionEvents},
             {label = "Rebirth attempts", value = S.Attempts},
@@ -1707,7 +1929,8 @@ end
 
 task.spawn(function()
     while S.Running do
-        if S.AutoRebirth and not S.Learning and not S.Observation then
+        local guidancePending = S.Guidance and not S.Guidance.Enabled
+        if S.AutoRebirth and not S.Learning and not S.Observation and not guidancePending then
             local ok, err = pcall(tickRebirth)
             if not ok and S.Running then
                 S.AutoRebirth = false
@@ -1719,7 +1942,7 @@ task.spawn(function()
                 refresh()
             end
         end
-        if S.AutoOpenThree and not S.Learning and not S.Observation then
+        if S.AutoOpenThree and not S.Learning and not S.Observation and not (S.Guidance and not S.Guidance.Enabled) then
             local ok, err = pcall(tickEgg)
             if not ok and S.Running then
                 S.LastError = safeText(err)
@@ -2278,7 +2501,7 @@ print('[SASP Hub] Loaded. No external script downloads. All toggles OFF by defau
 
 end
 
--- Roblox Hub runtime v2.1.1. Build with tools/release.py package-hub.
+-- Roblox Hub runtime v2.2.0. Build with tools/release.py package-hub.
 -- HUB_VERSION, HUB_CATALOG and HUB_MODULES are injected at build time.
 -- The resulting bundle contains every pinned module; it makes no HTTP requests.
 
@@ -2314,7 +2537,7 @@ local H = {
 }
 env[HUB_KEY] = H
 local playerGui, gui, panel, body, title, statusLabel, gameLabel, collapseButton, launcher, launcherDot
-local render, layout, clearCards
+local render, layout, clearCards, renderGuidance
 if type(priorPreferences) == "table" and type(priorPreferences.Favorites) == "table" then
     local count = 0
     for key, value in pairs(priorPreferences.Favorites) do
@@ -2330,7 +2553,11 @@ local function text(value, limit)
     local ok, result = pcall(tostring, value)
     result = ok and result:gsub("[%c]", " ") or "<unreadable>"
     limit = limit or 300
-    return #result > limit and (result:sub(1, limit - 3) .. "...") or result
+    if #result <= limit then return result end
+    local cut = math.max(0, limit - 3)
+    local ok, length = pcall(utf8.offset, result, 0, cut + 1)
+    if ok and length and length <= cut then cut = length - 1 end
+    return result:sub(1, cut) .. "..."
 end
 
 local function log(kind, detail)
@@ -2457,7 +2684,15 @@ end
 function H.SetCollapsed(value)
     if not H.Running then return false end
     local collapsed = value == true
-    if collapsed and H.Active and type(H.Active.Raw) == "table" then
+    local guidance = H.GetGuidance and H.GetGuidance()
+    if not collapsed and guidance and H.Active and type(H.Active.Raw.RunGuidanceAction) == "function" then
+        local ok, result = pcall(H.Active.Raw.RunGuidanceAction, "cancel")
+        if not ok or result == false then log("guidance.cancel_error", result); return false end
+        H.Guidance = nil
+    end
+    -- Guided picking keeps its shield and observers while only the large board
+    -- is hidden. Ordinary collapse still cancels an unguided selection.
+    if collapsed and not guidance and H.Active and type(H.Active.Raw) == "table" then
         local hide = H.Active.Entry.runtime.hideMethod
         if hide and type(H.Active.Raw[hide]) == "function" then
             local ok, result = pcall(H.Active.Raw[hide], "hub-hidden")
@@ -2498,6 +2733,7 @@ function H.StopModule(reason)
     end
     H.Active = nil
     H.Busy = {}
+    H.GuidanceBusy = false
     if clearCards then clearCards() end
     if H.Running then
         setStatus("stopped", "Da dung cong cu. Reload de nap lai.")
@@ -2588,6 +2824,60 @@ function H.GetFeatures()
     return result
 end
 
+-- Optional, game-owned onboarding. Presentation never invents readiness or
+-- enables automation on its own; each action is revalidated by the module.
+function H.GetGuidance()
+    local handle = H.Active
+    if not handle or not validHandle(handle) or type(handle.Raw) ~= "table"
+        or type(handle.Raw.GetGuidance) ~= "function" then return nil end
+    local ok, value = pcall(handle.Raw.GetGuidance)
+    if not ok then
+        if H.LastGuidanceError ~= text(value) then log("guidance.read_error", value); H.LastGuidanceError = text(value) end
+        local hide = handle.Entry.runtime.hideMethod
+        if hide and type(handle.Raw[hide]) == "function" then pcall(handle.Raw[hide], "guidance-read-error") end
+        return nil
+    end
+    H.LastGuidanceError = nil
+    if type(value) ~= "table" or value.active ~= true then return nil end
+    local result = {id = text(value.id or "setup", 48), token = value.token,
+        active = true, step = text(value.step or "", 48), title = text(value.title or "Hướng dẫn", 160),
+        message = text(value.message or "", 640), progress = text(value.progress or "", 100), actions = {}}
+    local seen = {}
+    for index, action in ipairs(type(value.actions) == "table" and value.actions or {}) do
+        if index > 8 or #result.actions >= 2 then break end
+        if type(action) == "table" and type(action.id) == "string" and #action.id <= 48
+            and action.id:match("^[%w_%-]+$") and not seen[action.id] then
+            seen[action.id] = true
+            table.insert(result.actions, {id = action.id, label = text(action.label or action.id, 100), enabled = action.enabled ~= false})
+        end
+    end
+    return result
+end
+
+function H.RunGuidanceAction(id)
+    if not H.Running or H.Pending or H.GuidanceBusy or type(id) ~= "string" then return false end
+    local guidance, handle, epoch = H.GetGuidance(), H.Active, H.Epoch
+    if not guidance or not handle or type(handle.Raw.RunGuidanceAction) ~= "function" then return false end
+    local allowed = id == "cancel"
+    for _, action in ipairs(guidance.actions) do if action.id == id and action.enabled then allowed = true end end
+    if not allowed then return false end
+    H.GuidanceBusy = true
+    local ok, result, detail = pcall(handle.Raw.RunGuidanceAction, id)
+    H.GuidanceBusy = false
+    if H.Active ~= handle or H.Epoch ~= epoch or not H.Running then return false end
+    if not ok or result == false then
+        H.GuidanceError = text(not ok and result or detail or "Chưa thực hiện được. Hãy thử lại.", 400)
+        log("guidance.action_error", id .. " | " .. H.GuidanceError)
+        if render then render() end
+        return false
+    end
+    H.GuidanceError = nil
+    log("guidance.action", id)
+    if id == "cancel" then return H.SetCollapsed(false) end
+    if render then render() end
+    return true
+end
+
 local function featureById(id)
     for _, feature in ipairs(H.GetFeatures()) do if feature.id == id then return feature end end
 end
@@ -2645,6 +2935,7 @@ function H.StopAll()
         return false
     end
     log("features.stop_all", handle.Entry.slug)
+    H.GuidanceError = nil
     notify("Đã tắt tất cả tính năng. Có thể bật lại từng mục.")
     return true
 end
@@ -2855,7 +3146,7 @@ local function button(name, value, position, size, parent, callback, background,
     local object = make("TextButton", {
         Name = "AutoHub" .. name, Text = value, Position = position, Size = size,
         BackgroundColor3 = background or colors.raised, TextColor3 = colors.text,
-        BorderSizePixel = 0, TextSize = 12, Font = Enum.Font.GothamMedium, AutoButtonColor = true,
+        BorderSizePixel = 0, TextSize = 12, Font = Enum.Font.GothamMedium, AutoButtonColor = true, Active = true,
     }, parent)
     corner(object, 10)
     local connection = object.MouseButton1Click:Connect(callback)
@@ -2885,6 +3176,9 @@ local launcherSize = 52
 local margin, safeTop, viewportWidth, viewportHeight = 12, 12, 1000, 650
 local positioned = false
 local panelX, panelY, launcherX, launcherY
+local guide, guideHeader, guideTitle, guideMessage, guideProgress, guideHint, guideCancel
+local guideActions = {}
+local guideWidth, guideHeight, guideX, guideY = 360, 164, nil, nil
 
 local function viewport()
     local camera = workspace.CurrentCamera
@@ -2897,6 +3191,12 @@ end
 local function clampPosition(x, y, width, height)
     return math.clamp(x, margin, math.max(margin, viewportWidth - width - margin)),
         math.clamp(y, safeTop, math.max(safeTop, viewportHeight - height - margin))
+end
+local function defaultGuidePosition()
+    -- Portrait menus often occupy the bottom-left. Keep that area clear on a
+    -- narrow screen; wide viewports have room for a bottom-right guide.
+    return viewportWidth - guideWidth - margin,
+        viewportHeight >= viewportWidth and safeTop or viewportHeight - guideHeight - margin
 end
 
 clearCards = function()
@@ -2943,8 +3243,50 @@ local function getModuleDiagnostics()
     return {}
 end
 
+renderGuidance = function()
+    if not guide then return end
+    local value = H.GetGuidance()
+    local previousGuide = H.Guidance
+    H.Guidance = value
+    guide.Visible = value ~= nil
+    if not value then
+        if H.LastGuidanceError and previousGuide then
+            H.Collapsed = false
+            panel.Visible, launcher.Visible = true, false
+        end
+        return
+    end
+    if not previousGuide or previousGuide.token ~= value.token then
+        H.GuidanceError = nil
+        guideX, guideY = defaultGuidePosition()
+        if H.Search then pcall(function() H.Search:ReleaseFocus() end) end
+    end
+    -- Do not invoke the normal hide callback here: it intentionally cancels
+    -- manual selection. The guidance card replaces the large board instead.
+    H.Collapsed = true
+    panel.Visible, launcher.Visible = false, true
+    guideX, guideY = clampPosition(guideX, guideY, guideWidth, guideHeight)
+    guide.Position = UDim2.fromOffset(guideX, guideY)
+    guideTitle.Text, guideProgress.Text = value.title, "AUTO REBIRTH  ·  " .. value.progress
+    guideMessage.Text = H.GuidanceError or value.message
+    guideMessage.TextColor3 = H.GuidanceError and colors.warning or colors.muted
+    guide:SetAttribute("Step", value.step)
+    for index, control in ipairs(guideActions) do
+        local action = value.actions[index]
+        control.Visible = action ~= nil
+        if action then
+            control.Text = H.GuidanceBusy and "..." or action.label
+            control:SetAttribute("ActionId", action.id)
+            control.AutoButtonColor = action.enabled and not H.GuidanceBusy
+            control.TextColor3 = action.enabled and (index == 1 and colors.base or colors.text) or colors.muted
+            control.BackgroundColor3 = action.enabled and index == 1 and colors.accent or colors.raised
+        end
+    end
+end
+
 render = function()
     if not gui or not gui.Parent or not toolList then return end
+    renderGuidance()
     local features = H.GetFeatures()
     local enabled, toggles, passive, favorites = 0, 0, 0, 0
     for _, feature in ipairs(features) do
@@ -3109,6 +3451,23 @@ layout = function()
     footer.Position = UDim2.new(0, 16, 1, -61)
     statusLabel.Position = UDim2.new(0, 17, 1, -87)
     title.TextSize = panelWidth < 340 and 15 or 17
+    if guide then
+        guideWidth = math.min(360, viewportWidth - margin * 2)
+        guideHeight = viewportHeight < 450 and 144 or 164
+        if not guideX or not guideY then guideX, guideY = defaultGuidePosition() end
+        guideX, guideY = clampPosition(guideX, guideY, guideWidth, guideHeight)
+        guide.Position, guide.Size = UDim2.fromOffset(guideX, guideY), UDim2.fromOffset(guideWidth, guideHeight)
+        guideMessage.Size = UDim2.new(1, -24, 0, guideHeight - (viewportHeight < 450 and 105 or 117))
+        guideMessage.TextSize = viewportHeight < 450 and 11 or 12
+        guideHint.Visible = viewportHeight >= 450
+        guideHint.Position = UDim2.fromOffset(12, guideHeight - 65)
+        local actionWidth = (guideWidth - 32) / 2
+        for index, control in ipairs(guideActions) do
+            control.Position = UDim2.fromOffset(12 + (index - 1) * (actionWidth + 8), guideHeight - 48)
+            control.Size = UDim2.fromOffset(actionWidth, 38)
+        end
+        H.GuideLayout = {x = guideX, y = guideY, width = guideWidth, height = guideHeight, top = safeTop}
+    end
 end
 
 -- Display above the embedded Samurai selection overlay, so Save/Cancel stay usable.
@@ -3212,17 +3571,46 @@ corner(launcherDot, 5)
 stroke(launcherDot, colors.base)
 H.Launcher = launcher
 
+-- No full-screen backdrop: only this small, draggable card occupies the game
+-- during normal learning. The module owns the optional manual picking shield.
+guide = make("Frame", {Name = "AutoHubGuide", Size = UDim2.fromOffset(guideWidth, guideHeight),
+    BackgroundColor3 = colors.base, BorderSizePixel = 0, ClipsDescendants = true, Active = true, Visible = false, ZIndex = 10}, gui)
+corner(guide, 14); stroke(guide, colors.accent)
+guideHeader = make("Frame", {Name = "AutoHubGuideHeader", Size = UDim2.new(1, -48, 0, 50),
+    BackgroundTransparency = 1, Active = true}, guide)
+guideProgress = label("AutoHubGuideProgress", "", UDim2.fromOffset(12, 7), UDim2.new(1, -12, 0, 14), guideHeader, 9, colors.accent)
+guideProgress.Font = Enum.Font.GothamBold
+guideTitle = label("AutoHubGuideTitle", "", UDim2.fromOffset(12, 23), UDim2.new(1, -12, 0, 23), guideHeader, 14)
+guideTitle.Font, guideTitle.TextWrapped, guideTitle.TextTruncate = Enum.Font.GothamMedium, false, Enum.TextTruncate.AtEnd
+guideCancel = button("GuideCancel", "×", UDim2.new(1, -46, 0, 3), UDim2.fromOffset(42, 42), guide,
+    function() H.RunGuidanceAction("cancel") end, colors.base)
+guideCancel.TextSize = 22
+guideMessage = label("AutoHubGuideMessage", "", UDim2.fromOffset(12, 49), UDim2.new(1, -24, 0, 54), guide, 12, colors.muted)
+guideMessage.TextYAlignment = Enum.TextYAlignment.Top
+guideHint = label("AutoHubGuideHint", "Kéo tiêu đề để tránh che nút trong game", UDim2.fromOffset(12, 100), UDim2.new(1, -24, 0, 14), guide, 9, colors.muted)
+for index = 1, 2 do
+    guideActions[index] = button("GuideAction" .. index, "", UDim2.fromOffset(0, 0), UDim2.fromOffset(160, 38), guide, function()
+        local value = H.Guidance
+        local action = value and value.actions[index]
+        if action and action.enabled then H.RunGuidanceAction(action.id) end
+    end, colors.raised)
+    guideActions[index].TextSize = 11
+end
+H.Guide, H.GuideHeader = guide, guideHeader
+
 -- Both drag surfaces are clamped; touch gestures do not leave the window offscreen.
 local dragInput, dragStart, dragX, dragY, dragTarget
 local function beginDrag(input, target)
     if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
         dragInput, dragStart, dragTarget = input, input.Position, target
-        dragX, dragY = target == "panel" and panelX or launcherX, target == "panel" and panelY or launcherY
+        dragX, dragY = target == "panel" and panelX or target == "guide" and guideX or launcherX,
+            target == "panel" and panelY or target == "guide" and guideY or launcherY
         if target == "launcher" then launcherMoved = false end
     end
 end
 connect(header.InputBegan, function(input) beginDrag(input, "panel") end)
 connect(launcher.InputBegan, function(input) beginDrag(input, "launcher") end)
+connect(guideHeader.InputBegan, function(input) beginDrag(input, "guide") end)
 connect(UIS.InputChanged, function(input)
     if not dragInput then return end
     local mouse = dragInput.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputType == Enum.UserInputType.MouseMovement
@@ -3231,6 +3619,9 @@ connect(UIS.InputChanged, function(input)
         if dragTarget == "panel" then
             panelX, panelY = clampPosition(dragX + delta.X, dragY + delta.Y, panelWidth, panelHeight)
             panel.Position = UDim2.fromOffset(panelX, panelY)
+        elseif dragTarget == "guide" then
+            guideX, guideY = clampPosition(dragX + delta.X, dragY + delta.Y, guideWidth, guideHeight)
+            guide.Position = UDim2.fromOffset(guideX, guideY)
         else
             if math.abs(delta.X) + math.abs(delta.Y) > 6 then launcherMoved = true end
             launcherX, launcherY = clampPosition(dragX + delta.X, dragY + delta.Y, launcherSize, launcherSize)
