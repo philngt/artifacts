@@ -53,9 +53,20 @@
           <option value="delayed">Phản hồi chậm</option>
           <option value="noop">Không có phản hồi</option>
           <option value="error">Callback báo lỗi</option>
-          <option value="unknown">Icon lạ · cần chọn thủ công</option>
+          <option value="unknown">Icon lạ · popup có sẵn</option>
+          <option value="lazy">Icon lạ · tạo popup sau khi chạm</option>
+          <option value="ambiguous">Icon lạ · hai nút Rebirth</option>
+          <option value="unrelated">Icon lạ · mở bảng khác</option>
+          <option value="paid">Skip / Robux · mở popup</option>
         </select>
-        <div class="delay-field" id="delay-field" hidden><label class="field-label" for="opener-delay">Độ trễ (giây)</label><input id="opener-delay" type="number" min="0.1" max="10" step="0.1" value="1"></div>
+        <div class="delay-field" id="delay-field" hidden><label class="field-label" for="opener-delay">Độ trễ (giây)</label><input id="opener-delay" type="number" min="0" max="10" step="0.1" value="1"></div>
+        <label class="field-label spaced" for="opener-event">Sự kiện của nút mở</label>
+        <select id="opener-event"><option value="Activated">Activated</option><option value="MouseButton1Click">MouseButton1Click</option></select>
+        <div class="button-pair"><button class="button secondary small" id="fixture-close-popup">Đóng popup</button><button class="button secondary small" id="fixture-recreate-opener">Tạo lại icon</button></div>
+        <button class="button subtle small full" id="fixture-recreate-popup">Tạo lại GUI popup</button>
+        <label class="field-label spaced" for="egg-mode">Popup trứng</label>
+        <select id="egg-mode"><option value="hidden">Ẩn popup</option><option value="ready">Sẵn sàng · Open 3</option><option value="busy">Đang mở · nút bận</option><option value="disabled">Nút bị vô hiệu hóa</option><option value="ambiguous">Hai nút Open 3</option></select>
+        <div class="delay-field" id="egg-delay-field" hidden><label class="field-label" for="egg-delay">Thời gian nút bận (giây)</label><input id="egg-delay" type="number" min="0" max="10" step="0.1" value="1"></div>
         <div class="button-pair"><button class="button secondary small" id="idle-button"><span aria-hidden="true">◷</span> Giả lập Idle</button><button class="button secondary small" id="respawn-button"><span aria-hidden="true">↻</span> Respawn</button></div>
       </section>
 

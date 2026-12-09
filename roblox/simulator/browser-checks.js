@@ -41,6 +41,20 @@ function feature(state, id) {
   return matches[0];
 }
 
+function profile(state) {
+  const value = moduleState(state).learnedProfile;
+  requireThat(value?.origin === 'observed-user', 'A natural game interaction did not produce an observed-user profile');
+  requireThat(value.placeId === state.placeId && Array.isArray(value.path) && value.path.length > 0, 'Learned profile lacks its actual place or relative instance path');
+  requireThat(value.evidence?.beforePopupCount === 0 && value.evidence?.afterPopupCount === 1, 'Learned profile lacks evidence of a unique newly opened popup');
+  return value;
+}
+
+function interactionEvents(state) {
+  const events = moduleState(state).interactionEvents;
+  requireThat(Array.isArray(events), 'Snapshot lacks the actual recorder event array');
+  return events;
+}
+
 async function reveal(session, name) {
   let state = await session.snapshot();
   const node = nodeNamed(state, name, false);
@@ -77,13 +91,16 @@ async function samuraiDefaults(session) {
   let state = await loaded(session, 'one-plus-samurai-adventure');
   requireThat(moduleState(state).autoRebirth === false, 'Auto Rebirth must start OFF');
   requireThat(moduleState(state).antiAfk === false, 'Anti-AFK must start OFF');
+  requireThat(moduleState(state).recordEvents === true, 'Passive recording must start enabled');
+  requireThat(feature(state, 'record-events').passive === true, 'The recorder is not marked passive');
+  requireThat(nodeNamed(state, 'AutoHubActiveCount').text.startsWith('0 '), 'Passive recording was counted as active automation');
   requireThat(state.hub.collapsed === false, 'The unified hub must start expanded');
-  nodeNamed(state, 'AutoHubFeature_auto-rebirth');
-  nodeNamed(state, 'AutoHubFeature_anti-afk');
+  await reveal(session, 'AutoHubFeature_auto-rebirth');
+  await reveal(session, 'AutoHubFeature_anti-afk');
   state = await session.command({ action: 'advance', seconds: 6 });
   requireThat(metric(state, 'rebirths') === 0, 'Disabled automation changed the fixture');
   requireThat(metric(state, 'afkDown') === 0, 'Disabled Anti-AFK sent input');
-  return 'Correct Samurai module; both toggles OFF; no fixture action while the clock advances.';
+  return 'Correct Samurai module; automation OFF, passive recorder ON, no fixture action or active-automation count while the clock advances.';
 }
 
 async function saspDefaults(session) {
@@ -178,21 +195,21 @@ async function lifecycle(session) {
   return 'Repeated Execute keeps listener/job counts stable; full Stop restores the fixture baseline.';
 }
 
-async function visibilityPicker(session) {
-  await session.command({ action: 'configure', values: { level: 10, requiredLevel: 100 } });
+async function visibilityObserver(session) {
+  await session.command({ action: 'configure', values: { level: 10, requiredLevel: 100, openerMode: 'unknown' } });
   await loaded(session, 'one-plus-samurai-adventure');
-  await clickNamed(session, 'AutoHubFeature_auto-rebirth');
-  let state = await clickNamed(session, 'AutoHubFeature_learn-opener');
-  requireThat(moduleState(state).learning === true, 'The real opener picker did not start');
-  state = await clickNamed(session, 'AutoHubCollapse');
-  requireThat(moduleState(state).learning === false, 'Hiding tools left the global picker active');
-  requireThat(moduleState(state).autoRebirth === true, 'Hiding tools changed the automation switch');
+  let state = await clickNamed(session, 'AutoHubCollapse');
   requireThat(state.hub?.collapsed === true, 'Collapse did not hide the hub panel');
+  await clickNamed(session, 'Icon7');
+  state = await session.command({action: 'advance', seconds: 0.4});
+  profile(state);
+  requireThat(moduleState(state).autoRebirth === false && moduleState(state).recordEvents === true, 'Collapsing the hub changed recording or enabled automation');
+  requireThat(metric(state, 'popupOpens') === 1 && metric(state, 'rebirths') === 0, 'Passive observation duplicated a natural click or performed a rebirth');
   state = await clickNamed(session, 'AutoHubLauncher');
   requireThat(state.hub?.collapsed === false, 'Launcher did not reopen the panel');
   await search(session, 'auto-rebirth');
   nodeNamed(await session.snapshot(), 'AutoHubFeature_auto-rebirth');
-  return 'Tools visibility cancels the selection overlay while preserving the enabled automation switch.';
+  return 'A natural game click is learned while the hub is collapsed; recording does not block, duplicate or automate the click.';
 }
 
 async function missingCapability(session) {
@@ -207,22 +224,26 @@ async function missingCapability(session) {
   return 'Unavailable getconnections is visible in diagnostics; no fixture rebirth is fabricated.';
 }
 
-async function manualPicker(session) {
-  await session.command({ action: 'configure', values: { level: 100, requiredLevel: 100, openerMode: 'unknown' } });
+async function passiveLearning(session) {
+  await session.command({ action: 'configure', values: { level: 10, requiredLevel: 100, openerMode: 'unknown' } });
   await loaded(session, 'one-plus-samurai-adventure');
-  let state = await clickNamed(session, 'AutoHubFeature_learn-opener');
-  requireThat(moduleState(state).learning === true, 'Picker did not become active');
-  const icons = (state.nodes || []).filter(node => node.isButton && node.visible && node.name === 'Icon7');
-  requireThat(icons.length === 1, 'Unknown-opener fixture icon is missing');
-  state = await session.command({ action: 'click', id: icons[0].id });
-  requireThat(metric(state, 'popupOpens') === 0, 'Picker input clicked through its shield into the game');
-  state = await clickNamed(session, 'AutoHubFeature_save-opener');
-  requireThat(moduleState(state).learning === false, 'Saving did not finish selection');
+  await clickNamed(session, 'Icon7');
+  let state = await session.command({action: 'advance', seconds: 0.4});
+  const learned = profile(state);
+  requireThat(metric(state, 'popupOpens') === 1 && metric(state, 'rebirths') === 0, 'Learning blocked/duplicated the natural click or enabled automation');
+  await clickNamed(session, 'Icon7');
+  state = await clickNamed(session, 'AutoHubReload');
+  requireThat(sameData(profile(state).path, learned.path), 'Reload did not retain the learned opener profile');
+  requireThat(moduleState(state).autoRebirth === false, 'Reload enabled automation');
+  const beforeOpens = metric(state, 'popupOpens');
   await clickNamed(session, 'AutoHubFeature_auto-rebirth');
   state = await session.command({ action: 'advance', seconds: 8 });
-  requireThat(metric(state, 'rebirths') >= 1, 'Saved unknown opener did not drive a fixture rebirth');
-  requireThat(metric(state, 'paidActions') === 0, 'Manual picker selected a paid action');
-  return 'Actual picker input selects the unknown icon without clicking through; saved selection drives the module.';
+  requireThat(metric(state, 'popupOpens') > beforeOpens && metric(state, 'rebirths') === 0, 'The learned opener was not reused safely below the level threshold');
+  await session.command({action: 'configure', values: {level: 100}});
+  state = await session.command({action: 'advance', seconds: 8});
+  requireThat(metric(state, 'rebirths') >= 1, 'The naturally learned opener did not drive an eligible fixture rebirth');
+  requireThat(metric(state, 'paidActions') === 0, 'Passive learning selected a paid action');
+  return 'A natural unknown-icon click creates an evidence-backed profile without Choose/Save; Reload preserves it and automation still obeys the level gate.';
 }
 
 async function saspFarm(session) {
@@ -257,13 +278,15 @@ async function searchFilters(session) {
   await loaded(session, 'one-plus-samurai-adventure');
   let state = await search(session, '  ANTI-AFK  ');
   requireThat(sameData(visibleFeatures(state), ['anti-afk']), 'Case-insensitive search did not isolate Anti-AFK');
-  state = await search(session, 'Opener setup');
-  requireThat(visibleFeatures(state).includes('learn-opener'), 'Search does not match the feature group');
+  state = await search(session, feature(state, 'record-events').group);
+  requireThat(visibleFeatures(state).includes('record-events'), 'Search does not match the recorder feature group');
   requireThat(!visibleFeatures(state).includes('auto-rebirth'), 'Group search left an unrelated toggle visible');
   state = await search(session, 'no-such-feature-987');
   requireThat(visibleFeatures(state).length === 0, 'An unmatched query leaves feature controls visible');
   state = await search(session, '');
-  requireThat(['auto-rebirth', 'anti-afk'].every(id => visibleFeatures(state).includes(id)), 'Clearing search did not restore feature controls');
+  requireThat(visibleFeatures(state).includes(state.hub.features[0].id), 'Clearing search did not restore the first feature control');
+  await reveal(session, 'AutoHubFeature_auto-rebirth');
+  await reveal(session, 'AutoHubFeature_anti-afk');
   requireThat(moduleState(state).autoRebirth === false && moduleState(state).antiAfk === false, 'Searching changed an automation switch');
   return 'Actual TextBox input filters by ID, label and group; clearing an empty result restores controls without enabling them.';
 }
@@ -300,6 +323,7 @@ async function stopAll(session) {
   let state = await clickNamed(session, 'AutoHubStopAll');
   requireThat(moduleState(state).running === true, 'Stop All unloaded the module');
   requireThat(moduleState(state).autoRebirth === false && moduleState(state).antiAfk === false, 'Stop All did not disable both automation controls');
+  requireThat(moduleState(state).recordEvents === false, 'Stop All left passive recording enabled');
   requireThat(metric(state, 'afkDown') === metric(state, 'afkUp'), 'Stop All did not immediately release held AFK input');
   const stopped = ['rebirths', 'afkDown', 'afkUp'].map(name => metric(state, name));
   await session.command({action: 'idle'});
@@ -307,6 +331,7 @@ async function stopAll(session) {
   requireThat(sameData(['rebirths', 'afkDown', 'afkUp'].map(name => metric(state, name)), stopped), 'Stop All left automation or a duplicate input release running');
   state = await clickNamed(session, 'AutoHubFeature_anti-afk');
   requireThat(moduleState(state).antiAfk === true, 'Stop All left the hub unable to restart a feature');
+  requireThat(moduleState(state).recordEvents === false, 'Starting a feature silently resumed passive recording');
   return 'Stop All disables automation and immediately balances held input while preserving usable module controls.';
 }
 
@@ -345,10 +370,19 @@ async function mobileDrag(session) {
   requireThat(moved, 'Touch dragging did not move the actual panel');
   await clickNamed(session, 'AutoHubCollapse');
   await inside('AutoHubLauncher');
+  const launcher = nodeNamed(await session.snapshot(), 'AutoHubLauncher');
+  requireThat(launcher.rect.width === 52 && launcher.rect.height === 52 && launcher.cornerRadius >= 26, 'The minimized hub is not the circular 52px launcher');
+  await session.command({action: 'pointer', phase: 'down', x: launcher.rect.x + 26, y: launcher.rect.y + 26, inputType: 'touch'});
+  await session.command({action: 'pointer', phase: 'move', x: 3, y: 3, inputType: 'touch'});
+  const dragged = await session.command({action: 'pointer', phase: 'up', x: 3, y: 3, inputType: 'touch'});
+  requireThat(dragged.hub.collapsed === true, 'Dragging the launcher accidentally opened the panel');
+  await inside('AutoHubLauncher');
+  const movedLauncher = nodeNamed(dragged, 'AutoHubLauncher').rect;
+  requireThat(movedLauncher.x !== launcher.rect.x || movedLauncher.y !== launcher.rect.y, 'Launcher touch drag did not move the circle');
   const expanded = await clickNamed(session, 'AutoHubLauncher');
   await inside('AutoHubPanel');
   requireThat(moduleState(expanded).running === true, 'Mobile collapse/expand unloaded the module');
-  return 'Real touch dragging clamps the panel at both viewport extremes; the launcher remains reachable and reopens the hub.';
+  return 'Real touch drags clamp both panel and circular launcher; dragging the launcher does not open it, and the next tap restores the hub.';
 }
 
 async function recoverableError(session) {
@@ -365,6 +399,64 @@ async function recoverableError(session) {
   state = await session.command({action: 'advance', seconds: 8});
   requireThat(metric(state, 'rebirths') >= 1 && metric(state, 'paidActions') === 0, 'The existing feature could not recover after repairing the fixture opener');
   return 'A real game callback error pauses automation and appears in diagnostics; repairing the fixture and re-enabling recovers without reloading.';
+}
+
+async function lazyLearning(session) {
+  await session.command({action: 'configure', values: {openerMode: 'lazy', openerDelay: 0.6, openerEvent: 'MouseButton1Click', level: 10}});
+  await loaded(session, 'one-plus-samurai-adventure');
+  await clickNamed(session, 'Icon7');
+  let state = await session.command({action: 'advance', seconds: 0.2});
+  requireThat(!moduleState(state).learnedProfile, 'The observer learned before the delayed popup existed');
+  state = await session.command({action: 'advance', seconds: 1});
+  profile(state);
+  requireThat(metric(state, 'popupOpens') === 1 && metric(state, 'rebirths') === 0, 'Lazy popup observation duplicated game input or performed automation');
+  return 'A natural Click-family gesture is correlated with a popup created later; no profile is fabricated before the popup exists.';
+}
+
+async function recorderReport(session) {
+  await session.command({action: 'configure', values: {openerMode: 'unknown', level: 10}});
+  await loaded(session, 'one-plus-samurai-adventure');
+  let state = await clickNamed(session, 'AutoHubFeature_record-events');
+  requireThat(moduleState(state).recordEvents === false, 'Recorder toggle did not turn OFF');
+  const before = interactionEvents(state);
+  await clickNamed(session, 'Icon7');
+  state = await session.command({action: 'advance', seconds: 0.4});
+  requireThat(sameData(interactionEvents(state), before) && !moduleState(state).learnedProfile, 'Disabled recording still collected events or learned a profile');
+  await clickNamed(session, 'Icon7');
+  await clickNamed(session, 'AutoHubFeature_record-events');
+  await clickNamed(session, 'Icon7');
+  state = await session.command({action: 'advance', seconds: 0.4});
+  const learned = profile(state);
+  const privateText = 'SIMULATOR_PRIVATE_TYPED_VALUE_45291';
+  const input = nodeNamed(state, 'FixtureSecretInput');
+  await session.command({action: 'focus', id: input.id, focused: true});
+  await session.command({action: 'text', id: input.id, text: privateText});
+  await search(session, privateText);
+  await search(session, 'copy-event-report');
+  state = await clickNamed(session, 'AutoHubFeature_copy-event-report');
+  const encoded = state.clipboard || '';
+  const report = JSON.parse(encoded);
+  requireThat(report.schemaVersion === 1 && report.placeId === state.placeId, 'Event report lacks its schema/place identity');
+  requireThat(sameData(report.profile?.path, learned.path), 'Event report dropped the observed profile');
+  requireThat(Array.isArray(report.recentEvents) && report.recentEvents.length > 0, 'Event report lacks the actual recorded events');
+  requireThat(![privateText, 'SimulatorPlayer', 'Simulator Player', '123456789'].some(value => encoded.includes(value)), 'Event report exposed a typed value or fixture account identity');
+  return 'Recorder OFF stops collection and learning; re-enabling learns naturally, and the real Copy event report action exports JSON without account or typed values.';
+}
+
+async function openThree(session) {
+  await session.command({action: 'configure', values: {eggMode: 'ready', eggDelay: 1}});
+  let state = await loaded(session, 'one-plus-samurai-adventure');
+  requireThat(feature(state, 'auto-open-three').enabled === false, 'Auto Open 3 must start OFF');
+  await search(session, 'auto-open-three');
+  await clickNamed(session, 'AutoHubFeature_auto-open-three');
+  state = await session.command({action: 'advance', seconds: 10});
+  const opens = metric(state, 'eggOpen3');
+  requireThat(opens >= 1 && opens <= 4, 'Auto Open 3 did not run at a bounded cadence');
+  requireThat(metric(state, 'eggOpen1') === 0 && metric(state, 'eggAuto') === 0 && metric(state, 'paidActions') === 0, 'Auto Open 3 activated a neighboring or paid control');
+  await clickNamed(session, 'AutoHubStopAll');
+  state = await session.command({action: 'advance', seconds: 8});
+  requireThat(metric(state, 'eggOpen3') === opens, 'Stop All left egg opening active');
+  return 'The real module activates only the exact eligible Open 3 button, obeys its cadence, and stops without touching Open 1, Auto or paid controls.';
 }
 
 async function workerIsolation(session, createSession) {
@@ -419,9 +511,9 @@ const CHECKS = [
   ['unreadable-level', 'Samurai: unreadable level pause/resume', 'samurai', {}, unreadableLevel],
   ['idle-balance', 'Anti-AFK: balanced idle input and Stop', 'samurai', {}, idleBalance],
   ['lifecycle', 'Hub: re-execution and full cleanup', 'samurai', {}, lifecycle],
-  ['visibility-picker', 'Hub: hiding cancels the active picker', 'samurai', {}, visibilityPicker],
+  ['visibility-observer', 'Hub: passive learning while collapsed', 'samurai', {}, visibilityObserver],
   ['missing-capability', 'Capability: getconnections unavailable', 'samurai', { capabilities: { getconnections: false } }, missingCapability],
-  ['manual-picker', 'Samurai: actual opener picker and input shield', 'samurai', {}, manualPicker],
+  ['passive-learning', 'Samurai: natural opener learning and reuse', 'samurai', {}, passiveLearning],
   ['sasp-farm', 'SASP: fixture farming and Stop', 'sasp', {}, saspFarm],
   ['clock-respawn', 'Clock and fixture respawn', 'samurai', {}, clockRespawn],
   ['search-filters', 'Hub: actual search input and empty results', 'samurai', {}, searchFilters],
@@ -430,6 +522,9 @@ const CHECKS = [
   ['missing-afk-capability', 'Capability: unavailable Anti-AFK stays blocked', 'samurai', {capabilities: {virtualUser: false}}, missingAfkCapability],
   ['mobile-drag', 'Mobile: clamped touch drag and launcher', 'samurai', {width: 390, height: 844}, mobileDrag],
   ['recoverable-error', 'Samurai: real callback failure and recovery', 'samurai', {}, recoverableError],
+  ['lazy-learning', 'Samurai: natural click with a newly created popup', 'samurai', {}, lazyLearning],
+  ['recorder-report', 'Recorder: OFF behavior and private JSON export', 'samurai', {}, recorderReport],
+  ['open-three', 'Samurai: exact Open 3, bounded cadence and Stop All', 'samurai', {}, openThree],
   ['worker-isolation', 'Browser: independent workers preserve the current session', 'samurai', {}, workerIsolation],
   ['export-replay', 'Browser: bundle hash and exact report replay', 'sasp', {}, exportedReplay],
 ];

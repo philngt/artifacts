@@ -1,40 +1,41 @@
 -- Generated Roblox Hub; modules are pinned and bundled locally.
-local HUB_VERSION = "v2.0.0"
-local HUB_CATALOG = {{["name"] = "+1 Samurai Adventure", ["placeIds"] = {120076752101491}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "executor", ["guiName"] = "__SAMURAI_AFK_REBIRTH_V1", ["hideMethod"] = "CancelSelection", ["key"] = "__SAMURAI_AFK_REBIRTH_V1", ["logMethod"] = "ExportLogs", ["preserveFields"] = {"OpenPath"}, ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "61679a3290811e544d72d2ba5e00d470aa32722fe9863535103128156a8da044", ["slug"] = "one-plus-samurai-adventure", ["sourcePath"] = "games/one-plus-samurai-adventure/versions/v1.3.0/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v1.3.0"}, {["name"] = "Steal a Superpower!", ["placeIds"] = {74183246285569}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "global", ["guiName"] = "SASPSelfContainedHub", ["key"] = "SASPHubState", ["logMethod"] = "ExportLogs", ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "d36bc830905101f0fa753e50ed77a3f87a357d824071078126d04128865ff545", ["slug"] = "steal-a-superpower", ["sourcePath"] = "games/steal-a-superpower/versions/v0.2.0/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v0.2.0"}}
+local HUB_VERSION = "v2.1.0"
+local HUB_CATALOG = {{["name"] = "+1 Samurai Adventure", ["placeIds"] = {120076752101491}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "executor", ["guiName"] = "__SAMURAI_AFK_REBIRTH_V1", ["hideMethod"] = "CancelSelection", ["key"] = "__SAMURAI_AFK_REBIRTH_V1", ["logMethod"] = "ExportLogs", ["preserveFields"] = {"OpenPath", "LearnedProfile"}, ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "c76741e3b3d9378af6ea4a7be8def756a9075ac4f3f9da180703cef839d34b66", ["slug"] = "one-plus-samurai-adventure", ["sourcePath"] = "games/one-plus-samurai-adventure/versions/v1.4.0/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v1.4.0"}, {["name"] = "Steal a Superpower!", ["placeIds"] = {74183246285569}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "global", ["guiName"] = "SASPSelfContainedHub", ["key"] = "SASPHubState", ["logMethod"] = "ExportLogs", ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "d36bc830905101f0fa753e50ed77a3f87a357d824071078126d04128865ff545", ["slug"] = "steal-a-superpower", ["sourcePath"] = "games/steal-a-superpower/versions/v0.2.0/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v0.2.0"}}
 local HUB_MODULES = {}
 HUB_MODULES["one-plus-samurai-adventure"] = function()
--- +1 Samurai Adventure | Anti-AFK + Auto Rebirth | v1.3.0
+-- +1 Samurai Adventure | Rebirth, Anti-AFK, Open 3 and passive learning | v1.4.0
 -- Game: https://www.roblox.com/games/120076752101491
--- Standalone: no downloads, loadstring, HTTP requests, or guessed remotes.
+-- Standalone module: no downloaded code, HTTP requests, or guessed remotes.
 --
 -- HOW TO USE
--- Automation starts OFF. Enable Anti-AFK and Rebirth from the panel after Execute.
--- 1. Join the game and run this entire file in your Roblox executor.
--- 2. It tries to find the Rebirth menu opener and reopen the real popup as needed.
--- 3. If it cannot find the opener: press "Chon nut mo", tap the game's normal
---    Rebirth menu icon on the LEFT, then press "Luu nut mo". The popup may be open.
---    A selection layer captures the tap without intentionally clicking the game.
---    Saving binds the chosen button; it does not claim its callback works yet.
--- 4. Keep Rebirth: ON. "Mo" chooses the opener event; "Bam" chooses the action event.
---    Try Click / Activated separately if either button does nothing. Drag the header.
--- 5. STOP disconnects this script; executing it again replaces the old instance.
--- 6. '-' collapses the panel without stopping automation; '+' expands it.
---    Collapsing cancels an unfinished selection so its input layer cannot block play.
--- 7. 'Copy log' exports recent diagnostic events and a current state snapshot.
--- English UI required. No hidden-button dispatch; unreadable level data pauses work.
--- This version OPENS the popup automatically; it is not a popup-free remote method.
---
--- Requires getconnections, an executor extension (not a regular Roblox API).
--- Anti-AFK requires the executor to allow VirtualUser input. It is best effort.
--- A dispatched callback is NOT proof that the server completed a rebirth.
--- Cannot keep Roblox alive if the cloud-phone provider pauses/stops the app.
--- Reviewed locally with mocks; not tested in a live Roblox/executor session.
+-- Run through Roblox Hub v2.1.0 for all twelve shared controls. Automation starts
+-- OFF; Record events starts ON and observes only natural mouse/touch gestures.
+-- Known Rebirth controls can be recognized from the existing popup structure.
+-- For an unknown icon, click the game's real Rebirth menu normally once while
+-- its popup is closed. A unique visible popup with a readable Level bar teaches
+-- that opener automatically. No Choose/Save step is required for this workflow.
+-- Advanced Choose/Save remains available when passive learning cannot confirm
+-- the transition. It selects a binding without claiming that its callback works.
+-- Enable Auto Rebirth/Anti-AFK as wanted. Auto Open 3 requires a visible enabled
+-- exact Open 3 button inside an egg popup and attempts at least 3 seconds apart.
+-- The native panel keeps the existing AFK/Rebirth/manual-picker controls; the
+-- shared hub exposes recording, Open 3 and JSON event-report controls as well.
+-- Collapse keeps recording/automation states. Stop All disables every feature,
+-- including recording. Reload starts action automation OFF and preserves only
+-- the saved opener path/profile. Stop removes owned UI and disconnects listeners.
+-- Copy log includes bounded local evidence. Copy event report exports JSON;
+-- neither log records text input nor sends telemetry or writes files.
+-- English UI and executor getconnections support are required for automation.
+-- Anti-AFK requires permitted VirtualUser input. Callbacks and UI changes never
+-- establish server rebirth, hatch or reward success. A stopped cloud-phone app
+-- cannot be kept running by this script. Live Roblox/Delta validation is pending.
 
 local CONFIG = {
     Interval = 3, -- seconds between attempts; minimum 2 seconds
     AntiAFK = false,
     AutoRebirth = false,
-    OpenWait = 3, -- seconds to wait for the real popup after calling its opener
+    OpenWait = 3, -- bounded popup observation window
+    EggInterval = 3, EggBackoff = 6,
 }
 
 if game.PlaceId ~= 120076752101491 then
@@ -57,6 +58,7 @@ end
 local KEY = "__SAMURAI_AFK_REBIRTH_V1"
 local previous = env[KEY]
 local rememberedPath = type(previous) == "table" and previous.OpenPath or nil
+local rememberedProfile = type(previous) == "table" and previous.LearnedProfile or nil
 if type(previous) == "table" and type(previous.Stop) == "function" then
     local ok, result = pcall(previous.Stop, "reexecute")
     if not ok or result == false then
@@ -75,7 +77,13 @@ local S = {
     OpenInput = nil, OpenNext = "Activated", OpenFailures = 0,
     Learning = false, LearnConnections = {}, LearnEpoch = 0,
     Pick = nil, PickGesture = nil,
-    Epoch = 0, Version = "1.3.0", Embedded = false,
+    Epoch = 0, Version = "1.4.0", Embedded = false,
+    RecordEvents = true, ObserverEpoch = 0, ObserverState = "waiting", ObserverReason = "Click the normal Rebirth icon once to learn it.",
+    Observation = nil, InteractionEvents = {}, InteractionSequence = 0, EventLimit = 100,
+    LearnedProfile = rememberedProfile, ObserverCallbacks = setmetatable({}, {__mode = "k"}),
+    DispatchDepth = 0, DispatchUntil = 0,
+    AutoOpenThree = false, AutoOpen3 = false, EggEpoch = 0, EggNextAt = 0, EggAttempts = 0, EggCycles = 0,
+    EggStatus = "OFF",
 }
 env[KEY] = S
 
@@ -93,8 +101,41 @@ local function safeText(value, limit)
     local ok, result = pcall(tostring, value)
     if not ok then return "<unreadable>" end
     result = result:gsub("[%c]", " ")
+    for _, private in ipairs({player.Name or "", player.DisplayName or "", tostring(player.UserId or "")}) do
+        if #private >= 3 then result = result:gsub(private:gsub("([^%w])", "%%%1"), "<account>") end
+    end
+    result = result:gsub("[%w%.%+_%-]+@[%w%.%-]+%.[%a]+", "<redacted>")
     limit = limit or 240
-    return #result > limit and (result:sub(1, limit - 3) .. "...") or result
+    if #result <= limit then return result end
+    -- Limits are bytes, but a report string must end on a complete UTF-8 codepoint.
+    local cut = math.max(0, limit - 3)
+    local first = cut
+    while first > 0 do
+        local byte = result:byte(first)
+        if byte < 128 or byte >= 192 then break end
+        first = first - 1
+    end
+    if first > 0 then
+        local byte = result:byte(first)
+        local width = byte < 128 and 1 or byte < 224 and 2 or byte < 240 and 3 or 4
+        if first + width - 1 > cut then cut = first - 1 end
+    else
+        cut = 0
+    end
+    return result:sub(1, cut) .. "..."
+end
+local function serializable(value, depth)
+    local kind = type(value)
+    if kind == "string" then return safeText(value, 300) end
+    if kind == "number" or kind == "boolean" then return value end
+    if kind ~= "table" or (depth or 0) > 8 then return nil end
+    local result, count = {}, 0
+    for key, child in pairs(value) do
+        count = count + 1
+        if count > 128 then break end
+        if type(key) == "string" or type(key) == "number" then result[key] = serializable(child, (depth or 0) + 1) end
+    end
+    return result
 end
 local function pathText(path)
     if type(path) ~= "table" or #path == 0 then return "<unset>" end
@@ -147,6 +188,10 @@ S.ExportLogs = function()
             "Running=" .. tostring(S.Running) .. " | AFK=" .. tostring(S.AntiAFK)
                 .. " | Rebirth=" .. tostring(S.AutoRebirth) .. " | collapsed=" .. tostring(S.Collapsed or false)
                 .. " | selecting=" .. tostring(S.Learning),
+            "Observer=" .. S.ObserverState .. " | recording=" .. tostring(S.RecordEvents) .. " | pending=" .. tostring(S.Observation ~= nil),
+            "Observer reason: " .. safeText(S.ObserverReason),
+            "Profile origin: " .. (S.LearnedProfile and safeText(S.LearnedProfile.origin) or "none"),
+            "Egg Open 3=" .. tostring(S.AutoOpenThree) .. " | attempts=" .. S.EggAttempts .. " | observed UI cycles=" .. S.EggCycles,
             "Modes: open=" .. S.OpenMode .. " | rebirth=" .. S.Mode,
             "Saved opener: " .. pathText(S.OpenPath),
             "Last observed popup: " .. safeText(S.LastPopup) .. " | target=" .. safeText(S.LastTargetPath or "<unset>"),
@@ -162,6 +207,10 @@ S.ExportLogs = function()
         for _, entry in ipairs(S.Logs) do
             table.insert(lines, string.format("#%d +%.2fs [%s] %s", entry.Seq, entry.Time,
                 entry.Kind, renderDetails(entry.Details)))
+        end
+        table.insert(lines, "Interaction evidence (local UI observations; no server success claim):")
+        for _, entry in ipairs(S.InteractionEvents) do
+            table.insert(lines, string.format("#%d +%.2fs [%s] %s", entry.seq, entry.time, entry.kind, renderDetails(entry.details)))
         end
         return table.concat(lines, "\n")
     end)
@@ -196,6 +245,10 @@ end
 
 S.Stop = function(reason)
     if not S.Running then return true end
+    if S.CancelObservation then S.CancelObservation("module-stop") end
+    S.RecordEvents, S.AutoOpenThree, S.AutoOpen3 = false, false, false
+    S.ObserverState = "stopped"
+    S.EggEpoch = S.EggEpoch + 1
     logEvent("session.stop", {reason = type(reason) == "string" and reason or "stop"})
     S.Running = false
     S.Epoch = S.Epoch + 1
@@ -244,7 +297,7 @@ S.Collapsed = false
 make("UICorner", panel, {CornerRadius = UDim.new(0, 10)})
 local title = make("TextLabel", panel, {
     Size = UDim2.new(1, -44, 0, 32), Position = UDim2.fromOffset(8, 0),
-    Text = "SAMURAI v1.3.0 | Auto Rebirth", Active = true,
+    Text = "SAMURAI v1.4.0 | Auto Rebirth", Active = true,
     BackgroundTransparency = 1, TextColor3 = Color3.new(1, 1, 1),
     Font = Enum.Font.GothamBold, TextSize = 13,
     TextXAlignment = Enum.TextXAlignment.Left,
@@ -306,7 +359,7 @@ local function refresh()
     openEventButton.Text = "Mo: " .. S.OpenMode
     learnButton.Text = S.Learning and "Huy chon" or "Chon nut mo"
     pickerLayer.Visible = S.Learning and (S.Embedded or not S.Collapsed)
-    title.Text = S.Collapsed and "SAMURAI v1.3.0" or "SAMURAI v1.3.0 | Auto Rebirth"
+    title.Text = S.Collapsed and "SAMURAI v1.4.0" or "SAMURAI v1.4.0 | Auto Rebirth"
     collapseButton.Text = S.Collapsed and "+" or "-"
     saveButton.BackgroundColor3 = S.Learning and S.Pick
         and Color3.fromRGB(45, 110, 77) or Color3.fromRGB(55, 66, 85)
@@ -368,8 +421,8 @@ S.CopyLogs = function()
 end
 refresh()
 S.RefreshLogCount(#S.Logs)
-report(S.AutoRebirth and "Dang tim popup/nut mo Rebirth. Neu chua thay, bam Chon nut mo."
-    or "Rebirth: OFF. Chon nut mo > cham icon Rebirth > Luu nut mo, roi bat ON.")
+report(S.AutoRebirth and "Dang tim popup/nut mo Rebirth. Bam icon binh thuong neu can hoc."
+    or "Rebirth: OFF. Recorder: ON. Bam icon Rebirth binh thuong mot lan de tu hoc.")
 afkStatus.Text = S.AntiAFK and "AFK: cho su kien idle; chua xac nhan hoat dong." or "AFK: OFF"
 
 connect(stopButton.Activated, S.Stop)
@@ -420,6 +473,14 @@ end
 local function isText(object)
     return object:IsA("TextLabel") or object:IsA("TextButton")
 end
+local function ownedUI(node)
+    while node and node ~= playerGui do
+        if node == gui or node.Name == "__ROBLOX_UNIVERSAL_HUB_GUI"
+            or tostring(node.Name):sub(1, 7) == "AutoHub" then return true end
+        node = node.Parent
+    end
+    return false
+end
 local function visible(object)
     if not object:IsDescendantOf(playerGui) then return false end
     local node = object
@@ -451,16 +512,21 @@ local function nearestButton(object)
 end
 
 local function exactRebirth(buttonObject)
-    local matched = false
+    if ownedUI(buttonObject) then return false end
+    local matched, ownedText = false, clean(buttonObject.Name)
     local nodes = buttonObject:GetDescendants()
     table.insert(nodes, buttonObject)
     for _, node in ipairs(nodes) do
         if isText(node) and nearestButton(node) == buttonObject then
             local text = clean(node.Text)
             if text == "rebirth" then matched = true end
-            if text:find("skip", 1, true) or text:find("robux", 1, true)
-                or text:find("auto", 1, true) then return false end
+            ownedText = ownedText .. " " .. text
         end
+    end
+    -- The confirmation is subject to the same owned paid/auto metadata guard
+    -- as the opener. A separate paid sibling does not taint a free control.
+    for _, word in ipairs({"skip", "robux", "r$", "auto", "purchase", "buy", "premium", "gamepass", "shop", "store"}) do
+        if ownedText:find(word, 1, true) then return false end
     end
     return matched
 end
@@ -481,7 +547,7 @@ end
 local function actionRecords(requireVisible)
     local found, seen = {}, {}
     for _, node in ipairs(playerGui:GetDescendants()) do
-        if not node:IsDescendantOf(gui) and isText(node)
+        if not ownedUI(node) and isText(node)
             and clean(node.Text) == "rebirth" and (not requireVisible or visible(node)) then
             local b = nearestButton(node)
             if b and not seen[b] and exactRebirth(b) then
@@ -516,7 +582,7 @@ local function visibleAction()
 end
 
 local function blockedButton(b)
-    if not b or not b:IsA("GuiButton") or b:IsDescendantOf(gui) then return true end
+    if not b or not b:IsA("GuiButton") or ownedUI(b) then return true end
     local text = clean(b.Name)
     -- A container named AutoLayout does not make its free child a paid Auto button.
     -- Check only this button's own name and the labels it owns.
@@ -525,7 +591,7 @@ local function blockedButton(b)
     for _, node in ipairs(nodes) do
         if isText(node) and nearestButton(node) == b then text = text .. " " .. clean(node.Text) end
     end
-    for _, word in ipairs({"skip", "robux", "auto", "purchase", "buy", "premium", "gamepass"}) do
+    for _, word in ipairs({"skip", "robux", "r$", "auto", "purchase", "buy", "premium", "gamepass", "shop", "store"}) do
         if text:find(word, 1, true) then return true end
     end
     return false
@@ -571,37 +637,56 @@ local function rememberOpener(b, input, path)
 end
 
 local function findOpener()
-    local cached = S.OpenButton
-    if not cached or not cached:IsDescendantOf(playerGui) then
-        cached = resolvePath(S.OpenPath)
-        S.OpenButton = cached
-    end
-    if cached then
-        if visible(cached) and not blockedButton(cached) and cached ~= S.Target then return cached end
-        return nil, "Nut mo da luu dang an/khong hop le. Dong menu khac, hoac Chon nut mo lai."
-    end
-    -- Without a known popup structure, names alone cannot safely distinguish its
-    -- action from the toolbar opener. Use explicit learning in that case.
-    local records = actionRecords(false)
-    if #records == 0 then return nil, "Chua nhan dien duoc popup. Bam Chon nut mo > icon Rebirth > Luu nut mo." end
-    local names = {
-        rebirth = true, rebirthbutton = true, rebirthbtn = true,
-        openrebirth = true, rebirthopen = true, rebirthmenu = true,
-        rebirthicon = true, openrebirthbutton = true,
-    }
-    local candidates = {}
-    for _, b in ipairs(playerGui:GetDescendants()) do
-        if b:IsA("GuiButton") and visible(b) and not blockedButton(b) and not inPopup(b, records) then
-            local name = clean(b.Name):gsub("[%s_%-]", "")
-            local parentName = b.Parent and clean(b.Parent.Name):gsub("[%s_%-]", "") or ""
-            if names[name] or names[parentName] or exactRebirth(b) then
-                table.insert(candidates, b)
+    local path = S.OpenPath
+    if type(path) ~= "table" then
+        -- Preserve the known structural route. A readable existing popup and one
+        -- semantic Rebirth opener are required; unknown icons are never probed.
+        local records = actionRecords(false)
+        local names = {
+            rebirth = true, rebirthbutton = true, rebirthbtn = true,
+            openrebirth = true, rebirthopen = true, rebirthmenu = true,
+            rebirthicon = true, openrebirthbutton = true,
+        }
+        local candidates = {}
+        if #records == 1 then
+            for _, candidate in ipairs(playerGui:GetDescendants()) do
+                if candidate:IsA("GuiButton") and visible(candidate) and candidate.Active ~= false
+                    and not blockedButton(candidate) and not inPopup(candidate, records) then
+                    local name = clean(candidate.Name):gsub("[%s_%-]", "")
+                    local parentName = candidate.Parent and clean(candidate.Parent.Name):gsub("[%s_%-]", "") or ""
+                    local candidatePath = objectPath(candidate)
+                    local ok, interactable = pcall(function() return candidate.Interactable end)
+                    if (names[name] or names[parentName] or exactRebirth(candidate))
+                        and (not ok or interactable ~= false) and resolvePath(candidatePath) == candidate then
+                        table.insert(candidates, candidate)
+                    end
+                end
             end
         end
+        if #candidates == 1 then return candidates[1] end
+        if #records > 1 or #candidates > 1 then
+            return nil, "Nhieu popup/nut Rebirth co the phu hop; cho thao tac that hoac Choose/Save nang cao."
+        end
+        return nil, S.RecordEvents and "Bam icon Rebirth binh thuong mot lan; script se tu hoc khi popup mo."
+            or "Recorder dang OFF. Bat Record events va bam icon Rebirth, hoac dung Choose/Save nang cao."
     end
-    if #candidates == 1 then return candidates[1] end
-    return nil, #candidates > 1 and "Nhieu nut mo co the phu hop. Bam Chon nut mo de chon."
-        or "Chua thay nut mo. Bam Chon nut mo > icon Rebirth > Luu nut mo."
+    -- Re-resolve every time: a cached live Instance must not bypass unique path checks.
+    local cached = resolvePath(path)
+    if not cached or not cached:IsA("GuiButton") or blockedButton(cached) or not visible(cached) or cached == S.Target then
+        S.OpenButton = nil
+        return nil, "Nut da luu khong con hop le/duy nhat. Bam lai icon Rebirth de hoc; khong doan nut khac."
+    end
+    local profile = S.LearnedProfile
+    if profile and (profile.schemaVersion ~= 1 or profile.placeId ~= game.PlaceId) then
+        return nil, "Profile khong phu hop game hien tai. Xoa binding va hoc lai."
+    end
+    if S.AppliedProfile ~= profile and profile and type(profile.evidence) == "table" then
+        local family = profile.evidence.event
+        if family == "MouseButton1Click" or family == "Activated" then S.OpenNext = family end
+        S.AppliedProfile = profile
+    end
+    S.OpenButton = cached
+    return cached
 end
 
 local function popupPending(opener)
@@ -624,10 +709,12 @@ local function callbacks(signal)
     if type(getconnections) ~= "function" then
         error("Executor thieu getconnections.", 0)
     end
-    local result, counts = {}, {total = 0, disabled = 0, foreign = 0, unreadable = 0}
+    local result, counts = {}, {total = 0, disabled = 0, foreign = 0, unreadable = 0, observer = 0}
     for _, connection in ipairs(getconnections(signal)) do
         counts.total = counts.total + 1
-        if connection.Enabled == false then
+        if S.ObserverCallbacks[connection.Function] then
+            counts.observer = counts.observer + 1
+        elseif connection.Enabled == false or connection.Connected == false then
             counts.disabled = counts.disabled + 1
         elseif connection.ForeignState == true then
             counts.foreign = counts.foreign + 1
@@ -643,6 +730,11 @@ end
 local function press(buttonObject, mode, input, preferred, epoch, target)
     if not visible(buttonObject) then return false, "Nut dang an; cho popup mo." end
     target = target or "unknown"
+    local function permitted()
+        if not S.Running or S.Learning or S.Observation then return false end
+        if target == "egg-open-three" then return S.AutoOpenThree and S.EggEpoch == epoch end
+        return S.AutoRebirth and S.Epoch == epoch
+    end
     local buttonPath = pathText(objectPath(buttonObject))
     local order = mode == "Auto" and (preferred == "MouseButton1Click"
         and {"MouseButton1Click", "Activated"} or {"Activated", "MouseButton1Click"})
@@ -657,7 +749,7 @@ local function press(buttonObject, mode, input, preferred, epoch, target)
         end
         logEvent("event.inspect", {
             target = target, button = buttonPath, event = name, total = counts.total,
-            callable = #handlers, disabled = counts.disabled, foreign = counts.foreign, unreadable = counts.unreadable,
+            callable = #handlers, disabled = counts.disabled, foreign = counts.foreign, unreadable = counts.unreadable, observer = counts.observer,
         }, "inspect:" .. target .. ":" .. name)
         if #handlers > 0 then
             input = input or S.LastInput
@@ -665,7 +757,7 @@ local function press(buttonObject, mode, input, preferred, epoch, target)
                 return false, "Cham vao man hinh mot lan de khoi tao input."
             end
             local args = name == "Activated" and {input, 1} or {}
-            if not S.Running or not S.AutoRebirth or S.Learning or S.Epoch ~= epoch then
+            if not permitted() then
                 return false, "Da dung/thay doi che do."
             end
             S.DispatchSerial = S.DispatchSerial + 1
@@ -677,11 +769,15 @@ local function press(buttonObject, mode, input, preferred, epoch, target)
             -- Call one event family only. Do not fire both click and Activated.
             -- Direct calls remain sequential, including callbacks that yield.
             for index, handler in ipairs(handlers) do
-                if not S.Running or not S.AutoRebirth or S.Learning or S.Epoch ~= epoch then
+                if not permitted() then
                     logEvent("button.aborted", {id = dispatchId, target = target, event = name, beforeHandler = index})
                     return false, "Da dung/thay doi che do."
                 end
+                S.DispatchDepth = S.DispatchDepth + 1
+                S.DispatchUntil = os.clock() + CONFIG.OpenWait
                 local called, err = pcall(handler.Function, table.unpack(args))
+                S.DispatchDepth = math.max(0, S.DispatchDepth - 1)
+                S.DispatchUntil = os.clock() + CONFIG.OpenWait
                 if not called then
                     S.LastError = safeText(err)
                     logEvent("callback.error", {
@@ -714,6 +810,7 @@ S.CancelSelection = function(reason)
 end
 
 local function startLearning()
+    if S.CancelObservation then S.CancelObservation("advanced-picker") end
     if S.Learning then S.CancelSelection("button"); return end
     S.Epoch = S.Epoch + 1
     S.Learning = true
@@ -818,6 +915,9 @@ local function saveOpener()
     -- Saving records an explicit user choice, not a closed-to-open transition.
     -- Level parsing and callback compatibility are checked during automation.
     rememberOpener(b, pick.Input, pick.Path)
+    S.LearnedProfile = {schemaVersion = 1, origin = "manual", placeId = game.PlaceId,
+        moduleVersion = S.Version, path = serializable(S.OpenPath), evidence = {event = "explicit-selection", buttonClass = b.ClassName}}
+    S.ObserverState, S.ObserverReason = "learned", "Advanced manual binding saved."
     logEvent("picker.save", {button = pathText(S.OpenPath), mode = S.OpenMode})
     S.OpenNext = "Activated"
     cancelLearning("save")
@@ -851,7 +951,7 @@ local function ensureOpen(epoch)
     local sent, used = press(opener, S.OpenMode, S.OpenInput, S.OpenNext, epoch, "opener")
     if not sent then report(used); return nil end
     for _ = 0, math.ceil(CONFIG.OpenWait / 0.15) do
-        if not S.Running or not S.AutoRebirth or S.Learning or S.Epoch ~= epoch then return nil end
+        if not S.Running or not S.AutoRebirth or S.Learning or S.Observation or S.Epoch ~= epoch then return nil end
         r, count = visibleAction()
         if r then
             S.LastPopup = "visible_readable"
@@ -860,13 +960,13 @@ local function ensureOpen(epoch)
             S.OpenNext = used
             -- Let the game's opener initialize/update its level UI, then reacquire.
             task.wait(0.3)
-            if not S.Running or not S.AutoRebirth or S.Learning or S.Epoch ~= epoch then return nil end
+            if not S.Running or not S.AutoRebirth or S.Learning or S.Observation or S.Epoch ~= epoch then return nil end
             return visibleAction()
         end
         if count > 1 then S.LastPopup = "ambiguous"; report("Nhieu popup; tam cho de tranh bam nham."); return nil end
         task.wait(0.15)
     end
-    if not S.Running or S.Learning or S.Epoch ~= epoch then return nil end
+    if not S.Running or S.Learning or S.Observation or S.Epoch ~= epoch then return nil end
     if popupPending(opener) then S.LastPopup = "visible_waiting_level"; report("Popup da mo; cho thanh Level cap nhat."); return nil end
     -- Retry the alternate event on a LATER cycle, after checking visibility again.
     -- An immediate second click could toggle a slowly opening popup closed.
@@ -883,6 +983,287 @@ local function ensureOpen(epoch)
         report("Chua thay popup. Se kiem tra lai; co the doi Mo: Click/Activated.")
     end
     return nil
+end
+
+-- Passive interaction evidence: temporary observers belong only to one real gesture.
+local function sensitiveUI(node)
+    while node and node ~= playerGui do
+        if node:IsA("TextBox") then return true end
+        local name = tostring(node.Name):lower()
+        for _, term in ipairs({"chat", "password", "credential", "login", "signin", "signup", "secret", "token", "email", "account", "textinput"}) do
+            if name:find(term, 1, true) then return true end
+        end
+        if safeText(node.Name, 300) ~= node.Name then return true end
+        node = node.Parent
+    end
+    return false
+end
+local function buttonMetadata(buttonObject)
+    local labels, imageId = {}, ""
+    local nodes = buttonObject:GetDescendants()
+    table.insert(nodes, 1, buttonObject)
+    for _, node in ipairs(nodes) do
+        -- Never read TextBox.Text, even when a game places a text input inside a button.
+        if node:IsA("TextBox") then return nil, "sensitive-input" end
+        if nearestButton(node) == buttonObject then
+            if isText(node) and #labels < 3 then
+                local value = safeText((node.Text or ""):gsub("<[^>]*>", ""), 100)
+                if value ~= "" then table.insert(labels, value) end
+            end
+            if imageId == "" and (node:IsA("ImageButton") or node:IsA("ImageLabel")) then
+                local value = tostring(node.Image or "")
+                imageId = value:match("^rbxassetid://(%d+)$") or value:match("[?&]id=(%d+)") or ""
+            end
+        end
+    end
+    return {label = safeText(table.concat(labels, " | "), 160), imageId = imageId, buttonClass = buttonObject.ClassName}
+end
+local function passiveCandidate(input)
+    local focused
+    local focusOK = pcall(function() focused = UIS:GetFocusedTextBox() end)
+    if focusOK and focused then return nil, "focused-text-input" end
+    local ok, objects = pcall(function()
+        return playerGui:GetGuiObjectsAtPosition(input.Position.X, input.Position.Y)
+    end)
+    if not ok or type(objects) ~= "table" then return nil, "hit-test-unavailable" end
+    for _, object in ipairs(objects) do
+        if visible(object) then
+            if ownedUI(object) then return nil, "own-ui" end
+            if sensitiveUI(object) then return nil, "sensitive-input" end
+            local buttonObject = nearestButton(object)
+            if buttonObject then
+                if ownedUI(buttonObject) or sensitiveUI(buttonObject) then return nil, "excluded-ui" end
+                if blockedButton(buttonObject) then return nil, "paid-auto-or-blocked" end
+                local metadata, reason = buttonMetadata(buttonObject)
+                if not metadata then return nil, reason end
+                local text = (tostring(buttonObject.Name) .. " " .. metadata.label):lower()
+                for _, word in ipairs({"shop", "store", "robux", "r$", "luck", "password", "token", "secret"}) do
+                    if text:find(word, 1, true) then return nil, "paid-shop-or-sensitive" end
+                end
+                local path = objectPath(buttonObject)
+                if not path or resolvePath(path) ~= buttonObject then return nil, "non-unique-path" end
+                return buttonObject, nil, metadata, path
+            end
+            if object:IsA("GuiObject") and object.Active then return nil, "non-button-overlay" end
+        end
+    end
+    return nil, "no-button"
+end
+local function popupSnapshot(opener)
+    local found = actionRecords(true)
+    local pending = false
+    for _, node in ipairs(playerGui:GetDescendants()) do
+        if isText(node) and not ownedUI(node) and visible(node) and clean(node.Text) == "rebirth" then
+            local buttonObject = nearestButton(node)
+            if buttonObject and buttonObject ~= opener and not blockedButton(buttonObject) then pending = true; break end
+        end
+    end
+    local current, required
+    if #found == 1 then current, required = levels(found[1].Bar) end
+    return {count = #found, pending = pending, record = #found == 1 and found[1] or nil,
+        currentLevel = current, requiredLevel = required}
+end
+local function interaction(kind, details)
+    local fields = serializable(details or {})
+    S.InteractionSequence = S.InteractionSequence + 1
+    local event = {seq = S.InteractionSequence, time = math.max(0, os.clock() - S.LogStarted), kind = kind, details = fields}
+    table.insert(S.InteractionEvents, event)
+    while #S.InteractionEvents > S.EventLimit do table.remove(S.InteractionEvents, 1) end
+    logEvent(kind, fields)
+end
+S.RecordInteraction = interaction
+local function finishObservation(reason, accepted, evidence)
+    local observation = S.Observation
+    if not observation then return end
+    S.Observation = nil
+    S.ObserverEpoch = S.ObserverEpoch + 1
+    observation.Cancelled = true
+    for _, connection in ipairs(observation.Connections) do pcall(function() connection:Disconnect() end) end
+    observation.Connections = {}
+    S.ObserverState = not S.Running and "stopped" or not S.RecordEvents and "disabled" or accepted and "learned" or "rejected"
+    S.ObserverReason = reason
+    local fields = evidence or {
+        path = pathText(observation.Path), buttonClass = observation.Metadata.buttonClass,
+        label = observation.Metadata.label, imageId = observation.Metadata.imageId,
+        inputType = observation.InputType, beforePopupCount = observation.Before.count,
+        afterPopupCount = observation.LastCount or 0, delaySeconds = math.max(0, os.clock() - observation.Started),
+    }
+    fields.reason = reason
+    interaction(accepted and "interaction.accepted" or "interaction.rejected", fields)
+end
+S.CancelObservation = function(reason)
+    finishObservation(reason or "cancelled", false)
+end
+local function replayFamily(observation)
+    if observation.DirectEvent then return observation.DirectEvent, "popup-visible-in-signal" end
+    local eligible = {}
+    for _, name in ipairs({"MouseButton1Click", "Activated"}) do
+        if observation.Events[name] then
+            local ok, handlers = pcall(callbacks, observation.Button[name])
+            if ok and #handlers > 0 then table.insert(eligible, name) end
+        end
+    end
+    if #eligible == 1 then return eligible[1], "sole-readable-family" end
+    return "Auto", "multiple-or-unreadable-families"
+end
+local function evaluateObservation(observation)
+    if S.Observation ~= observation or observation.Cancelled then return end
+    if not S.Running or not S.RecordEvents or S.Learning then finishObservation("observer-disabled-or-manual", false); return end
+    local snapshot = popupSnapshot(observation.Button)
+    observation.LastCount = snapshot.count
+    if snapshot.count > 1 then finishObservation("ambiguous-popup", false); return end
+    if not observation.Clicked then
+        if snapshot.count > 0 or snapshot.pending then finishObservation("popup-before-click", false) end
+        return
+    end
+    if not observation.Released or observation.Dragged then return end
+    if snapshot.count ~= 1 or not snapshot.currentLevel or not snapshot.requiredLevel then
+        observation.Stable = 0
+        return
+    end
+    if snapshot.record.Button == observation.Button or inPopup(observation.Button, {snapshot.record}) then
+        finishObservation("candidate-is-popup-action", false); return
+    end
+    if observation.LastPopup ~= snapshot.record.Button then
+        observation.LastPopup, observation.Stable = snapshot.record.Button, 0
+    end
+    observation.Stable = (observation.Stable or 0) + 1
+    if observation.Stable < 2 or os.clock() - observation.ClickAt < 0.1 then return end
+    if resolvePath(observation.Path) ~= observation.Button or blockedButton(observation.Button) or sensitiveUI(observation.Button) then
+        finishObservation("candidate-changed-or-invalid", false); return
+    end
+    local family, familyEvidence = replayFamily(observation)
+    local events = {}
+    for _, name in ipairs({"MouseButton1Click", "Activated"}) do if observation.Events[name] then table.insert(events, name) end end
+    local evidence = {
+        path = pathText(observation.Path), buttonClass = observation.Metadata.buttonClass,
+        label = observation.Metadata.label, imageId = observation.Metadata.imageId,
+        inputType = observation.InputType, event = family, eventSelection = familyEvidence,
+        observedEvents = table.concat(events, "+"), beforePopupCount = observation.Before.count,
+        afterPopupCount = snapshot.count, currentLevel = snapshot.currentLevel, requiredLevel = snapshot.requiredLevel,
+        delaySeconds = math.max(0, os.clock() - observation.ClickAt), origin = "observed-user",
+    }
+    rememberOpener(observation.Button, observation.Input, observation.Path)
+    S.LearnedProfile = {schemaVersion = 1, origin = "observed-user", placeId = game.PlaceId,
+        moduleVersion = S.Version, path = serializable(observation.Path), evidence = serializable(evidence)}
+    if family ~= "Auto" then S.OpenNext = family end
+    finishObservation("closed-to-one-valid-rebirth-popup", true, evidence)
+    report("Da tu hoc icon Rebirth tu thao tac binh thuong. Co the bat Auto Rebirth; khong can Choose/Save.")
+end
+local function sameGesture(input, observation)
+    return input == observation.Input or (observation.Input.UserInputType == Enum.UserInputType.MouseButton1
+        and input.UserInputType == Enum.UserInputType.MouseButton1)
+end
+connect(UIS.InputBegan, function(input)
+    local pointer = input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch
+    if S.Observation then finishObservation("intervening-input", false); return end
+    if not pointer or not S.Running or not S.RecordEvents or S.Learning then return end
+    if S.DispatchDepth > 0 or os.clock() < S.DispatchUntil then return end
+    local buttonObject, reason, metadata, path = passiveCandidate(input)
+    if not buttonObject then
+        -- Excluded UI is not recorded: no chat text, native/hub actions or account input.
+        if reason == "hit-test-unavailable" then S.ObserverState, S.ObserverReason = "rejected", reason end
+        return
+    end
+    local before = popupSnapshot(buttonObject)
+    if before.count ~= 0 or before.pending then
+        S.ObserverState, S.ObserverReason = "rejected", "popup-already-open"
+        interaction("interaction.rejected", {reason = "popup-already-open", beforePopupCount = before.count, afterPopupCount = before.count})
+        return
+    end
+    S.Epoch = S.Epoch + 1 -- Stop any rebirth dispatch that was awaiting earlier UI.
+    S.EggEpoch = S.EggEpoch + 1
+    local observation = {Button = buttonObject, Input = input, InputType = safeText(input.UserInputType, 48),
+        Path = path, Metadata = metadata, Before = before, Events = {}, Connections = {},
+        Started = os.clock(), Deadline = os.clock() + CONFIG.OpenWait, StartPosition = input.Position,
+        Released = false, Clicked = false, Stable = 0}
+    S.Observation = observation
+    S.ObserverState, S.ObserverReason = "observing", "Waiting for this real click and one valid Rebirth popup."
+    interaction("interaction.begin", {path = pathText(path), buttonClass = metadata.buttonClass, label = metadata.label,
+        imageId = metadata.imageId, inputType = observation.InputType, beforePopupCount = before.count})
+    for _, name in ipairs({"MouseButton1Click", "Activated"}) do
+        local callback = function(eventInput)
+            if S.Observation ~= observation or observation.Cancelled or not S.RecordEvents or not S.Running then return end
+            if S.DispatchDepth > 0 then finishObservation("automation-self-correlation", false); return end
+            if name == "Activated" and eventInput and not sameGesture(eventInput, observation) then
+                finishObservation("different-activation-input", false); return
+            end
+            if observation.Dragged then finishObservation("dragged-gesture", false); return end
+            observation.Events[name] = true
+            local after = popupSnapshot(buttonObject)
+            if after.count > 1 then finishObservation("ambiguous-popup", false); return end
+            if after.count == 1 and not observation.DirectEvent then observation.DirectEvent = name end
+            if not observation.Clicked then
+                observation.Clicked, observation.ClickAt = true, os.clock()
+                observation.Deadline = math.min(observation.Started + CONFIG.OpenWait * 2, os.clock() + CONFIG.OpenWait)
+                interaction("interaction.click", {path = pathText(path), event = name, inputType = observation.InputType,
+                    beforePopupCount = before.count, afterPopupCount = after.count})
+            end
+        end
+        S.ObserverCallbacks[callback] = true
+        table.insert(observation.Connections, buttonObject[name]:Connect(callback))
+    end
+    task.spawn(function()
+        while S.Observation == observation and not observation.Cancelled do
+            if os.clock() >= observation.Deadline then
+                finishObservation(observation.Clicked and "no-valid-rebirth-transition" or "no-click-signal", false)
+                return
+            end
+            local ok, err = pcall(evaluateObservation, observation)
+            if not ok then
+                S.LastError = safeText(err)
+                finishObservation("observer-error", false)
+                return
+            end
+            task.wait(0.05)
+        end
+    end)
+end)
+connect(UIS.InputChanged, function(input)
+    local observation = S.Observation
+    if not observation then return end
+    local movement = input == observation.Input or (observation.Input.UserInputType == Enum.UserInputType.MouseButton1
+        and input.UserInputType == Enum.UserInputType.MouseMovement)
+    if movement and input.Position and observation.StartPosition then
+        local delta = input.Position - observation.StartPosition
+        if math.abs(delta.X) + math.abs(delta.Y) > 8 then
+            observation.Dragged = true
+            finishObservation("dragged-gesture", false)
+        end
+    end
+end)
+connect(UIS.InputEnded, function(input)
+    local observation = S.Observation
+    if observation and sameGesture(input, observation) then observation.Released = true end
+end)
+local httpService
+pcall(function() httpService = game:GetService("HttpService") end)
+S.ExportEventReport = function()
+    if not httpService or type(httpService.JSONEncode) ~= "function" then return nil, "JSONEncode is unavailable." end
+    local reportData = {
+        schemaVersion = 1, placeId = game.PlaceId, moduleVersion = S.Version,
+        state = {recording = S.RecordEvents, observerState = S.ObserverState, observerReason = S.ObserverReason,
+            autoRebirth = S.AutoRebirth, antiAfk = S.AntiAFK, autoOpenThree = S.AutoOpenThree, pending = S.Observation ~= nil},
+        profile = serializable(S.LearnedProfile), recentEvents = serializable(S.InteractionEvents),
+    }
+    local ok, result = pcall(httpService.JSONEncode, httpService, reportData)
+    if not ok then return nil, safeText(result) end
+    return result
+end
+local function copyEventReport()
+    local output, reason = S.ExportEventReport()
+    if not output then return false, reason end
+    env.__SAMURAI_LAST_EVENT_REPORT = output
+    local tried = {}
+    for _, candidate in ipairs({setclipboard or false, toclipboard or false}) do
+        if type(candidate) == "function" and not tried[candidate] then
+            tried[candidate] = true
+            local ok, result = pcall(candidate, output)
+            if ok and result ~= false then return true, "Copied the local interaction report." end
+        end
+    end
+    pcall(print, output)
+    return false, "Clipboard unavailable. Report saved locally and printed to the executor console."
 end
 
 connect(player.Idled, function()
@@ -923,10 +1304,13 @@ end)
 local function tickRebirth()
     local epoch = S.Epoch
     local r = ensureOpen(epoch)
-    if not r or not S.Running or S.Learning or S.Epoch ~= epoch then return end
+    if not r or not S.Running or S.Learning or S.Observation or S.Epoch ~= epoch then return end
     if not visible(r.Button) or not visible(r.Bar) then return end
     local current, required = levels(r.Bar)
     if not current then report("Cho doc duoc Level hien tai/yeu cau."); return end
+    if S.LastLevel and S.LastLevel.Current ~= current then
+        logEvent("level.change", {before = S.LastLevel.Current, after = current, required = required, evidence = "visible-ui-only"})
+    end
     S.LastLevel = {Current = current, Required = required, At = os.clock() - S.LogStarted}
     S.LastTargetPath = pathText(objectPath(r.Button))
     logEvent("level.read", {current = current, required = required, button = S.LastTargetPath}, "level.read")
@@ -944,16 +1328,112 @@ local function tickRebirth()
     end
 end
 
+-- Egg automation uses the visible Open 3 control only. No prices or remotes are inferred.
+local function exactOwnedLabel(buttonObject, expected)
+    local nodes = buttonObject:GetDescendants()
+    table.insert(nodes, buttonObject)
+    for _, node in ipairs(nodes) do
+        if isText(node) and nearestButton(node) == buttonObject and clean(node.Text) == expected then return true end
+    end
+    return false
+end
+local function eggTargetAllowed(buttonObject)
+    if not buttonObject or not buttonObject:IsA("GuiButton") or ownedUI(buttonObject) or sensitiveUI(buttonObject)
+        or not visible(buttonObject) or buttonObject.Active == false then return false end
+    local ok, interactable = pcall(function() return buttonObject.Interactable end)
+    if ok and interactable == false then return false end
+    local metadata = buttonMetadata(buttonObject)
+    if not metadata then return false end
+    local ownedText = (tostring(buttonObject.Name) .. " " .. metadata.label):lower()
+    for _, term in ipairs({"robux", "r$", "luck", "gamepass", "premium", "auto"}) do
+        if ownedText:find(term, 1, true) then return false end
+    end
+    return exactOwnedLabel(buttonObject, "open 3")
+end
+local function eggPopupScope(buttonObject)
+    local scope = buttonObject.Parent
+    for _ = 1, 3 do
+        if not scope or scope == playerGui or scope:IsA("ScreenGui") then break end
+        local titleFound, oneFound = false, false
+        for _, node in ipairs(scope:GetDescendants()) do
+            if not ownedUI(node) and visible(node) then
+                if node:IsA("TextLabel") and clean(node.Text):match("%f[%a]egg%f[%A]") then titleFound = true end
+                if node:IsA("GuiButton") and node ~= buttonObject and exactOwnedLabel(node, "open 1") then oneFound = true end
+            end
+        end
+        if titleFound and oneFound then return scope end
+        scope = scope.Parent
+    end
+end
+local function eggCandidates()
+    local result = {}
+    for _, node in ipairs(playerGui:GetDescendants()) do
+        if node:IsA("GuiButton") and eggTargetAllowed(node) then
+            local scope = eggPopupScope(node)
+            if scope then table.insert(result, {Button = node, Scope = scope}) end
+        end
+    end
+    return result
+end
+local function watchEggUI(buttonObject, epoch)
+    local token = {}
+    S.EggWatch = token
+    task.spawn(function()
+        local deadline, sawBusy = os.clock() + CONFIG.OpenWait, false
+        while S.Running and S.AutoOpenThree and S.EggEpoch == epoch and S.EggWatch == token and os.clock() <= deadline do
+            local ready = eggTargetAllowed(buttonObject)
+            if not ready and not sawBusy then
+                sawBusy = true
+                logEvent("egg.ui_changed", {evidence = "button-no-longer-ready", serverHatchConfirmed = false})
+            elseif ready and sawBusy then
+                S.EggCycles = S.EggCycles + 1
+                S.EggStatus = "Button returned ready; server hatch/reward is unconfirmed."
+                logEvent("egg.ui_cycle", {cycles = S.EggCycles, evidence = "busy-to-ready-ui-only", serverHatchConfirmed = false})
+                return
+            end
+            task.wait(0.1)
+        end
+    end)
+end
+local function tickEgg()
+    if not S.Running or not S.AutoOpenThree or S.Learning or S.Observation or os.clock() < S.EggNextAt then return end
+    local candidates = eggCandidates()
+    if #candidates ~= 1 then
+        S.EggStatus = #candidates == 0 and "Waiting for one visible, enabled Open 3 button in an egg popup."
+            or "Multiple Open 3 controls are visible; waiting."
+        S.EggNextAt = os.clock() + CONFIG.EggInterval
+        logEvent("egg.wait", {count = #candidates, reason = S.EggStatus}, "egg.wait")
+        return
+    end
+    local epoch, target = S.EggEpoch, candidates[1].Button
+    S.EggNextAt = os.clock() + CONFIG.EggInterval
+    local sent, detail = press(target, "Auto", S.LastInput, nil, epoch, "egg-open-three")
+    if not S.Running or not S.AutoOpenThree or S.EggEpoch ~= epoch then return end
+    if sent then
+        S.EggAttempts = S.EggAttempts + 1
+        S.EggStatus = "Open 3 callback attempted; waiting for observable UI changes."
+        logEvent("egg.attempt", {attempt = S.EggAttempts, event = detail, button = pathText(objectPath(target)), serverHatchConfirmed = false})
+        watchEggUI(target, epoch)
+    else
+        S.EggStatus = safeText(detail)
+        S.EggNextAt = os.clock() + CONFIG.EggBackoff
+        logEvent("egg.blocked", {reason = S.EggStatus}, "egg.blocked")
+    end
+end
+
 -- Shared hub adapter. Plain closure calls; native controls use this same API.
 local function featureAvailability(id)
     if not S.Running then return false, "Module has stopped. Reload it first." end
-    if id == "auto-rebirth" and type(getconnections) ~= "function" then
+    if (id == "auto-rebirth" or id == "auto-open-three") and type(getconnections) ~= "function" then
         return false, "Executor does not provide getconnections."
     end
     if id == "anti-afk" and not S.Capabilities.virtualUser then
         return false, S.AfkUnavailableReason or "VirtualUser is unavailable in this executor."
     end
-    if id == "learn-opener" and type(playerGui.GetGuiObjectsAtPosition) ~= "function" then
+    if id == "copy-event-report" and (not httpService or type(httpService.JSONEncode) ~= "function") then
+        return false, "JSONEncode is unavailable in this environment."
+    end
+    if (id == "learn-opener" or id == "record-events") and type(playerGui.GetGuiObjectsAtPosition) ~= "function" then
         return false, "GUI hit testing is unavailable."
     end
     if id == "save-opener" and not (S.Learning and S.Pick) then
@@ -966,11 +1446,15 @@ end
 
 local FEATURES = {
     {id = "auto-rebirth", label = "Auto Rebirth", description = "Open the real popup and check the required level before each attempt.", group = "Automation", kind = "toggle", field = "AutoRebirth"},
+    {id = "auto-open-three", label = "Auto Open 3", description = "Attempt only one exact enabled Open 3 control in a visible egg popup; at least 3 seconds apart.", group = "Automation", kind = "toggle", field = "AutoOpenThree"},
     {id = "anti-afk", label = "Anti-AFK", description = "Send a guarded virtual-input pulse when the idle event occurs.", group = "Automation", kind = "toggle", field = "AntiAFK"},
-    {id = "learn-opener", label = "Choose opener", description = "Select the game's menu icon without activating it.", group = "Opener setup", kind = "action"},
-    {id = "save-opener", label = "Save selection", description = "Keep the selected menu button as the opener.", group = "Opener setup", kind = "action"},
-    {id = "cancel-picker", label = "Cancel selection", description = "Exit selection and keep the previous saved opener.", group = "Opener setup", kind = "action"},
-    {id = "clear-opener", label = "Clear binding", description = "Forget the saved opener and pause Auto Rebirth.", group = "Opener setup", kind = "action"},
+    {id = "record-events", label = "Record events", description = "Passively learn a Rebirth opener from one normal game click. No clicks are generated.", group = "Observation", kind = "toggle", field = "RecordEvents", passive = true},
+    {id = "copy-event-report", label = "Copy event report", description = "Copy bounded local UI evidence as JSON, without text input or account information.", group = "Observation", kind = "action"},
+    {id = "clear-event-log", label = "Clear event log", description = "Clear local interaction evidence and diagnostic events; keep the saved opener profile.", group = "Observation", kind = "action"},
+    {id = "learn-opener", label = "Choose opener", description = "Select the game's menu icon without activating it.", group = "Advanced opener setup", kind = "action"},
+    {id = "save-opener", label = "Save selection", description = "Keep the selected menu button as the opener.", group = "Advanced opener setup", kind = "action"},
+    {id = "cancel-picker", label = "Cancel selection", description = "Exit selection and keep the previous saved opener.", group = "Advanced opener setup", kind = "action"},
+    {id = "clear-opener", label = "Clear binding", description = "Forget the saved opener and pause Auto Rebirth.", group = "Advanced opener setup", kind = "action"},
     {id = "cycle-open-mode", label = "Opener event", description = "Cycle Auto, Click and Activated for the menu opener.", group = "Input modes", kind = "action"},
     {id = "cycle-click-mode", label = "Action event", description = "Cycle Auto, Click and Activated for the popup button.", group = "Input modes", kind = "action"},
 }
@@ -991,13 +1475,27 @@ end
 
 S.SetFeature = function(id, value)
     if type(value) ~= "boolean" then return false, "Feature value must be a boolean." end
-    if id ~= "anti-afk" and id ~= "auto-rebirth" then return false, "Unknown toggle: " .. safeText(id) end
+    if id ~= "anti-afk" and id ~= "auto-rebirth" and id ~= "record-events" and id ~= "auto-open-three" then
+        return false, "Unknown toggle: " .. safeText(id)
+    end
     if not S.Running then return false, "Module has stopped. Reload it first." end
     if value then
         local available, reason = featureAvailability(id)
         if not available then return false, reason end
     end
-    if id == "anti-afk" then
+    if id == "record-events" then
+        S.RecordEvents = value
+        if not value then S.CancelObservation("recorder-disabled") end
+        S.ObserverState = value and (S.LearnedProfile and "learned" or "waiting") or "disabled"
+        S.ObserverReason = value and "Waiting for a normal game click." or "Passive recording is OFF."
+        interaction(value and "recorder.enabled" or "recorder.disabled", {reason = "explicit-toggle"})
+    elseif id == "auto-open-three" then
+        S.AutoOpenThree, S.AutoOpen3 = value, value
+        S.EggEpoch = S.EggEpoch + 1
+        S.EggNextAt = os.clock()
+        S.EggStatus = value and "Waiting for a visible, enabled egg Open 3 control." or "OFF"
+        logEvent("toggle.open_three", {enabled = value})
+    elseif id == "anti-afk" then
         S.AntiAFK = value
         logEvent("toggle.afk", {enabled = value, source = "feature-api"})
         if not value then releaseInput() end
@@ -1021,7 +1519,16 @@ S.RunAction = function(id)
     if not known then return false, "Unknown action: " .. safeText(id) end
     local available, reason = featureAvailability(id)
     if not available then return false, reason end
-    if id == "learn-opener" then
+    if id == "clear-event-log" then
+        S.CancelObservation("event-log-cleared")
+        S.InteractionEvents, S.Logs, logDedup = {}, {}, {}
+        S.ObserverState = S.RecordEvents and (S.LearnedProfile and "learned" or "waiting") or "disabled"
+        S.ObserverReason = "Local event history cleared; saved profile kept."
+        interaction("recorder.cleared", {reason = "explicit-clear", profileKept = S.LearnedProfile ~= nil})
+        return true, "Event history cleared. Saved opener kept."
+    elseif id == "copy-event-report" then
+        return copyEventReport()
+    elseif id == "learn-opener" then
         if not S.Learning then startLearning() end
         return true, "Tap the game menu icon, then choose Save selection."
     elseif id == "save-opener" then
@@ -1030,12 +1537,16 @@ S.RunAction = function(id)
         S.CancelSelection("feature-api")
         return true, "Selection cancelled. Saved opener kept."
     elseif id == "clear-opener" then
+        S.CancelObservation("binding-cleared")
+        S.LearnedProfile = nil
+        S.ObserverState = S.RecordEvents and "waiting" or "disabled"
+        S.ObserverReason = "Binding cleared. A normal Rebirth click can teach a new one."
         if S.Learning then cancelLearning("clear-binding") end
         S.OpenPath, S.OpenButton, S.OpenInput = nil, nil, nil
         S.OpenFailures, S.OpenNext = 0, "Activated"
         S.SetFeature("auto-rebirth", false)
         logEvent("opener.clear", {source = "feature-api"})
-        report("Da xoa nut mo da luu. Chon nut mo moi truoc khi bat ON.")
+        report("Da xoa binding. Bam icon Rebirth binh thuong de hoc lai.")
         return true, "Saved opener cleared; Auto Rebirth paused."
     elseif id == "cycle-open-mode" then
         S.OpenMode = ({Auto = "Click", Click = "Activated", Activated = "Auto"})[S.OpenMode]
@@ -1054,7 +1565,10 @@ end
 
 S.StopAll = function()
     if not S.Running then return false, "Module has stopped." end
-    S.AutoRebirth, S.AntiAFK = false, false
+    S.AutoRebirth, S.AntiAFK, S.AutoOpenThree, S.AutoOpen3, S.RecordEvents = false, false, false, false, false
+    S.CancelObservation("stop-all")
+    S.ObserverState, S.ObserverReason = "disabled", "Stop All disabled recording and every automation."
+    S.EggEpoch, S.EggStatus = S.EggEpoch + 1, "OFF"
     S.Epoch = S.Epoch + 1
     cancelLearning("stop-all")
     releaseInput()
@@ -1077,27 +1591,30 @@ S.SetEmbedded = function(value)
 end
 
 S.GetDiagnostics = function()
-    local state = not S.Running and "stopped" or S.Learning and "selecting"
-        or (S.AutoRebirth or S.AntiAFK) and "active" or "ready"
+    local state = not S.Running and "stopped" or S.Learning and "selecting" or S.Observation and "observing"
+        or (S.AutoRebirth or S.AntiAFK or S.AutoOpenThree) and "active" or S.LearnedProfile and "learned"
+        or S.RecordEvents and "waiting" or "disabled"
     return {
         status = state,
-        detail = S.StatusText or "Ready. Features start disabled.",
+        detail = (S.ObserverReason or "") .. "\n" .. (S.StatusText or "") .. "\nEgg: " .. S.EggStatus,
         metrics = {
+            {label = "Observer", value = S.ObserverState},
+            {label = "Profile origin", value = S.LearnedProfile and S.LearnedProfile.origin or "None"},
+            {label = "Interaction events", value = #S.InteractionEvents},
             {label = "Rebirth attempts", value = S.Attempts},
+            {label = "Open 3 attempts", value = S.EggAttempts},
+            {label = "Egg UI cycles", value = S.EggCycles},
             {label = "Level", value = S.LastLevel and (S.LastLevel.Current .. "/" .. S.LastLevel.Required) or "Unread"},
-            {label = "Saved opener", value = S.OpenPath and pathText(S.OpenPath) or "Not selected"},
-            {label = "Opener event", value = S.OpenMode},
-            {label = "Action event", value = S.Mode},
-            {label = "Log events", value = #S.Logs},
+            {label = "Saved opener", value = S.OpenPath and pathText(S.OpenPath) or "Not learned yet"},
         },
-        warning = "Experimental. Input dispatch does not confirm a server rebirth; Anti-AFK depends on executor input support.",
+        warning = "Experimental local UI evidence. A learned transition or callback return does not confirm server rebirth, hatch or rewards.",
         lastError = S.LastError,
     }
 end
 
 task.spawn(function()
     while S.Running do
-        if S.AutoRebirth and not S.Learning then
+        if S.AutoRebirth and not S.Learning and not S.Observation then
             local ok, err = pcall(tickRebirth)
             if not ok and S.Running then
                 S.AutoRebirth = false
@@ -1107,6 +1624,15 @@ task.spawn(function()
                 report("Da tam dung: " .. tostring(err):sub(1, 120))
                 warn("[Samurai Rebirth] " .. tostring(err))
                 refresh()
+            end
+        end
+        if S.AutoOpenThree and not S.Learning and not S.Observation then
+            local ok, err = pcall(tickEgg)
+            if not ok and S.Running then
+                S.LastError = safeText(err)
+                S.EggStatus = "Open 3 error; waiting before retry: " .. S.LastError
+                S.EggNextAt = os.clock() + CONFIG.EggBackoff
+                logEvent("egg.error", {error = S.LastError, serverHatchConfirmed = false})
             end
         end
         task.wait(math.max(2, CONFIG.Interval))
@@ -1660,7 +2186,7 @@ print('[SASP Hub] Loaded. No external script downloads. All toggles OFF by defau
 
 end
 
--- Roblox Hub runtime v2.0.0. Build with tools/release.py package-hub.
+-- Roblox Hub runtime v2.1.0. Build with tools/release.py package-hub.
 -- HUB_VERSION, HUB_CATALOG and HUB_MODULES are injected at build time.
 -- The resulting bundle contains every pinned module; it makes no HTTP requests.
 
@@ -1695,7 +2221,7 @@ local H = {
     Preferences = {Favorites = {}}, Query = "", Tab = "all", Busy = {}, CardConnections = {},
 }
 env[HUB_KEY] = H
-local playerGui, gui, panel, body, title, statusLabel, gameLabel, collapseButton, launcher
+local playerGui, gui, panel, body, title, statusLabel, gameLabel, collapseButton, launcher, launcherDot
 local render, layout, clearCards
 if type(priorPreferences) == "table" and type(priorPreferences.Favorites) == "table" then
     local count = 0
@@ -1962,6 +2488,7 @@ function H.GetFeatures()
                 id = feature.id, label = text(feature.label or feature.id, 80),
                 description = text(feature.description or "", 180), group = text(feature.group or "Tools", 48),
                 kind = feature.kind, enabled = feature.enabled == true, available = feature.available ~= false,
+                passive = feature.kind == "toggle" and feature.passive == true,
                 reason = text(feature.reason or "", 180),
             })
         end
@@ -2262,6 +2789,7 @@ local gameDetail, activeLabel, statusBadge, searchFrame, tabFrame, toolList, dia
 local emptyTitle, emptyDetail, emptyFrame, footer, stopAllButton, reloadButton
 local diagSummary, diagCapabilities, diagModule, diagMetrics, diagEvents, copyLogButton
 local panelWidth, panelHeight = 456, 610
+local launcherSize = 52
 local margin, safeTop, viewportWidth, viewportHeight = 12, 12, 1000, 650
 local positioned = false
 local panelX, panelY, launcherX, launcherY
@@ -2326,22 +2854,33 @@ end
 render = function()
     if not gui or not gui.Parent or not toolList then return end
     local features = H.GetFeatures()
-    local enabled, toggles, favorites = 0, 0, 0
+    local enabled, toggles, passive, favorites = 0, 0, 0, 0
     for _, feature in ipairs(features) do
-        if feature.kind == "toggle" then toggles = toggles + 1; if feature.enabled then enabled = enabled + 1 end end
+        if feature.kind == "toggle" then
+            if feature.passive then
+                if feature.enabled then passive = passive + 1 end
+            else
+                toggles = toggles + 1
+                if feature.enabled then enabled = enabled + 1 end
+            end
+        end
         if H.Preferences.Favorites[favoriteKey(feature.id)] then favorites = favorites + 1 end
     end
-    H.EnabledCount = enabled
+    H.EnabledCount, H.PassiveCount = enabled, passive
+    local module = getModuleDiagnostics()
     gameLabel.Text = H.Selected and H.Selected.name or "Game chưa được hỗ trợ"
     gameDetail.Text = "Place " .. tostring(game.PlaceId) .. (H.Selected and ("  ·  " .. H.Selected.version) or "")
     activeLabel.Text = tostring(enabled) .. " đang bật  /  " .. tostring(toggles) .. " chế độ"
     local labels = {loaded = "SẴN SÀNG", loading = "ĐANG TẢI", stopped = "ĐÃ DỪNG", unsupported = "CHƯA HỖ TRỢ", error = "CẦN KIỂM TRA", booting = "KHỞI ĐỘNG"}
     statusBadge.Text = labels[H.Status] or tostring(H.Status)
     statusBadge.TextColor3 = H.Status == "loaded" and colors.accent or H.Status == "error" and colors.danger or colors.warning
-    launcher.Text = "RH   ·   " .. tostring(enabled) .. " ON   +"
-    launcher.BackgroundColor3 = enabled > 0 and colors.accentDark or colors.raised
+    launcher.BackgroundColor3 = enabled > 0 and colors.accentDark or colors.base
+    if launcherDot then
+        launcherDot.BackgroundColor3 = H.Status == "error" and colors.warning
+            or enabled > 0 and colors.accent or colors.muted
+    end
     local notice = H.Notice and H.Notice.Until >= os.clock() and H.Notice or nil
-    statusLabel.Text = notice and notice.Message or H.Message or ""
+    statusLabel.Text = notice and notice.Message or (H.Status == "loaded" and text(module.detail or H.Message or "", 300) or H.Message or "")
     statusLabel.TextColor3 = notice and notice.Kind == "warning" and colors.warning or colors.muted
     local isDiagnostics = H.Tab == "diagnostics"
     toolList.Visible, diagnostics.Visible = not isDiagnostics, isDiagnostics
@@ -2352,7 +2891,7 @@ render = function()
     end
     tabs.favorites.Text = "Yêu thích" .. (favorites > 0 and (" · " .. favorites) or "")
     stopAllButton.Text = "Dừng tất cả" .. (enabled > 0 and (" · " .. enabled) or "")
-    stopAllButton.TextColor3 = enabled > 0 and colors.danger or colors.muted
+    stopAllButton.TextColor3 = (enabled > 0 or passive > 0) and colors.danger or colors.muted
     reloadButton.Text = H.Pending and "Đang tải..." or "Tải lại"
     for _, card in pairs(cards) do card.Frame.Visible = false end
     for _, group in pairs(groupLabels) do group.Visible = false end
@@ -2414,13 +2953,13 @@ render = function()
         emptyTitle.Text = "Không có kết quả phù hợp"
         emptyDetail.Text = "Thử tên tính năng, nhóm công cụ hoặc xóa nội dung tìm kiếm."
     end
-    local module = getModuleDiagnostics()
     diagSummary.Text = "Hub " .. tostring(H.Version) .. "  ·  " .. (labels[H.Status] or H.Status)
         .. "\n" .. (H.Selected and (H.Selected.name .. "  " .. H.Selected.version) or "Không có module phù hợp")
         .. "\nPlaceId: " .. tostring(game.PlaceId) .. "\nGameId: " .. tostring(game.GameId)
     diagCapabilities.Text = "Clipboard: " .. ((type(setclipboard) == "function" or type(toclipboard) == "function") and "có" or "không có — log dùng console")
         .. "\ngetconnections: " .. (type(getconnections) == "function" and "có" or "không có — một số thao tác GUI bị giới hạn")
         .. "\nTự động: " .. enabled .. "/" .. toggles .. " đang bật"
+        .. "\nTheo dõi thụ động: " .. passive .. " đang bật"
     diagModule.Text = text(module.detail or H.Message or "", 500)
         .. (module.warning and ("\n" .. text(module.warning, 300)) or "")
         .. (module.lastError and module.lastError ~= "" and ("\nLỗi gần nhất: " .. text(module.lastError, 240)) or "")
@@ -2444,11 +2983,11 @@ layout = function()
     panel.Size = UDim2.fromOffset(panelWidth, panelHeight)
     if not positioned then
         panelX, panelY = viewportWidth - panelWidth - margin, safeTop
-        launcherX, launcherY = viewportWidth - 144, safeTop
+        launcherX, launcherY = viewportWidth - launcherSize - margin, safeTop + math.max(0, viewportHeight - safeTop - launcherSize - margin) * .55
         positioned = true
     end
     panelX, panelY = clampPosition(panelX, panelY, panelWidth, panelHeight)
-    launcherX, launcherY = clampPosition(launcherX, launcherY, 132, 46)
+    launcherX, launcherY = clampPosition(launcherX, launcherY, launcherSize, launcherSize)
     panel.Position, launcher.Position = UDim2.fromOffset(panelX, panelY), UDim2.fromOffset(launcherX, launcherY)
     H.Layout = {width = panelWidth, height = panelHeight, x = panelX, y = panelY, margin = margin, top = safeTop}
     H.Compact = panelHeight < 450
@@ -2541,7 +3080,7 @@ emptyTitle.Font = Enum.Font.GothamMedium
 emptyDetail = label("AutoHubEmptyDetail", "", UDim2.fromOffset(14, 72), UDim2.new(1, -28, 0, 100), emptyFrame, 12, colors.muted)
 emptyDetail.TextYAlignment = Enum.TextYAlignment.Top
 diagnostics = make("ScrollingFrame", {Name = "AutoHubDiagnostics", BackgroundTransparency = 1, BorderSizePixel = 0,
-    CanvasSize = UDim2.fromOffset(0, 875), ScrollBarThickness = 3, ScrollBarImageColor3 = colors.border,
+    CanvasSize = UDim2.fromOffset(0, 901), ScrollBarThickness = 3, ScrollBarImageColor3 = colors.border,
     ScrollingDirection = Enum.ScrollingDirection.Y, ClipsDescendants = true, Visible = false, Active = true}, panel)
 local function section(name, heading, y, height)
     local card = make("Frame", {Name = "AutoHubDiag" .. name, Position = UDim2.fromOffset(0, y), Size = UDim2.new(1, -6, 0, height),
@@ -2556,22 +3095,30 @@ end
 copyLogButton = button("CopyLog", "Copy log chẩn đoán", UDim2.fromOffset(0, 0), UDim2.new(1, -6, 0, 42), diagnostics, H.CopyLogs, colors.accentDark)
 copyLogButton.TextColor3 = colors.accent
 diagSummary = section("Session", "PHIÊN HIỆN TẠI", 52, 126)
-diagCapabilities = section("Capabilities", "KHẢ NĂNG EXECUTOR", 188, 106)
-diagModule = section("Module", "TRẠNG THÁI CÔNG CỤ", 304, 144)
-diagMetrics = section("Metrics", "SỐ LIỆU MODULE", 458, 164)
-diagEvents = section("Events", "SỰ KIỆN GẦN ĐÂY", 632, 180)
-local note = label("AutoHubSessionNote", "Yêu thích chỉ lưu trong phiên. Tải lại giữ các chế độ OFF. Log chỉ nằm trên thiết bị.",
-    UDim2.fromOffset(4, 822), UDim2.new(1, -14, 0, 48), diagnostics, 10, colors.muted)
+diagCapabilities = section("Capabilities", "KHẢ NĂNG EXECUTOR", 188, 132)
+diagModule = section("Module", "TRẠNG THÁI CÔNG CỤ", 330, 144)
+diagMetrics = section("Metrics", "SỐ LIỆU MODULE", 484, 164)
+diagEvents = section("Events", "SỰ KIỆN GẦN ĐÂY", 658, 180)
+local note = label("AutoHubSessionNote", "Yêu thích chỉ lưu trong phiên. Tải lại: automation OFF, theo dõi theo mặc định module. Log chỉ nằm trên thiết bị.",
+    UDim2.fromOffset(4, 848), UDim2.new(1, -14, 0, 48), diagnostics, 10, colors.muted)
 statusLabel = label("AutoHubStatus", "", UDim2.new(0, 17, 1, -87), UDim2.new(1, -34, 0, 24), panel, 10, colors.muted)
 statusLabel.TextTruncate, statusLabel.TextWrapped = Enum.TextTruncate.AtEnd, false
 footer = make("Frame", {Name = "AutoHubFooter", Position = UDim2.new(0, 16, 1, -61), Size = UDim2.new(1, -32, 0, 45), BackgroundTransparency = 1}, panel)
 stopAllButton = button("StopAll", "Dừng tất cả", UDim2.fromOffset(0, 0), UDim2.new(.6, -5, 1, 0), footer, H.StopAll, colors.dangerDark)
 reloadButton = button("Reload", "Tải lại", UDim2.new(.6, 5, 0, 0), UDim2.new(.4, -5, 1, 0), footer, H.Load, colors.raised)
 local launcherMoved = false
-launcher = button("Launcher", "RH  ·  0 ON  +", UDim2.fromOffset(0, 0), UDim2.fromOffset(132, 46), gui,
-    function() if launcherMoved then launcherMoved = false; return end; H.SetCollapsed(false) end, colors.raised)
-launcher.Visible = false
+launcher = button("Launcher", "◈", UDim2.fromOffset(0, 0), UDim2.fromOffset(launcherSize, launcherSize), gui,
+    function() if launcherMoved then launcherMoved = false; return end; H.SetCollapsed(false) end, colors.base)
+launcher.Visible, launcher.TextSize, launcher.Font = false, 31, Enum.Font.GothamBold
+for _, child in ipairs(launcher:GetChildren()) do
+    if child:IsA("UICorner") then child.CornerRadius = UDim.new(.5, 0) end
+end
 stroke(launcher, colors.accent)
+launcherDot = make("Frame", {Name = "AutoHubLauncherStatus", Position = UDim2.new(1, -13, 0, 3),
+    Size = UDim2.fromOffset(10, 10), BackgroundColor3 = colors.muted, BorderSizePixel = 0, Active = false}, launcher)
+corner(launcherDot, 5)
+stroke(launcherDot, colors.base)
+H.Launcher = launcher
 
 -- Both drag surfaces are clamped; touch gestures do not leave the window offscreen.
 local dragInput, dragStart, dragX, dragY, dragTarget
@@ -2594,7 +3141,7 @@ connect(UIS.InputChanged, function(input)
             panel.Position = UDim2.fromOffset(panelX, panelY)
         else
             if math.abs(delta.X) + math.abs(delta.Y) > 6 then launcherMoved = true end
-            launcherX, launcherY = clampPosition(dragX + delta.X, dragY + delta.Y, 132, 46)
+            launcherX, launcherY = clampPosition(dragX + delta.X, dragY + delta.Y, launcherSize, launcherSize)
             launcher.Position = UDim2.fromOffset(launcherX, launcherY)
         end
     end

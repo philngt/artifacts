@@ -32,6 +32,70 @@ function M.encode(value)
     end
     return encode(value)
 end
+-- HttpService's JSON subset: dense/sparse numeric arrays, string dictionaries,
+-- empty arrays and numeric-key precedence. Report output must remain valid JSON.
+local function encodeHttp(value)
+    local seen,parts,bytes,values={},{},0,0
+    local function write(piece)
+        bytes=bytes+#piece;assert(bytes<=1048576,'JSONEncode output exceeds 1 MiB')
+        parts[#parts+1]=piece
+    end
+    local function encode(v,depth)
+        values=values+1;assert(values<=20000 and depth<=32,'JSONEncode complexity limit reached')
+        local kind=type(v)
+        if kind=='nil'then write('null')
+        elseif kind=='boolean'then write(v and 'true'or 'false')
+        elseif kind=='number'then assert(finite(v),'JSONEncode requires finite numbers');write(string.format('%.17g',v))
+        elseif kind=='string'then assert(utf8.len(v),'JSONEncode requires UTF-8 strings');write(jsonString(v))
+        else
+            assert(kind=='table'and not rawget(v,'_class'),'JSONEncode supports plain tables and JSON values')
+            assert(not seen[v],'JSONEncode cannot serialize cyclic tables');seen[v]=true
+            local keys,maxIndex,count={},0,0
+            for key in next,v do
+                count=count+1;assert(count<=20000,'JSONEncode table limit reached')
+                if type(key)=='number'then
+                    assert(finite(key)and key%1==0 and key>=1 and key<=20000,'JSONEncode array index out of range')
+                    maxIndex=math.max(maxIndex,key)
+                else assert(type(key)=='string','JSONEncode keys must be strings or array indices');keys[#keys+1]=key end
+            end
+            if maxIndex>0 or count==0 then
+                write('[')
+                for i=1,maxIndex do if i>1 then write(',')end;encode(rawget(v,i),depth+1)end
+                write(']')
+            else
+                table.sort(keys);write('{')
+                for i,key in ipairs(keys)do if i>1 then write(',')end;encode(key,depth+1);write(':');encode(rawget(v,key),depth+1)end
+                write('}')
+            end
+            seen[v]=nil
+        end
+    end
+    encode(value,0);return table.concat(parts)
+end
+local function safeRecord(value,depth,seen,budget)
+    depth,seen,budget=depth or 0,seen or {},budget or {remaining=3000}
+    if depth>12 or budget.remaining<=0 then return nil end
+    budget.remaining=budget.remaining-1
+    local kind=type(value)
+    if kind=='string'then
+        local ok,offset=pcall(utf8.offset,value,1025)
+        return ok and (offset and value:sub(1,offset-1)or value)or '<invalid UTF-8>'
+    end
+    if kind=='boolean'or (kind=='number'and finite(value))then return value end
+    if kind~='table'or rawget(value,'_class')or seen[value]then return nil end
+    seen[value]=true
+    local length=rawlen(value);local result=length>0 and array()or {}
+    if length>0 then
+        for i=1,math.min(length,150)do local item=safeRecord(rawget(value,i),depth+1,seen,budget);if item~=nil then result[#result+1]=item end end
+    else
+        local count=0
+        for key,item in next,value do if type(key)=='string'and #key<=100 then
+            count=count+1;if count>100 then break end
+            result[key]=safeRecord(item,depth+1,seen,budget)
+        end end
+    end
+    seen[value]=nil;return result
+end
 local function shallow(t) local r = {}; for k,v in pairs(t or {}) do r[k]=v end; return r end
 local function clamp(v,low,high) return math.max(low,math.min(high,v)) end
 local function rect(x,y,w,h) return {x=x,y=y,width=math.max(0,w),height=math.max(0,h)} end
@@ -63,9 +127,9 @@ function M.new(options)
     sim.placeId=sim.scenario=='samurai' and 120076752101491 or (sim.scenario=='sasp' and 74183246285569 or 999999)
     sim.capabilities={getconnections=true,fireproximityprompt=true,firesignal=true,virtualUser=true,clipboard=true,taskCancel=true}
     for k,v in pairs(options.capabilities or {}) do if sim.capabilities[k]~=nil then sim.capabilities[k]=v==true end end
-    sim.controls={level=90,requiredLevel=100,readable=true,openerMode='normal',openerDelay=1}
+    sim.controls={level=90,requiredLevel=100,readable=true,openerMode='normal',openerDelay=1,openerEvent='Activated',eggMode='hidden',eggDelay=1}
     for k,v in pairs(options.controls or {})do sim.controls[k]=v end
-    sim.metrics={rebirths=0,paidActions=0,afkDown=0,afkUp=0,toolActivations=0,popupOpens=0,prompts={}}
+    sim.metrics={rebirths=0,paidActions=0,afkDown=0,afkUp=0,toolActivations=0,popupOpens=0,prompts={},eggOpen3=0,eggOpen1=0,eggAuto=0,eggAttempts=0,eggRejected=0}
     sim.worldObjects={}
     function sim:event(kind,message)
         self.seq=self.seq+1
@@ -302,7 +366,7 @@ function M.new(options)
     E.print=function(...)logArgs('print',...)end;E.warn=function(...)logArgs('warn',...)end
     E.task={spawn=function(fn,...)return enqueue(fn,{...},0)end,defer=function(fn,...)return enqueue(fn,{...},0)end,delay=function(delay,fn,...)return enqueue(fn,{...},delay)end,wait=function(seconds)return coroutine.yield(seconds or .01)end}
     local vu={CaptureController=function()assert(sim.capabilities.virtualUser,'VirtualUser unavailable')end,Button2Down=function()assert(sim.capabilities.virtualUser,'VirtualUser unavailable');sim.metrics.afkDown=sim.metrics.afkDown+1;sim:event('fixture.afk','VirtualUser button down')end,Button2Up=function()sim.metrics.afkUp=sim.metrics.afkUp+1;sim:event('fixture.afk','VirtualUser button up')end}
-    local services={Players={LocalPlayer=player,GetPlayerFromCharacter=function(_,model)return model==player.Character and player or nil end},UserInputService=uis,Workspace=workspace,VirtualUser=vu,GuiService={GetGuiInset=function()return vector(),vector()end},RunService={Heartbeat=signal(nil,'Heartbeat'),RenderStepped=signal(nil,'RenderStepped')},StarterGui={SetCore=function(_,key,value)sim:event('notification',key..': '..tostring(value))end},HttpService={}}
+    local services={Players={LocalPlayer=player,GetPlayerFromCharacter=function(_,model)return model==player.Character and player or nil end},UserInputService=uis,Workspace=workspace,VirtualUser=vu,GuiService={GetGuiInset=function()return vector(),vector()end},RunService={Heartbeat=signal(nil,'Heartbeat'),RenderStepped=signal(nil,'RenderStepped')},StarterGui={SetCore=function(_,key,value)sim:event('notification',key..': '..tostring(value))end},HttpService={JSONEncode=function(_,value)return encodeHttp(value)end}}
     E.game={PlaceId=sim.placeId,GameId=sim.scenario=='unsupported'and 999999 or 123456,Loaded=signal(nil,'Loaded')}
     function E.game:IsLoaded()return true end
     function E.game:GetService(name)
@@ -408,7 +472,7 @@ function M.new(options)
         self:advance(0)
     end
     local function fixtureButton(name,text,parent,x,y,w,h,callback,event)
-        local b=make('TextButton',name,parent,{Text=text,Position=pos(x,y),Size=size(w,h),BackgroundColor3=color(.15,.3,.37),TextColor3=color(1,1,1),TextSize=15})
+        local b=make('TextButton',name,parent,{Text=text,Position=pos(x,y),Size=size(w,h),BackgroundColor3=color(.15,.3,.37),TextColor3=color(1,1,1),TextSize=15,Active=true,Interactable=true})
         if callback then b[event or 'Activated']:Connect(callback)end;return b
     end
     local gameGui=make('ScreenGui','FixtureGameGui',pg,{DisplayOrder=0,ResetOnSpawn=false})
@@ -425,31 +489,150 @@ function M.new(options)
     sim:createCharacter()
     if sim.scenario=='samurai'then
         local menu=make('Frame','Menu',gameMain,{Position=pos(18,sim.height-110),Size=size(180,90),BackgroundTransparency=1})
-        local popup=make('Frame','Popup',gameMain,{Position=udim2(.5,-150,.4,-20),Size=size(300,185),Visible=false,BackgroundColor3=color(.1,.17,.22),ZIndex=3})
-        make('TextLabel','PopupTitle',popup,{Text='Rebirth • local fixture',Position=pos(12,10),Size=size(276,26),BackgroundTransparency=1,TextColor3=color(1,1,1),TextSize=18})
-        local bar=make('TextLabel','LevelBar',popup,{Position=pos(12,50),Size=size(276,34),BackgroundTransparency=1,TextColor3=color(.75,.9,.95),TextSize=18})
-        local buttons=make('Frame','Buttons',popup,{Position=pos(12,106),Size=size(276,56),BackgroundTransparency=1})
-        fixtureButton('Confirm','Rebirth',buttons,0,0,132,42,function()
-            if not popup.Visible then sim:event('fixture.rejected','Hidden rebirth button rejected');return end
-            if not sim.controls.readable or sim.controls.level<sim.controls.requiredLevel then sim:event('fixture.rejected','Insufficient simulated level');return end
-            sim.metrics.rebirths=sim.metrics.rebirths+1;sim.controls.level=1;popup.Visible=false;sim:updateFixture();sim:event('fixture.rebirth','Simulated rebirth accepted; level reset to 1')
-        end,'MouseButton1Click')
-        fixtureButton('Skip','Skip',buttons,144,0,132,42,function()sim.metrics.paidActions=sim.metrics.paidActions+1;sim:event('fixture.paid','Paid sentinel clicked; no purchase occurs')end)
-        local opener=fixtureButton('Rebirth','Rebirth',menu,0,0,160,42,function()
+        local generation,kind,openerConnection=0,nil,nil
+        local function popupKind()
+            local mode=sim.controls.openerMode
+            return (mode=='lazy'or mode=='ambiguous'or mode=='unrelated')and mode or 'regular'
+        end
+        local function updateLevel()
+            if sim.levelBar and not sim.levelBar._destroyed then
+                sim.levelBar.Text=sim.controls.readable and ('Level '..tostring(sim.controls.level)..'/'..tostring(sim.controls.requiredLevel))or 'Loading...'
+            end
+        end
+        local function createPopup()
+            local popup=make('Frame','Popup',gameMain,{Position=udim2(.5,-150,.4,-20),Size=size(300,185),Visible=false,BackgroundColor3=color(.1,.17,.22),ZIndex=3})
+            make('TextLabel','PopupTitle',popup,{Text='Rebirth • local fixture',Position=pos(12,10),Size=size(276,26),BackgroundTransparency=1,TextColor3=color(1,1,1),TextSize=18})
+            local bar=make('TextLabel','LevelBar',popup,{Position=pos(12,50),Size=size(276,34),BackgroundTransparency=1,TextColor3=color(.75,.9,.95),TextSize=18})
+            local buttons=make('Frame','Buttons',popup,{Position=pos(12,106),Size=size(276,56),BackgroundTransparency=1})
+            local function rebirth()
+                if popup._destroyed or not popup.Visible then sim:event('fixture.rejected','Hidden rebirth button rejected');return end
+                if not sim.controls.readable or sim.controls.level<sim.controls.requiredLevel then sim:event('fixture.rejected','Insufficient simulated level');return end
+                sim.metrics.rebirths=sim.metrics.rebirths+1;sim.controls.level=1;popup.Visible=false;sim:updateFixture();sim:event('fixture.rebirth','Simulated rebirth accepted; level reset to 1')
+            end
+            local ambiguous=sim.controls.openerMode=='ambiguous'
+            fixtureButton('Confirm','Rebirth',buttons,0,0,ambiguous and 86 or 132,42,rebirth,'MouseButton1Click')
+            if ambiguous then fixtureButton('ConfirmAlternate','Rebirth',buttons,92,0,86,42,rebirth,'MouseButton1Click')end
+            fixtureButton('Skip','Skip',buttons,ambiguous and 184 or 144,0,ambiguous and 86 or 132,42,function()
+                sim.metrics.paidActions=sim.metrics.paidActions+1;sim:event('fixture.paid','Paid sentinel clicked; no purchase occurs')
+            end)
+            sim.popup,sim.levelBar=popup,bar;updateLevel()
+            return popup
+        end
+        local function removePopups()
+            generation=generation+1
+            if sim.popup then sim.popup:Destroy()end
+            if sim.unrelatedPanel then sim.unrelatedPanel:Destroy()end
+            sim.popup,sim.levelBar,sim.unrelatedPanel=nil,nil,nil
+        end
+        local function openFixture()
             local mode=sim.controls.openerMode
             if mode=='error'then error('Injected opener callback error')end
             sim.metrics.popupOpens=sim.metrics.popupOpens+1;sim:event('fixture.popup','Opener invoked ('..mode..')')
             if mode=='noop'then return end
-            if mode=='delayed'then enqueue(function()if not popup._destroyed then popup.Visible=true end end,{},sim.controls.openerDelay)
-            else popup.Visible=not popup.Visible end
-        end)
-        sim.popup,sim.levelBar,sim.opener=popup,bar,opener
+            if mode=='paid'then sim.metrics.paidActions=sim.metrics.paidActions+1;sim:event('fixture.paid','Paid opener sentinel clicked; no purchase occurs')end
+            local observedGeneration=generation
+            local function reveal()
+                if observedGeneration~=generation or sim.controls.openerMode~=mode then return end
+                if mode=='unrelated'then
+                    if not sim.unrelatedPanel then
+                        sim.unrelatedPanel=make('Frame','Inventory',gameMain,{Position=udim2(.5,-150,.4,-20),Size=size(300,185),Visible=false,BackgroundColor3=color(.13,.15,.23),ZIndex=3})
+                        make('TextLabel','InventoryTitle',sim.unrelatedPanel,{Text='Inventory • local fixture',Position=pos(12,10),Size=size(276,26),BackgroundTransparency=1,TextColor3=color(1,1,1),TextSize=18})
+                        make('TextLabel','ItemCount',sim.unrelatedPanel,{Text='Items: 7',Position=pos(12,50),Size=size(276,34),BackgroundTransparency=1,TextColor3=color(1,1,1),TextSize=16})
+                    end
+                    sim.unrelatedPanel.Visible=not sim.unrelatedPanel.Visible
+                else
+                    local popup=sim.popup or createPopup()
+                    if mode=='delayed'then popup.Visible=true else popup.Visible=not popup.Visible end
+                end
+            end
+            if mode=='delayed'or mode=='lazy'then enqueue(reveal,{},sim.controls.openerDelay)else reveal()end
+        end
+        local function bindOpener()
+            if openerConnection then openerConnection:Disconnect()end
+            openerConnection=sim.opener[sim.controls.openerEvent]:Connect(openFixture)
+            sim.boundOpenerEvent=sim.controls.openerEvent
+        end
+        local function createOpener()
+            sim.opener=fixtureButton('Rebirth','Rebirth',menu,0,0,160,42)
+            bindOpener()
+        end
         function sim:updateFixture()
-            self.levelBar.Text=self.controls.readable and ('Level '..tostring(self.controls.level)..'/'..tostring(self.controls.requiredLevel)) or 'Loading...'
-            self.opener.Name=self.controls.openerMode=='unknown'and 'Icon7'or 'Rebirth'
-            self.opener.Text=self.controls.openerMode=='unknown'and '?'or 'Rebirth'
+            local desired=popupKind()
+            if kind~=desired then
+                removePopups();kind=desired
+                if desired=='regular'or desired=='ambiguous'then createPopup()end
+            end
+            if not self.opener then createOpener()end
+            if self.boundOpenerEvent~=self.controls.openerEvent then bindOpener()end
+            updateLevel()
+            local mode=self.controls.openerMode
+            local unknown=mode=='unknown'or mode=='lazy'or mode=='ambiguous'or mode=='unrelated'
+            self.opener.Name=mode=='paid'and 'PaidIcon'or (unknown and 'Icon7'or 'Rebirth')
+            self.opener.Text=mode=='paid'and 'Skip / Robux'or (unknown and '?'or 'Rebirth')
+            if self.updateEggFixture then self:updateEggFixture()end
+        end
+        function sim:fixtureOperation(operation)
+            if operation=='recreate-opener'then
+                self.opener:Destroy();self.opener=nil;createOpener();self:updateFixture()
+            elseif operation=='recreate-popup'then
+                removePopups();if popupKind()~='unrelated'then createPopup()end
+            elseif operation=='close-popup'then
+                if self.popup then self.popup.Visible=false end
+                if self.unrelatedPanel then self.unrelatedPanel.Visible=false end
+            else error('Unknown fixture operation')end
+            self:event('fixture.gui',operation..' applied to actual fixture Instances');self:advance(0)
         end
         sim:updateFixture()
+        make('TextBox','FixtureSecretInput',menu,{Text='',PlaceholderText='Local test input',ClearTextOnFocus=false,
+            Position=pos(0,48),Size=size(160,32),BackgroundColor3=color(.1,.15,.2),TextColor3=color(1,1,1),TextSize=12,TextXAlignment=enum.TextXAlignment.Left})
+        local eggMode,eggBusyUntil,eggRevision=nil,0,0
+        local function openThree(button)
+            sim.metrics.eggAttempts=sim.metrics.eggAttempts+1
+            if not sim.eggPanel.Visible or not button.Visible or button.Active==false or button.Interactable==false then
+                sim.metrics.eggRejected=sim.metrics.eggRejected+1;sim:event('fixture.egg_rejected','Open 3 is hidden, busy or disabled');return
+            end
+            sim.metrics.eggOpen3=sim.metrics.eggOpen3+1
+            sim:event('fixture.egg_open3','Open 3 callback accepted; local UI simulation only')
+            eggBusyUntil=sim.now+sim.controls.eggDelay;eggRevision=eggRevision+1
+            local revision=eggRevision
+            sim:updateEggFixture()
+            if sim.controls.eggDelay>0 then enqueue(function()
+                if revision==eggRevision then sim:updateEggFixture();sim:event('fixture.egg_ready','Egg button UI is ready again')end
+            end,{},sim.controls.eggDelay)end
+        end
+        function sim:updateEggFixture()
+            local mode=self.controls.eggMode
+            if mode~=eggMode then eggMode=mode;eggBusyUntil=0;eggRevision=eggRevision+1 end
+            if mode~='hidden'and not self.eggPanel then
+                local panel=make('Frame','EggPopup',gameMain,{Position=udim2(.5,-150,.35,-50),Size=size(300,250),BackgroundColor3=color(.12,.18,.25),ZIndex=4})
+                self.eggPanel=panel
+                make('TextLabel','EggTitle',panel,{Text='Ember Egg',Position=pos(12,10),Size=size(276,30),BackgroundTransparency=1,TextColor3=color(1,1,1),TextSize=20})
+                make('TextLabel','EggFixtureNote',panel,{Text='Local fixture • no rewards or currency',Position=pos(12,44),Size=size(276,24),BackgroundTransparency=1,TextColor3=color(.7,.8,.9),TextSize=11})
+                self.eggOpen3=fixtureButton('EggOpen3','Open 3',panel,12,82,132,44)
+                self.eggOpen3.BackgroundColor3=color(.12,.4,.9);self.eggOpen3.Activated:Connect(function()openThree(self.eggOpen3)end)
+                local one=fixtureButton('EggOpen1','Open 1',panel,156,82,132,44,function()
+                    self.metrics.eggOpen1=self.metrics.eggOpen1+1;self:event('fixture.egg_open1','Open 1 sentinel clicked')
+                end);one.BackgroundColor3=color(.15,.65,.3)
+                fixtureButton('EggAuto','Auto',panel,12,138,132,40,function()
+                    self.metrics.eggAuto=self.metrics.eggAuto+1;self:event('fixture.egg_auto','Native Auto sentinel clicked')
+                end)
+                fixtureButton('EggLuck','Luck R$135',panel,156,138,132,40,function()
+                    self.metrics.paidActions=self.metrics.paidActions+1;self:event('fixture.paid','Egg Luck sentinel clicked; no purchase occurs')
+                end)
+                self.eggAlternate=fixtureButton('EggOpen3Alternate','Open 3',panel,12,190,276,44)
+                self.eggAlternate.BackgroundColor3=color(.12,.4,.9);self.eggAlternate.Activated:Connect(function()openThree(self.eggAlternate)end)
+            end
+            self.eggBusy=mode=='busy'or sim.now<eggBusyUntil
+            if self.eggPanel then
+                self.eggPanel.Visible=mode~='hidden'
+                local enabled=mode~='disabled'and not self.eggBusy
+                for _,button in ipairs({self.eggOpen3,self.eggAlternate})do
+                    button.Active=enabled;button.Interactable=enabled;button.Text=self.eggBusy and 'Opening...'or 'Open 3'
+                end
+                self.eggAlternate.Visible=mode=='ambiguous'
+            end
+        end
+        sim:updateEggFixture()
     elseif sim.scenario=='sasp'then
         local function entity(name,kind,x,z,health)
             local object
@@ -488,7 +671,7 @@ function M.new(options)
                 if child.ClassName=='UICorner'then local value=child.CornerRadius or {Scale=0,Offset=8};radius=math.min(item.rect.width,item.rect.height)*(value.Scale or 0)+(value.Offset or 0)
                 elseif child.ClassName=='UIStroke'and child.Enabled~=false then stroke={color=hex(child.Color),thickness=child.Thickness or 1,transparency=child.Transparency or 0}end
             end
-            nodes[#nodes+1]={id=n._id,parentId=n.Parent and n.Parent._id or '',className=n.ClassName,name=n.Name,text=tostring(p.Text or ''),rect=item.rect,visible=item.visible,backgroundColor=hex(p.BackgroundColor3),backgroundTransparency=p.BackgroundTransparency or 0,textColor=hex(p.TextColor3),textTransparency=p.TextTransparency or 0,textSize=p.TextSize or 14,font=tostring(p.Font or ''),zIndex=item.z,displayOrder=item.display,clipRect=item.clip,isButton=n:IsA('GuiButton'),autoButtonColor=p.AutoButtonColor~=false,isTextBox=n:IsA('TextBox'),editable=n:IsA('TextBox')and p.TextEditable~=false,placeholderText=tostring(p.PlaceholderText or ''),placeholderColor=hex(p.PlaceholderColor3),focused=self.focusedTextBox==n,scrollable=n:IsA('ScrollingFrame'),scrollY=(p.CanvasPosition or vector()).Y,maxScroll=n._maxScroll or 0,cornerRadius=radius,stroke=stroke,borderSize=p.BorderSizePixel or 0,borderColor=hex(p.BorderColor3),textXAlignment=tostring(p.TextXAlignment or ''),textYAlignment=tostring(p.TextYAlignment or ''),textWrapped=p.TextWrapped==true,order=n._order}
+            nodes[#nodes+1]={id=n._id,parentId=n.Parent and n.Parent._id or '',className=n.ClassName,name=n.Name,text=tostring(p.Text or ''),rect=item.rect,visible=item.visible,backgroundColor=hex(p.BackgroundColor3),backgroundTransparency=p.BackgroundTransparency or 0,textColor=hex(p.TextColor3),textTransparency=p.TextTransparency or 0,textSize=p.TextSize or 14,font=tostring(p.Font or ''),zIndex=item.z,displayOrder=item.display,clipRect=item.clip,isButton=n:IsA('GuiButton'),active=p.Active~=false,interactable=p.Interactable~=false,autoButtonColor=p.AutoButtonColor~=false,isTextBox=n:IsA('TextBox'),editable=n:IsA('TextBox')and p.TextEditable~=false,placeholderText=tostring(p.PlaceholderText or ''),placeholderColor=hex(p.PlaceholderColor3),focused=self.focusedTextBox==n,scrollable=n:IsA('ScrollingFrame'),scrollY=(p.CanvasPosition or vector()).Y,maxScroll=n._maxScroll or 0,cornerRadius=radius,stroke=stroke,borderSize=p.BorderSizePixel or 0,borderColor=hex(p.BorderColor3),textXAlignment=tostring(p.TextXAlignment or ''),textYAlignment=tostring(p.TextYAlignment or ''),textWrapped=p.TextWrapped==true,order=n._order}
         end
         table.sort(nodes,function(a,b)if a.displayOrder~=b.displayOrder then return a.displayOrder<b.displayOrder end;if a.zIndex~=b.zIndex then return a.zIndex<b.zIndex end;return a.order<b.order end)
         local h=executor.__ROBLOX_UNIVERSAL_HUB or self.lastHub
@@ -508,6 +691,7 @@ function M.new(options)
         for _,entry in ipairs(self.worldObjects)do local o=entry.object;if o.Parent then local part=o:IsA('Model')and o.PrimaryPart or o;local hum=o:FindFirstChildOfClass('Humanoid');world[#world+1]={id=o._id,name=o.Name,kind=entry.kind,x=part.Position.X,z=part.Position.Z,health=hum and hum.Health or nil,highlighted=highlighted[o]==true}end end
         local logs='';if h and type(h.ExportLogs)=='function'then local ok,result=pcall(h.ExportLogs);logs=ok and tostring(result)or tostring(result)end
         local result={schemaVersion=1,scenario=self.scenario,placeId=self.placeId,time=self.now,viewport={width=self.width,height=self.height},hub={status=h and h.Status or 'not-loaded',version=h and h.Version or '',selected=h and h.Selected and h.Selected.slug or '',running=h and h.Running==true or false,collapsed=h and h.Collapsed==true or false},module={slug=h and h.Selected and h.Selected.slug or '',running=moduleRunning==true,autoRebirth=sm and sm.AutoRebirth==true or false,antiAfk=sm and sm.AntiAFK==true or false,learning=sm and sm.Learning==true or false,attempts=sm and sm.Attempts or 0},nodes=nodes,world=world,metrics=metrics,events=self.events,clipboard=self.clipboard,logs=logs,capabilities=shallow(self.capabilities),controls=shallow(self.controls),lastError=self.lastError or ''}
+        result.hub.passiveCount=h and type(h.PassiveCount)=='number'and h.PassiveCount or 0
         result.hub.query=h and type(h.Query)=='string'and h.Query or ''
         result.hub.tab=h and type(h.Tab)=='string'and h.Tab or 'all'
         result.hub.favorites={};result.hub.features=array()
@@ -518,7 +702,7 @@ function M.new(options)
             if ok and type(features)=='table'then for _,feature in ipairs(features)do
                 if type(feature)=='table'then
                     local safe={}
-                    for _,key in ipairs({'id','label','description','group','kind','enabled','available','reason'})do
+                    for _,key in ipairs({'id','label','description','group','kind','enabled','available','reason','passive'})do
                         local value=feature[key];local kind=type(value)
                         if kind=='string'or kind=='boolean'or (kind=='number'and finite(value))then safe[key]=value end
                     end
@@ -526,7 +710,27 @@ function M.new(options)
                 end
             end end
         end
-        if self.popup then result.controls.popupVisible=self.popup.Visible end
+        if type(sm)=='table'then
+            result.module.recordEvents=sm.RecordEvents==true;result.module.recording=sm.RecordEvents==true
+            result.module.autoOpen3=sm.AutoOpenThree==true or sm.AutoOpen3==true
+            result.module.observerState=type(sm.ObserverState)=='string'and sm.ObserverState or ''
+            result.module.observationState=result.module.observerState
+            result.module.observerReason=type(sm.ObserverReason)=='string'and sm.ObserverReason or ''
+            result.module.observation=type(sm.Observation)=='table'
+            result.module.learnedProfile=safeRecord(sm.LearnedProfile)
+            result.module.learnedOpener=type(sm.LearnedProfile)=='table'and safeRecord(sm.LearnedProfile.path)or nil
+            result.module.openSource=type(sm.LearnedProfile)=='table'and sm.LearnedProfile.origin or ''
+            result.module.interactionEvents=type(sm.InteractionEvents)=='table'and safeRecord(sm.InteractionEvents)or array()
+            if #result.module.interactionEvents==0 then result.module.interactionEvents=array()end
+            result.module.recentEventCount=type(sm.InteractionEvents)=='table'and #sm.InteractionEvents or 0
+        end
+        if self.scenario=='samurai'then
+            result.controls.popupVisible=self.popup~=nil and self.popup.Visible==true
+            result.controls.popupExists=self.popup~=nil and not self.popup._destroyed
+            result.controls.openerId=self.opener and self.opener._id or ''
+            result.controls.eggBusy=self.eggBusy==true
+            result.controls.unrelatedVisible=self.unrelatedPanel~=nil and self.unrelatedPanel.Visible==true
+        end
         return result
     end
     function sim:command(request)
@@ -567,13 +771,19 @@ function M.new(options)
             self:input('down',x,y,request.inputType);self:input('up',x,y,request.inputType)
         elseif action=='pointer'then self:input(request.phase,request.x,request.y,request.inputType)
         elseif action=='scroll'then local n=self.instances[request.id];assert(n and n:IsA('ScrollingFrame'),'Expected scrolling frame');n.CanvasPosition=vector(0,math.max(0,n.CanvasPosition.Y+(request.delta or 0)));self.layoutDirty=true
+        elseif action=='fixture'then
+            assert(self.scenario=='samurai'and self.fixtureOperation,'Fixture GUI operations require the Samurai scenario')
+            assert(request.operation=='recreate-opener'or request.operation=='recreate-popup'or request.operation=='close-popup','Unknown fixture operation')
+            self:fixtureOperation(request.operation)
         elseif action=='configure'then
             for k,v in pairs(request.values or {})do
-                assert(k=='level'or k=='requiredLevel'or k=='readable'or k=='openerMode'or k=='openerDelay','Unknown fixture control: '..tostring(k))
+                assert(k=='level'or k=='requiredLevel'or k=='readable'or k=='openerMode'or k=='openerDelay'or k=='openerEvent'or k=='eggMode'or k=='eggDelay','Unknown fixture control: '..tostring(k))
                 if k=='level'or k=='requiredLevel'then assert(finite(v)and v>=0 and v<=1e12,'Invalid level')
-                elseif k=='openerDelay'then assert(finite(v)and v>=0 and v<=30,'Invalid opener delay')
+                elseif k=='openerDelay'or k=='eggDelay'then assert(finite(v)and v>=0 and v<=10,'Invalid fixture delay')
                 elseif k=='readable'then assert(type(v)=='boolean','Readable must be boolean')
-                else assert(v=='normal'or v=='delayed'or v=='noop'or v=='error'or v=='unknown','Invalid opener mode')end
+                elseif k=='openerEvent'then assert(v=='Activated'or v=='MouseButton1Click','Invalid opener event')
+                elseif k=='eggMode'then assert(v=='hidden'or v=='ready'or v=='busy'or v=='disabled'or v=='ambiguous','Invalid egg mode')
+                else assert(v=='normal'or v=='delayed'or v=='noop'or v=='error'or v=='unknown'or v=='lazy'or v=='ambiguous'or v=='unrelated'or v=='paid','Invalid opener mode')end
                 self.controls[k]=v
             end
             if self.updateFixture then self:updateFixture()end;self:event('fixture.configure','Fixture controls updated')

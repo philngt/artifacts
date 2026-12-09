@@ -1,5 +1,5 @@
 // Shared browser protocol validation; the native CLI uses the same field names.
-export const SIMULATOR_VERSION = "1.2.0";
+export const SIMULATOR_VERSION = "1.3.0";
 export const SCENARIOS = Object.freeze([
   {id: "samurai", name: "+1 Samurai Adventure", placeId: 120076752101491, description: "Level, popup Rebirth, chọn nút và Anti-AFK."},
   {id: "sasp", name: "Steal a Superpower!", placeId: 74183246285569, description: "NPC, boss, packs, prompts và bộ công cụ hiện có."},
@@ -27,12 +27,15 @@ function capabilities(values) {
   return clone(values);
 }
 function controls(values) {
-  keys(values, new Set(["level", "requiredLevel", "readable", "openerMode", "openerDelay"]), "fixture control");
+  keys(values, new Set(["level", "requiredLevel", "readable", "openerMode", "openerDelay", "openerEvent", "eggMode", "eggDelay"]), "fixture control");
   const result = clone(values);
   for (const name of ["level", "requiredLevel"]) if (name in values) number(values[name], name, name === "level" ? 0 : 1, 1000000000, true);
   if ("readable" in values && typeof values.readable !== "boolean") throw new Error("readable must be boolean");
-  if ("openerMode" in values && !["normal", "delayed", "noop", "error", "unknown"].includes(values.openerMode)) throw new Error("Invalid openerMode");
+  if ("openerMode" in values && !["normal", "delayed", "noop", "error", "unknown", "lazy", "ambiguous", "unrelated", "paid"].includes(values.openerMode)) throw new Error("Invalid openerMode");
+  if ("openerEvent" in values && !["Activated", "MouseButton1Click"].includes(values.openerEvent)) throw new Error("Invalid openerEvent");
   if ("openerDelay" in values) number(values.openerDelay, "openerDelay", 0, 10);
+  if ("eggMode" in values && !["hidden", "ready", "busy", "disabled", "ambiguous"].includes(values.eggMode)) throw new Error("Invalid eggMode");
+  if ("eggDelay" in values) number(values.eggDelay, "eggDelay", 0, 10);
   return result;
 }
 function textNodeId(value) {
@@ -54,6 +57,7 @@ const FIELDS = {
   advance: ["seconds"], click: ["id", "x", "y", "inputType"], pointer: ["phase", "x", "y", "inputType"],
   scroll: ["id", "delta"], configure: ["values"], capabilities: ["values"], hub: ["method", "value"],
   text: ["id", "text"], focus: ["id", "focused", "enterPressed"], key: ["key", "phase"],
+  fixture: ["operation"],
 };
 export function validateCommand(value) {
   object(value, "command");
@@ -79,6 +83,7 @@ export function validateCommand(value) {
     }
   }
   if (action === "key" && (request.key !== "RightShift" || !["down", "up"].includes(request.phase))) throw new Error("Unsupported keyboard key or phase");
+  if (action === "fixture" && !["recreate-opener", "recreate-popup", "close-popup"].includes(request.operation)) throw new Error("Unknown fixture operation");
   if (action === "click" || action === "pointer") {
     if (action === "pointer" || !("id" in request)) for (const name of ["x", "y"]) number(request[name], name, -4096, 4096);
     if ("id" in request && (typeof request.id !== "string" || request.id.length > 100)) throw new Error("Invalid node id");

@@ -107,6 +107,8 @@
       requiredLevel: Math.max(1, Math.floor(finite($("required-level").value, 100))),
       readable: $("readable").checked, openerMode: $("opener-mode").value,
       openerDelay: clamp(finite($("opener-delay").value, 1), 0, 10),
+      openerEvent: $("opener-event").value, eggMode: $("egg-mode").value,
+      eggDelay: clamp(finite($("egg-delay").value, 1), 0, 10),
     };
   }
   function reset() {
@@ -166,7 +168,11 @@
     updateControl("readable", controls.readable, true);
     updateControl("opener-mode", controls.openerMode);
     updateControl("opener-delay", controls.openerDelay);
-    $("delay-field").hidden = $("opener-mode").value !== "delayed";
+    updateControl("opener-event", controls.openerEvent);
+    updateControl("egg-mode", controls.eggMode);
+    updateControl("egg-delay", controls.eggDelay);
+    $("egg-delay-field").hidden = $("egg-mode").value === "hidden";
+    $("delay-field").hidden = !["delayed", "lazy"].includes($("opener-mode").value);
     for (const input of document.querySelectorAll("[data-capability]")) {
       const value = snapshot.capabilities?.[input.dataset.capability];
       if (typeof value === "boolean" && document.activeElement !== input) input.checked = value;
@@ -596,10 +602,12 @@
   $("step-button").addEventListener("click", () => send({action: "advance", seconds: 1}));
   $("idle-button").addEventListener("click", () => send({action: "idle"}));
   for (const id of ["respawn-button", "sasp-respawn"]) $(id).addEventListener("click", () => send({action: "respawn"}));
-  for (const id of ["level", "required-level", "readable", "opener-mode", "opener-delay"]) $(id).addEventListener("change", () => {
-    $("delay-field").hidden = $("opener-mode").value !== "delayed";
+  for (const id of ["level", "required-level", "readable", "opener-mode", "opener-delay", "opener-event", "egg-mode", "egg-delay"]) $(id).addEventListener("change", () => {
+    $("delay-field").hidden = !["delayed", "lazy"].includes($("opener-mode").value);
+    $("egg-delay-field").hidden = $("egg-mode").value === "hidden";
     send({action: "configure", values: controlValues()});
   });
+  for (const operation of ["close-popup", "recreate-opener", "recreate-popup"]) $("fixture-" + operation).addEventListener("click", () => send({action: "fixture", operation}));
   for (const input of document.querySelectorAll("[data-capability]")) input.addEventListener("change", () => send({action: "capabilities", values: {[input.dataset.capability]: input.checked}}));
   for (const tab of document.querySelectorAll("[data-tab]")) tab.addEventListener("click", () => selectTab(tab.dataset.tab));
   $("run-tests").addEventListener("click", runTests);
