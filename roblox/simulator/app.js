@@ -9,6 +9,7 @@
     pointer: null, pendingMove: null, moveTimer: null, lastClipboard: "",
     testReport: null, testing: false, lastError: "", connected: false,
     transport: null, initializing: false,
+    textDrafts: new Map(), focusDrafts: new Map(), editSerial: 0, syncingFocus: false, shortcutDown: false,
   };
   const statusNames = {
     "not-loaded": "Chưa chạy", booting: "Khởi tạo", loading: "Đang nạp",
@@ -214,9 +215,11 @@
     return `rgba(${r},${g},${b},${clamp(alpha, 0, 1)})`;
   }
   function renderStage(snapshot) {
-    const focusedId = document.activeElement?.dataset?.nodeId;
-    const fragment = document.createDocumentFragment();
+    const layer = $("gui-layer");
+    const existing = new Map([...layer.children].map((item) => [item.dataset.nodeId, item]));
+    const retained = new Set();
     const nodes = [...(snapshot.nodes || [])].sort((a, b) => finite(a.displayOrder) - finite(b.displayOrder) || finite(a.zIndex) - finite(b.zIndex) || finite(a.order) - finite(b.order));
+    let order = 0, requestedFocus = null;
     for (const node of nodes) {
       if (!node.visible || !node.rect) continue;
       const rect = node.rect;
@@ -227,24 +230,50 @@
         || finite(rect.x) >= finite(node.clipRect.x) + finite(node.clipRect.width)
         || finite(rect.y) >= finite(node.clipRect.y) + finite(node.clipRect.height))) continue;
       const isText = /Text|Button/.test(node.className || "");
-      const item = element("div", `gui-node${node.isButton ? " is-button" : ""}${!isText ? " frame" : ""}`);
+      const isTextBox = node.isTextBox || node.className === "TextBox";
+      const id = String(node.id), tag = isTextBox ? "INPUT" : "DIV";
+      let item = existing.get(id);
+      if (item && item.tagName !== tag) { item.remove(); item = null; }
+      if (!item) { item = element(tag.toLowerCase()); layer.append(item); }
+      retained.add(id);
+      item.className = `gui-node${node.isButton ? " is-button" : ""}${node.autoButtonColor !== false ? " auto-color" : ""}${isTextBox ? " is-textbox" : ""}${!isText ? " frame" : ""}`;
       item.dataset.nodeId = String(node.id);
       item.dataset.nodeName = node.name || "";
+      // Explicit stacking preserves order without detaching a focused input or its IME session.
+      item.style.zIndex = String(++order);
       item.style.left = `${finite(rect.x)}px`;
       item.style.top = `${finite(rect.y)}px`;
       item.style.width = `${width}px`;
       item.style.height = `${height}px`;
       item.style.backgroundColor = cssColor(node.backgroundColor, 1 - finite(node.backgroundTransparency));
-      item.style.color = cssColor(node.textColor || "#ffffff");
+      item.style.color = cssColor(node.textColor || "#ffffff", 1 - finite(node.textTransparency));
       item.style.fontSize = `${finite(node.textSize, 14)}px`;
+      item.style.fontWeight = /Semibold|SemiBold/.test(node.font || "") ? "600" : /Bold|Heavy|Black/.test(node.font || "") ? "700" : /Medium/.test(node.font || "") ? "500" : "400";
+      item.style.fontFamily = /Code|Mono/.test(node.font || "") ? "ui-monospace, monospace" : "Arial, Helvetica, sans-serif";
       item.style.borderRadius = `${Math.max(0, finite(node.cornerRadius))}px`;
+      item.style.border = `${Math.max(0, finite(node.borderSize))}px solid ${cssColor(node.borderColor || "#000000")}`;
+      item.style.boxShadow = node.stroke ? `inset 0 0 0 ${Math.max(0, finite(node.stroke.thickness, 1))}px ${cssColor(node.stroke.color, 1 - finite(node.stroke.transparency))}` : "none";
       item.style.whiteSpace = node.textWrapped === false ? "pre" : "pre-wrap";
       if (node.textXAlignment?.includes("Right")) { item.style.justifyContent = "flex-end"; item.style.textAlign = "right"; }
       else if (node.textXAlignment?.includes("Left")) { item.style.justifyContent = "flex-start"; item.style.textAlign = "left"; }
       else { item.style.justifyContent = "center"; item.style.textAlign = "center"; }
       if (node.textYAlignment?.includes("Top")) item.style.alignItems = "flex-start";
       else if (node.textYAlignment?.includes("Bottom")) item.style.alignItems = "flex-end";
-      if (node.text) item.textContent = node.text;
+      else item.style.alignItems = "center";
+      if (isTextBox) {
+        item.type = "text";
+        item.maxLength = 240; // 120 Unicode code points can occupy 240 UTF-16 code units.
+        item.autocomplete = "off"; item.autocapitalize = "off"; item.spellcheck = false;
+        item.setAttribute("autocorrect", "off"); item.enterKeyHint = "search";
+        item.readOnly = node.editable === false;
+        item.tabIndex = node.editable === false ? -1 : 0;
+        item.placeholder = node.placeholderText || "";
+        item.style.setProperty("--placeholder-color", cssColor(node.placeholderColor || "#a0a0a0"));
+        item.setAttribute("aria-label", node.placeholderText || node.name || "GUI text input");
+        setTextValue(item, state.textDrafts.get(id)?.value ?? String(node.text || ""));
+        if ((state.focusDrafts.get(id)?.focused ?? node.focused) && node.editable !== false) requestedFocus = item;
+      } else item.textContent = node.text || "";
+      item.style.clipPath = "none";
       if (node.clipRect) {
         const clip = node.clipRect;
         const left = Math.max(0, finite(clip.x) - finite(rect.x));
@@ -255,16 +284,65 @@
       }
       if (node.isButton) {
         item.setAttribute("role", "button");
-        item.setAttribute("aria-label", node.text || node.name || "GUI button");
+        const label = node.text || nodes.filter((child) => child.visible && String(child.parentId) === id).map((child) => child.text || "").filter(Boolean).join(" ");
+        item.setAttribute("aria-label", label || node.name || "GUI button");
         item.tabIndex = 0;
+      } else if (!isTextBox) {
+        item.removeAttribute("role"); item.removeAttribute("aria-label"); item.removeAttribute("tabindex");
       }
-      fragment.append(item);
     }
-    $("gui-layer").replaceChildren(fragment);
-    if (focusedId) [...$("gui-layer").children].find((node) => node.dataset.nodeId === focusedId)?.focus({preventScroll: true});
+    for (const [id, item] of existing) if (!retained.has(id)) item.remove();
+    for (const id of state.textDrafts.keys()) if (!retained.has(id)) state.textDrafts.delete(id);
+    for (const id of state.focusDrafts.keys()) if (!retained.has(id)) state.focusDrafts.delete(id);
+    if (requestedFocus && document.activeElement !== requestedFocus && !document.activeElement?.matches("input,textarea,select,[contenteditable=true]")) {
+      state.syncingFocus = true;
+      requestedFocus.focus({preventScroll: true});
+      state.syncingFocus = false;
+    }
     renderWorld(snapshot);
     $("empty-stage").hidden = snapshot.hub?.status !== "not-loaded";
     resizeStage();
+  }
+  function setTextValue(input, value) {
+    if (input.value === value) return;
+    const focused = document.activeElement === input;
+    const start = input.selectionStart, end = input.selectionEnd, direction = input.selectionDirection;
+    input.value = value;
+    if (focused && start !== null && end !== null) input.setSelectionRange(Math.min(start, value.length), Math.min(end, value.length), direction || "none");
+  }
+  function textInput(event) {
+    return event.target instanceof HTMLInputElement && event.target.classList.contains("is-textbox") ? event.target : null;
+  }
+  function submitFocus(input, focused, enterPressed = false) {
+    const id = input.dataset.nodeId, revision = ++state.editSerial;
+    state.focusDrafts.set(id, {focused, revision});
+    enqueue(async () => {
+      const snapshot = await request("/api/command", {action: "focus", id, focused, enterPressed});
+      if (state.focusDrafts.get(id)?.revision === revision) state.focusDrafts.delete(id);
+      render(snapshot);
+    }).catch(() => { if (state.focusDrafts.get(id)?.revision === revision) state.focusDrafts.delete(id); });
+  }
+  function submitText(input, composing = false) {
+    if (input.readOnly || !input.isConnected) return;
+    const id = input.dataset.nodeId;
+    const value = [...input.value].slice(0, 120).join("");
+    setTextValue(input, value);
+    const previous = state.textDrafts.get(id);
+    if (previous && previous.value === value && previous.composing === composing) return;
+    if (!previous && !composing && state.snapshot?.nodes?.find((node) => String(node.id) === id)?.text === value) return;
+    const revision = ++state.editSerial;
+    state.textDrafts.set(id, {value, revision, composing});
+    if (composing) return;
+    enqueue(async () => {
+      const snapshot = await request("/api/command", {action: "text", id, text: value});
+      if (state.textDrafts.get(id)?.revision === revision) state.textDrafts.delete(id);
+      render(snapshot);
+    }).catch(() => {
+      if (state.textDrafts.get(id)?.revision === revision) {
+        state.textDrafts.delete(id);
+        if (state.snapshot) renderStage(state.snapshot);
+      }
+    });
   }
   function renderWorld(snapshot) {
     const world = snapshot.world || [];
@@ -426,7 +504,35 @@
       send({action: "pointer", phase: "move", ...point, inputType: state.pointer.type});
     }
   }
+  $("stage").addEventListener("focusin", (event) => {
+    const input = textInput(event);
+    if (!input || input.readOnly || state.syncingFocus) return;
+    const node = state.snapshot?.nodes?.find((item) => String(item.id) === input.dataset.nodeId);
+    if (node) submitFocus(input, true);
+  });
+  $("stage").addEventListener("focusout", (event) => {
+    const input = textInput(event);
+    if (!input || !input.isConnected || state.syncingFocus) return;
+    const node = state.snapshot?.nodes?.find((item) => String(item.id) === input.dataset.nodeId);
+    if (!node) return;
+    if (input.composingText) { input.composingText = false; submitText(input); }
+    submitFocus(input, false, input.enterPressed === true);
+    input.enterPressed = false;
+  });
+  $("stage").addEventListener("compositionstart", (event) => {
+    const input = textInput(event);
+    if (input) { input.composingText = true; submitText(input, true); }
+  });
+  $("stage").addEventListener("compositionend", (event) => {
+    const input = textInput(event);
+    if (input) { input.composingText = false; submitText(input); }
+  });
+  $("stage").addEventListener("input", (event) => {
+    const input = textInput(event);
+    if (input) submitText(input, event.isComposing || input.composingText === true);
+  });
   $("stage").addEventListener("pointerdown", (event) => {
+    if (textInput(event)) return;
     if (event.button !== 0 || state.pointer || !state.snapshot) return;
     state.pointer = {id: event.pointerId, type: event.pointerType === "touch" ? "touch" : "mouse"};
     $("stage").setPointerCapture(event.pointerId);
@@ -448,8 +554,26 @@
   $("stage").addEventListener("pointerup", releasePointer);
   $("stage").addEventListener("pointercancel", releasePointer);
   $("stage").addEventListener("keydown", (event) => {
+    const input = textInput(event);
+    if (input) {
+      if (event.key === "Enter" && !event.isComposing && !input.composingText) {
+        event.preventDefault(); submitText(input); input.enterPressed = true; input.blur();
+      }
+      return;
+    }
     const id = event.target.dataset?.nodeId;
     if (id && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); send({action: "click", id}); }
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.code !== "ShiftRight" || event.repeat || !state.snapshot?.hub?.running
+      || event.target.closest?.("input,textarea,select,[contenteditable=true]")) return;
+    state.shortcutDown = true;
+    send({action: "key", key: "RightShift", phase: "down"});
+  });
+  document.addEventListener("keyup", (event) => {
+    if (event.code !== "ShiftRight" || !state.shortcutDown) return;
+    state.shortcutDown = false;
+    send({action: "key", key: "RightShift", phase: "up"});
   });
   $("stage").addEventListener("wheel", (event) => {
     const point = stagePoint(event);

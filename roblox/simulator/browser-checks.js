@@ -12,8 +12,6 @@ function metric(state, name) {
   return value;
 }
 
-function normal(value) { return String(value ?? '').trim().replace(/\s+/g, ' '); }
-
 function canonical(value) {
   if (Array.isArray(value)) return value.map(canonical);
   if (value && typeof value === 'object') {
@@ -26,11 +24,45 @@ function sameData(left, right) {
   return JSON.stringify(canonical(left)) === JSON.stringify(canonical(right));
 }
 
-async function clickText(session, text) {
-  const state = await session.snapshot();
-  const matches = (state.nodes || []).filter(node => node.isButton && node.visible && normal(node.text) === normal(text));
-  requireThat(matches.length === 1, `Expected one visible button ${JSON.stringify(text)}; found ${matches.length}`);
-  return session.command({ action: 'click', id: matches[0].id });
+function nodeNamed(state, name, visible = true) {
+  const matches = (state.nodes || []).filter(node => node.name === name && (node.visible || !visible));
+  requireThat(matches.length === 1, `Expected one ${visible ? 'visible ' : ''}node ${JSON.stringify(name)}; found ${matches.length}`);
+  return matches[0];
+}
+
+function visibleFeatures(state) {
+  return (state.nodes || []).filter(node => node.visible && node.isButton && node.name.startsWith('AutoHubFeature_'))
+    .map(node => node.name.slice('AutoHubFeature_'.length)).sort();
+}
+
+function feature(state, id) {
+  const matches = (state.hub?.features || []).filter(item => item.id === id);
+  requireThat(matches.length === 1, `Expected actual module descriptor for ${JSON.stringify(id)}`);
+  return matches[0];
+}
+
+async function reveal(session, name) {
+  let state = await session.snapshot();
+  const node = nodeNamed(state, name, false);
+  if (node.visible) return node;
+  const nodes = new Map((state.nodes || []).map(item => [item.id, item]));
+  let ancestor = nodes.get(node.parentId);
+  while (ancestor && !ancestor.scrollable) ancestor = nodes.get(ancestor.parentId);
+  requireThat(ancestor?.visible, `Control ${JSON.stringify(name)} is hidden outside an available scrolling frame`);
+  const delta = node.rect.y + node.rect.height / 2 - ancestor.rect.y - ancestor.rect.height / 2;
+  state = await session.command({action: 'scroll', id: ancestor.id, delta});
+  return nodeNamed(state, name);
+}
+
+async function clickNamed(session, name) {
+  const node = await reveal(session, name);
+  requireThat(node.isButton, `Control ${JSON.stringify(name)} is not a real GUI button`);
+  return session.command({action: 'click', id: node.id});
+}
+
+async function search(session, text) {
+  const node = nodeNamed(await session.snapshot(), 'AutoHubSearchText');
+  return session.command({action: 'text', id: node.id, text});
 }
 
 async function loaded(session, slug) {
@@ -45,7 +77,9 @@ async function samuraiDefaults(session) {
   let state = await loaded(session, 'one-plus-samurai-adventure');
   requireThat(moduleState(state).autoRebirth === false, 'Auto Rebirth must start OFF');
   requireThat(moduleState(state).antiAfk === false, 'Anti-AFK must start OFF');
-  requireThat(state.hub.collapsed === true, 'Successful load must collapse the hub');
+  requireThat(state.hub.collapsed === false, 'The unified hub must start expanded');
+  nodeNamed(state, 'AutoHubFeature_auto-rebirth');
+  nodeNamed(state, 'AutoHubFeature_anti-afk');
   state = await session.command({ action: 'advance', seconds: 6 });
   requireThat(metric(state, 'rebirths') === 0, 'Disabled automation changed the fixture');
   requireThat(metric(state, 'afkDown') === 0, 'Disabled Anti-AFK sent input');
@@ -54,26 +88,33 @@ async function samuraiDefaults(session) {
 
 async function saspDefaults(session) {
   let state = await loaded(session, 'steal-a-superpower');
-  const toggles = (state.nodes || []).filter(node => node.isButton && normal(node.text).startsWith('OFF '));
+  const ids = ['auto-farm-mobs', 'auto-boss', 'auto-collect-packs', 'auto-open-packs', 'auto-train-power',
+    'auto-return-base', 'auto-rebirth', 'auto-upgrade', 'esp', 'auto-equip-best-card'];
+  const toggles = (state.nodes || []).filter(node => node.isButton && ids.includes(node.name.slice('AutoHubFeature_'.length)));
   requireThat(toggles.length === 10, `Expected 10 OFF SASP toggles; found ${toggles.length}`);
+  requireThat(ids.every(id => feature(state, id).enabled === false), 'A SASP toggle did not start OFF');
   state = await session.command({ action: 'advance', seconds: 4 });
   requireThat(metric(state, 'toolActivations') === 0, 'SASP activated a tool while OFF');
   return 'Correct SASP module; all 10 automation controls start OFF.';
 }
 
 async function unsupported(session) {
-  const state = await session.command({ action: 'execute' });
+  let state = await session.command({ action: 'execute' });
   requireThat(state.hub?.status === 'unsupported', 'Unknown place was not rejected');
   requireThat(!moduleState(state).running, 'Unknown place started a game module');
   requireThat(!moduleState(state).slug, 'Unknown place selected a game module');
   requireThat(String(state.logs || '').includes('PlaceId'), 'Diagnostics do not identify the place');
-  return 'Unknown PlaceId opens only hub diagnostics and executes no game module.';
+  await clickNamed(session, 'AutoHubTab_diagnostics');
+  state = await clickNamed(session, 'AutoHubCopyLog');
+  requireThat(String(state.clipboard || '').includes(String(state.placeId)), 'Copy log omitted the unsupported PlaceId');
+  requireThat(!moduleState(state).running, 'Diagnostics unexpectedly started a module');
+  return 'Unknown PlaceId executes no module; the real diagnostics Copy log includes its place identity.';
 }
 
 async function levelGate(session) {
   await session.command({ action: 'configure', values: { level: 10, requiredLevel: 100, readable: true } });
   await loaded(session, 'one-plus-samurai-adventure');
-  let state = await clickText(session, 'Rebirth: OFF');
+  let state = await clickNamed(session, 'AutoHubFeature_auto-rebirth');
   requireThat(moduleState(state).autoRebirth === true, 'Real GUI click did not enable Rebirth');
   state = await session.command({ action: 'advance', seconds: 8 });
   requireThat(metric(state, 'popupOpens') >= 1, 'Automation did not open the fixture popup');
@@ -88,7 +129,7 @@ async function levelGate(session) {
 async function unreadableLevel(session) {
   await session.command({ action: 'configure', values: { level: 100, requiredLevel: 100, readable: false } });
   await loaded(session, 'one-plus-samurai-adventure');
-  await clickText(session, 'Rebirth: OFF');
+  await clickNamed(session, 'AutoHubFeature_auto-rebirth');
   let state = await session.command({ action: 'advance', seconds: 8 });
   requireThat(metric(state, 'rebirths') === 0, 'Unreadable level text triggered a rebirth');
   await session.command({ action: 'configure', values: { readable: true } });
@@ -100,7 +141,7 @@ async function unreadableLevel(session) {
 
 async function idleBalance(session) {
   await loaded(session, 'one-plus-samurai-adventure');
-  let state = await clickText(session, 'Anti-AFK: OFF');
+  let state = await clickNamed(session, 'AutoHubFeature_anti-afk');
   requireThat(moduleState(state).antiAfk === true, 'Real GUI click did not enable Anti-AFK');
   await session.command({ action: 'idle' });
   state = await session.command({ action: 'advance', seconds: 1 });
@@ -140,22 +181,26 @@ async function lifecycle(session) {
 async function visibilityPicker(session) {
   await session.command({ action: 'configure', values: { level: 10, requiredLevel: 100 } });
   await loaded(session, 'one-plus-samurai-adventure');
-  await clickText(session, 'Rebirth: OFF');
-  let state = await clickText(session, 'Chon nut mo');
+  await clickNamed(session, 'AutoHubFeature_auto-rebirth');
+  let state = await clickNamed(session, 'AutoHubFeature_learn-opener');
   requireThat(moduleState(state).learning === true, 'The real opener picker did not start');
-  state = await session.command({ action: 'hub', method: 'ToggleTools' });
+  state = await clickNamed(session, 'AutoHubCollapse');
   requireThat(moduleState(state).learning === false, 'Hiding tools left the global picker active');
   requireThat(moduleState(state).autoRebirth === true, 'Hiding tools changed the automation switch');
-  state = await session.command({ action: 'hub', method: 'ToggleTools' });
-  requireThat((state.nodes || []).some(node => node.visible && normal(node.text) === 'Rebirth: ON'), 'Showing tools did not restore their controls');
+  requireThat(state.hub?.collapsed === true, 'Collapse did not hide the hub panel');
+  state = await clickNamed(session, 'AutoHubLauncher');
+  requireThat(state.hub?.collapsed === false, 'Launcher did not reopen the panel');
+  await search(session, 'auto-rebirth');
+  nodeNamed(await session.snapshot(), 'AutoHubFeature_auto-rebirth');
   return 'Tools visibility cancels the selection overlay while preserving the enabled automation switch.';
 }
 
 async function missingCapability(session) {
   await session.command({ action: 'configure', values: { level: 100, requiredLevel: 100 } });
   await loaded(session, 'one-plus-samurai-adventure');
-  await clickText(session, 'Rebirth: OFF');
+  await clickNamed(session, 'AutoHubFeature_auto-rebirth');
   const state = await session.command({ action: 'advance', seconds: 8 });
+  requireThat(moduleState(state).autoRebirth === false, 'A missing capability must keep Auto Rebirth OFF');
   requireThat(metric(state, 'rebirths') === 0, 'Missing getconnections still dispatched a fixture rebirth');
   requireThat(String(state.logs || '').toLowerCase().includes('getconnections'), 'Missing capability is absent from diagnostics');
   requireThat(state.hub?.running === true, 'Capability loss destroyed the hub');
@@ -165,15 +210,15 @@ async function missingCapability(session) {
 async function manualPicker(session) {
   await session.command({ action: 'configure', values: { level: 100, requiredLevel: 100, openerMode: 'unknown' } });
   await loaded(session, 'one-plus-samurai-adventure');
-  let state = await clickText(session, 'Chon nut mo');
+  let state = await clickNamed(session, 'AutoHubFeature_learn-opener');
   requireThat(moduleState(state).learning === true, 'Picker did not become active');
   const icons = (state.nodes || []).filter(node => node.isButton && node.visible && node.name === 'Icon7');
   requireThat(icons.length === 1, 'Unknown-opener fixture icon is missing');
   state = await session.command({ action: 'click', id: icons[0].id });
   requireThat(metric(state, 'popupOpens') === 0, 'Picker input clicked through its shield into the game');
-  state = await clickText(session, 'Luu nut mo');
+  state = await clickNamed(session, 'AutoHubFeature_save-opener');
   requireThat(moduleState(state).learning === false, 'Saving did not finish selection');
-  await clickText(session, 'Rebirth: OFF');
+  await clickNamed(session, 'AutoHubFeature_auto-rebirth');
   state = await session.command({ action: 'advance', seconds: 8 });
   requireThat(metric(state, 'rebirths') >= 1, 'Saved unknown opener did not drive a fixture rebirth');
   requireThat(metric(state, 'paidActions') === 0, 'Manual picker selected a paid action');
@@ -182,8 +227,8 @@ async function manualPicker(session) {
 
 async function saspFarm(session) {
   await loaded(session, 'steal-a-superpower');
-  let state = await clickText(session, 'OFF Auto Farm Mobs');
-  requireThat((state.nodes || []).some(node => normal(node.text) === 'ON Auto Farm Mobs'), 'SASP farm toggle did not turn ON');
+  let state = await clickNamed(session, 'AutoHubFeature_auto-farm-mobs');
+  requireThat(feature(state, 'auto-farm-mobs').enabled === true, 'SASP farm toggle did not turn ON');
   state = await session.command({ action: 'advance', seconds: 4 });
   const activations = metric(state, 'toolActivations');
   requireThat(activations >= 1, 'SASP did not activate its equipped fixture tool');
@@ -201,17 +246,131 @@ async function clockRespawn(session) {
   state = await session.command({ action: 'respawn' });
   requireThat(state.hub?.status === 'loaded', 'Respawn unexpectedly unloaded the hub');
   requireThat(moduleState(state).running === true, 'Respawn destroyed the non-resetting module GUI');
-  await clickText(session, 'Anti-AFK: OFF');
+  await clickNamed(session, 'AutoHubFeature_anti-afk');
   await session.command({ action: 'idle' });
   state = await session.command({ action: 'advance', seconds: 1 });
   requireThat(metric(state, 'afkDown') >= 1 && metric(state, 'afkDown') === metric(state, 'afkUp'), 'Post-respawn controls or idle events no longer function');
   return 'The virtual clock advances exactly; the hub and module controls survive a fixture respawn.';
 }
 
+async function searchFilters(session) {
+  await loaded(session, 'one-plus-samurai-adventure');
+  let state = await search(session, '  ANTI-AFK  ');
+  requireThat(sameData(visibleFeatures(state), ['anti-afk']), 'Case-insensitive search did not isolate Anti-AFK');
+  state = await search(session, 'Opener setup');
+  requireThat(visibleFeatures(state).includes('learn-opener'), 'Search does not match the feature group');
+  requireThat(!visibleFeatures(state).includes('auto-rebirth'), 'Group search left an unrelated toggle visible');
+  state = await search(session, 'no-such-feature-987');
+  requireThat(visibleFeatures(state).length === 0, 'An unmatched query leaves feature controls visible');
+  state = await search(session, '');
+  requireThat(['auto-rebirth', 'anti-afk'].every(id => visibleFeatures(state).includes(id)), 'Clearing search did not restore feature controls');
+  requireThat(moduleState(state).autoRebirth === false && moduleState(state).antiAfk === false, 'Searching changed an automation switch');
+  return 'Actual TextBox input filters by ID, label and group; clearing an empty result restores controls without enabling them.';
+}
+
+async function favorites(session) {
+  await loaded(session, 'one-plus-samurai-adventure');
+  await clickNamed(session, 'AutoHubTab_favorites');
+  requireThat(visibleFeatures(await session.snapshot()).length === 0, 'A new session unexpectedly has favorites');
+  await clickNamed(session, 'AutoHubTab_all');
+  await clickNamed(session, 'AutoHubFavorite_auto-rebirth');
+  await clickNamed(session, 'AutoHubTab_favorites');
+  requireThat(sameData(visibleFeatures(await session.snapshot()), ['auto-rebirth']), 'Favorites tab does not show the selected feature');
+  await clickNamed(session, 'AutoHubFeature_auto-rebirth');
+  let state = await clickNamed(session, 'AutoHubReload');
+  requireThat(moduleState(state).autoRebirth === false, 'Reload restored an enabled automation switch');
+  await clickNamed(session, 'AutoHubTab_favorites');
+  requireThat(sameData(visibleFeatures(await session.snapshot()), ['auto-rebirth']), 'Reload lost the session favorite');
+  await loaded(session, 'one-plus-samurai-adventure');
+  await clickNamed(session, 'AutoHubTab_favorites');
+  requireThat(sameData(visibleFeatures(await session.snapshot()), ['auto-rebirth']), 'Hub re-execution lost the session favorite');
+  await session.command({action: 'reset', scenario: 'samurai'});
+  await loaded(session, 'one-plus-samurai-adventure');
+  state = await clickNamed(session, 'AutoHubTab_favorites');
+  requireThat(visibleFeatures(state).length === 0, "A fresh simulator session retained the previous environment's favorites");
+  return 'Favorites filter actual features, survive Reload and Execute, and reset with a fresh environment; Reload leaves automation OFF.';
+}
+
+async function stopAll(session) {
+  await loaded(session, 'one-plus-samurai-adventure');
+  await clickNamed(session, 'AutoHubFeature_auto-rebirth');
+  await clickNamed(session, 'AutoHubFeature_anti-afk');
+  const held = await session.command({action: 'idle'});
+  requireThat(metric(held, 'afkDown') > metric(held, 'afkUp'), 'Idle did not begin an in-flight input pulse');
+  let state = await clickNamed(session, 'AutoHubStopAll');
+  requireThat(moduleState(state).running === true, 'Stop All unloaded the module');
+  requireThat(moduleState(state).autoRebirth === false && moduleState(state).antiAfk === false, 'Stop All did not disable both automation controls');
+  requireThat(metric(state, 'afkDown') === metric(state, 'afkUp'), 'Stop All did not immediately release held AFK input');
+  const stopped = ['rebirths', 'afkDown', 'afkUp'].map(name => metric(state, name));
+  await session.command({action: 'idle'});
+  state = await session.command({action: 'advance', seconds: 6});
+  requireThat(sameData(['rebirths', 'afkDown', 'afkUp'].map(name => metric(state, name)), stopped), 'Stop All left automation or a duplicate input release running');
+  state = await clickNamed(session, 'AutoHubFeature_anti-afk');
+  requireThat(moduleState(state).antiAfk === true, 'Stop All left the hub unable to restart a feature');
+  return 'Stop All disables automation and immediately balances held input while preserving usable module controls.';
+}
+
+async function missingAfkCapability(session) {
+  let state = await loaded(session, 'one-plus-samurai-adventure');
+  const afk = feature(state, 'anti-afk');
+  requireThat(afk.available === false && afk.reason, 'Unavailable Anti-AFK lacks a blocking reason');
+  await clickNamed(session, 'AutoHubFeature_anti-afk');
+  await session.command({action: 'idle'});
+  state = await session.command({action: 'advance', seconds: 1});
+  requireThat(moduleState(state).antiAfk === false, 'Unavailable Anti-AFK became enabled');
+  requireThat(metric(state, 'afkDown') === 0 && metric(state, 'afkUp') === 0, 'Unavailable VirtualUser still received a simulated input');
+  return 'The real feature descriptor gives a blocked reason; clicking the unavailable feature leaves Anti-AFK OFF and sends no input.';
+}
+
+async function mobileDrag(session) {
+  const state = await loaded(session, 'one-plus-samurai-adventure');
+  const {width, height} = state.viewport;
+  async function inside(name) {
+    const rect = nodeNamed(await session.snapshot(), name).rect;
+    requireThat(rect.x >= -0.1 && rect.y >= -0.1 && rect.x + rect.width <= width + 0.1 && rect.y + rect.height <= height + 0.1,
+      `Mobile ${name} escaped the viewport: ${JSON.stringify(rect)}`);
+  }
+  await inside('AutoHubPanel');
+  let moved = false;
+  for (const [x, y] of [[-1500, -1500], [2000, 2000]]) {
+    const before = nodeNamed(await session.snapshot(), 'AutoHubPanel').rect;
+    const header = nodeNamed(await session.snapshot(), 'AutoHubHeader').rect;
+    await session.command({action: 'pointer', phase: 'down', x: header.x + 20, y: header.y + header.height / 2, inputType: 'touch'});
+    await session.command({action: 'pointer', phase: 'move', x, y, inputType: 'touch'});
+    await session.command({action: 'pointer', phase: 'up', x, y, inputType: 'touch'});
+    await inside('AutoHubPanel');
+    const after = nodeNamed(await session.snapshot(), 'AutoHubPanel').rect;
+    moved ||= before.x !== after.x || before.y !== after.y;
+  }
+  requireThat(moved, 'Touch dragging did not move the actual panel');
+  await clickNamed(session, 'AutoHubCollapse');
+  await inside('AutoHubLauncher');
+  const expanded = await clickNamed(session, 'AutoHubLauncher');
+  await inside('AutoHubPanel');
+  requireThat(moduleState(expanded).running === true, 'Mobile collapse/expand unloaded the module');
+  return 'Real touch dragging clamps the panel at both viewport extremes; the launcher remains reachable and reopens the hub.';
+}
+
+async function recoverableError(session) {
+  await session.command({action: 'configure', values: {level: 100, requiredLevel: 100, openerMode: 'error'}});
+  await loaded(session, 'one-plus-samurai-adventure');
+  await clickNamed(session, 'AutoHubFeature_auto-rebirth');
+  let state = await session.command({action: 'advance', seconds: 8});
+  requireThat(metric(state, 'rebirths') === 0, 'A failing opener produced a fixture rebirth');
+  requireThat(moduleState(state).autoRebirth === false, 'A callback failure did not pause Auto Rebirth');
+  requireThat(moduleState(state).running === true && state.hub?.running === true, 'A callback failure destroyed the usable hub/module');
+  requireThat(String(state.logs || '').includes('Injected opener callback error'), 'Callback failure is absent from real diagnostics');
+  await session.command({action: 'configure', values: {openerMode: 'normal'}});
+  await clickNamed(session, 'AutoHubFeature_auto-rebirth');
+  state = await session.command({action: 'advance', seconds: 8});
+  requireThat(metric(state, 'rebirths') >= 1 && metric(state, 'paidActions') === 0, 'The existing feature could not recover after repairing the fixture opener');
+  return 'A real game callback error pauses automation and appears in diagnostics; repairing the fixture and re-enabling recovers without reloading.';
+}
+
 async function workerIsolation(session, createSession) {
   await session.command({ action: 'configure', values: { level: 37 } });
   await loaded(session, 'one-plus-samurai-adventure');
-  await clickText(session, 'Anti-AFK: OFF');
+  await clickNamed(session, 'AutoHubFeature_anti-afk');
   await session.command({ action: 'advance', seconds: 1.25 });
   const before = await session.snapshot();
   const isolated = await createSession({ scenario: 'sasp' });
@@ -230,7 +389,7 @@ async function exportedReplay(session, createSession) {
   await session.command({ action: 'advance', seconds: 1.25 });
   await session.command({ action: 'reset', scenario: 'samurai', controls: { level: 100, requiredLevel: 100 } });
   await loaded(session, 'one-plus-samurai-adventure');
-  await clickText(session, 'Rebirth: OFF');
+  await clickNamed(session, 'AutoHubFeature_auto-rebirth');
   await session.command({ action: 'advance', seconds: 8 });
   requireThat(typeof session.export === 'function', 'Session cannot export a report');
   const report = await session.export();
@@ -265,6 +424,12 @@ const CHECKS = [
   ['manual-picker', 'Samurai: actual opener picker and input shield', 'samurai', {}, manualPicker],
   ['sasp-farm', 'SASP: fixture farming and Stop', 'sasp', {}, saspFarm],
   ['clock-respawn', 'Clock and fixture respawn', 'samurai', {}, clockRespawn],
+  ['search-filters', 'Hub: actual search input and empty results', 'samurai', {}, searchFilters],
+  ['favorites', 'Hub: session favorites and fresh OFF reload', 'samurai', {}, favorites],
+  ['stop-all', 'Hub: Stop All releases input without unloading', 'samurai', {}, stopAll],
+  ['missing-afk-capability', 'Capability: unavailable Anti-AFK stays blocked', 'samurai', {capabilities: {virtualUser: false}}, missingAfkCapability],
+  ['mobile-drag', 'Mobile: clamped touch drag and launcher', 'samurai', {width: 390, height: 844}, mobileDrag],
+  ['recoverable-error', 'Samurai: real callback failure and recovery', 'samurai', {}, recoverableError],
   ['worker-isolation', 'Browser: independent workers preserve the current session', 'samurai', {}, workerIsolation],
   ['export-replay', 'Browser: bundle hash and exact report replay', 'sasp', {}, exportedReplay],
 ];

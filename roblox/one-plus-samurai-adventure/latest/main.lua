@@ -1,4 +1,4 @@
--- +1 Samurai Adventure | Anti-AFK + Auto Rebirth | v1.2.0
+-- +1 Samurai Adventure | Anti-AFK + Auto Rebirth | v1.3.0
 -- Game: https://www.roblox.com/games/120076752101491
 -- Standalone: no downloads, loadstring, HTTP requests, or guessed remotes.
 --
@@ -53,7 +53,11 @@ local KEY = "__SAMURAI_AFK_REBIRTH_V1"
 local previous = env[KEY]
 local rememberedPath = type(previous) == "table" and previous.OpenPath or nil
 if type(previous) == "table" and type(previous.Stop) == "function" then
-    pcall(previous.Stop, "reexecute")
+    local ok, result = pcall(previous.Stop, "reexecute")
+    if not ok or result == false then
+        warn("[Samurai] Previous instance could not stop.")
+        return
+    end
 end
 local oldGui = playerGui:FindFirstChild(KEY)
 if oldGui then oldGui:Destroy() end
@@ -66,7 +70,7 @@ local S = {
     OpenInput = nil, OpenNext = "Activated", OpenFailures = 0,
     Learning = false, LearnConnections = {}, LearnEpoch = 0,
     Pick = nil, PickGesture = nil,
-    Epoch = 0, Version = "1.2.0",
+    Epoch = 0, Version = "1.3.0", Embedded = false,
 }
 env[KEY] = S
 
@@ -176,13 +180,17 @@ local function releaseInput()
             virtualUser:Button2Up(Vector2.new(0, 0), S.Camera or CFrame.new())
         end)
         if ok then S.Held = false end
-        if not ok then S.LastError = safeText(err) end
+        if not ok then
+            S.LastError = safeText(err)
+            S.Capabilities.virtualUser = false
+            S.AfkUnavailableReason = "Virtual input release was blocked: " .. S.LastError
+        end
         logEvent("afk.release", {released = ok, error = not ok and safeText(err) or "none"})
     end
 end
 
 S.Stop = function(reason)
-    if not S.Running then return end
+    if not S.Running then return true end
     logEvent("session.stop", {reason = type(reason) == "string" and reason or "stop"})
     S.Running = false
     S.Epoch = S.Epoch + 1
@@ -197,6 +205,7 @@ S.Stop = function(reason)
     env.__SAMURAI_LAST_LOG = S.ExportLogs()
     if gui then gui:Destroy() end
     if env[KEY] == S then env[KEY] = nil end
+    return true
 end
 
 local function make(class, parent, properties)
@@ -221,6 +230,7 @@ local pickerLayer = make("TextButton", gui, {
 S.Capabilities.inputSinkAll = pcall(function() pickerLayer.InputSink = Enum.InputSink.All end)
 logEvent("capabilities", S.Capabilities)
 local panel = make("Frame", gui, {
+    Name = "SamuraiNativePanel",
     Size = UDim2.fromOffset(272, 328), Position = UDim2.new(0, 12, 0, 40),
     BackgroundColor3 = Color3.fromRGB(24, 27, 36), BorderSizePixel = 0,
     Active = true, ZIndex = 2,
@@ -229,7 +239,7 @@ S.Collapsed = false
 make("UICorner", panel, {CornerRadius = UDim.new(0, 10)})
 local title = make("TextLabel", panel, {
     Size = UDim2.new(1, -44, 0, 32), Position = UDim2.fromOffset(8, 0),
-    Text = "SAMURAI v1.2.0 | Auto Rebirth", Active = true,
+    Text = "SAMURAI v1.3.0 | Auto Rebirth", Active = true,
     BackgroundTransparency = 1, TextColor3 = Color3.new(1, 1, 1),
     Font = Enum.Font.GothamBold, TextSize = 13,
     TextXAlignment = Enum.TextXAlignment.Left,
@@ -290,8 +300,8 @@ local function refresh()
     eventButton.Text = "Bam: " .. S.Mode
     openEventButton.Text = "Mo: " .. S.OpenMode
     learnButton.Text = S.Learning and "Huy chon" or "Chon nut mo"
-    pickerLayer.Visible = S.Learning and not S.Collapsed
-    title.Text = S.Collapsed and "SAMURAI v1.2.0" or "SAMURAI v1.2.0 | Auto Rebirth"
+    pickerLayer.Visible = S.Learning and (S.Embedded or not S.Collapsed)
+    title.Text = S.Collapsed and "SAMURAI v1.3.0" or "SAMURAI v1.3.0 | Auto Rebirth"
     collapseButton.Text = S.Collapsed and "+" or "-"
     saveButton.BackgroundColor3 = S.Learning and S.Pick
         and Color3.fromRGB(45, 110, 77) or Color3.fromRGB(55, 66, 85)
@@ -321,6 +331,7 @@ S.RefreshLogCount = function(count)
 end
 local function report(text)
     if S.Running then
+        S.StatusText = text
         status.Text = text
         logEvent("status", {message = text}, "status")
     end
@@ -363,32 +374,15 @@ connect(copyLogButton.Activated, function()
 end)
 connect(gui.Destroying, S.Stop)
 connect(afkButton.Activated, function()
-    S.AntiAFK = not S.AntiAFK
-    logEvent("toggle.afk", {enabled = S.AntiAFK})
-    if not S.AntiAFK then releaseInput() end
-    afkStatus.Text = S.AntiAFK and "AFK: cho su kien idle." or "AFK: OFF"
-    refresh()
+    local ok, reason = S.SetFeature("anti-afk", not S.AntiAFK)
+    if not ok then report(reason) end
 end)
 connect(rebirthButton.Activated, function()
-    S.AutoRebirth = not S.AutoRebirth
-    logEvent("toggle.rebirth", {enabled = S.AutoRebirth, reason = "manual"})
-    S.Epoch = S.Epoch + 1
-    S.OpenFailures = 0
-    report(S.AutoRebirth and "Dang tim/kiem tra nut Rebirth..." or "Auto Rebirth: OFF")
-    refresh()
+    local ok, reason = S.SetFeature("auto-rebirth", not S.AutoRebirth)
+    if not ok then report(reason) end
 end)
-connect(eventButton.Activated, function()
-    S.Mode = ({Auto = "Click", Click = "Activated", Activated = "Auto"})[S.Mode]
-    logEvent("mode.rebirth", {mode = S.Mode})
-    refresh()
-end)
-connect(openEventButton.Activated, function()
-    S.OpenMode = ({Auto = "Click", Click = "Activated", Activated = "Auto"})[S.OpenMode]
-    logEvent("mode.open", {mode = S.OpenMode})
-    S.Epoch = S.Epoch + 1
-    S.OpenFailures = 0
-    refresh()
-end)
+connect(eventButton.Activated, function() S.RunAction("cycle-click-mode") end)
+connect(openEventButton.Activated, function() S.RunAction("cycle-open-mode") end)
 
 local dragInput, dragStart, panelStart
 connect(title.InputBegan, function(input)
@@ -802,18 +796,19 @@ local function startLearning()
         capture(input, nil, "layer")
     end))
 end
-connect(learnButton.Activated, startLearning)
-connect(saveButton.Activated, function()
+local function saveOpener()
     if not S.Learning or not S.Pick then
-        report("Bam Chon nut mo > cham icon Rebirth BEN TRAI > Luu nut mo.")
-        return
+        local reason = "Bam Chon nut mo > cham icon Rebirth BEN TRAI > Luu nut mo."
+        report(reason)
+        return false, reason
     end
     local pick = S.Pick
     local b = pick.Button
-    if not b:IsDescendantOf(playerGui) then b = resolvePath(pick.Path) end
+    if not b or not b:IsDescendantOf(playerGui) then b = resolvePath(pick.Path) end
     if not b or blockedButton(b) or b == S.Target then
-        report("Nut vua chon da thay doi/khong hop le. Cham lai icon Rebirth ben trai.")
-        return
+        local reason = "Nut vua chon da thay doi/khong hop le. Cham lai icon Rebirth ben trai."
+        report(reason)
+        return false, reason
     end
     -- Saving records an explicit user choice, not a closed-to-open transition.
     -- Level parsing and callback compatibility are checked during automation.
@@ -822,6 +817,15 @@ connect(saveButton.Activated, function()
     S.OpenNext = "Activated"
     cancelLearning("save")
     report("Da luu nut mo. Bat Rebirth: ON de chay. Neu chua mo duoc, thu Mo: Click/Activated.")
+    return true, "Opener saved. Enable Auto Rebirth when ready."
+end
+connect(learnButton.Activated, function()
+    local ok, reason = S.RunAction(S.Learning and "cancel-picker" or "learn-opener")
+    if not ok then report(reason) end
+end)
+connect(saveButton.Activated, function()
+    local ok, reason = S.RunAction("save-opener")
+    if not ok then report(reason) end
 end)
 
 local function ensureOpen(epoch)
@@ -891,6 +895,19 @@ connect(player.Idled, function()
     releaseInput()
     S.AfkBusy = false
     logEvent("afk.pulse", {phase = "end", inputReturned = ok, released = not S.Held, error = not ok and safeText(err) or "none"})
+    if not ok or S.Held then
+        S.AntiAFK = false
+        S.Capabilities.virtualUser = false
+        S.LastError = not ok and safeText(err) or S.LastError or "Virtual input could not be released."
+        S.AfkUnavailableReason = "Virtual input was blocked. Reload after fixing executor support: " .. S.LastError
+        logEvent("capability.unavailable", {capability = "virtualUser", reason = S.LastError})
+        if S.Running then
+            afkStatus.Text = "AFK: input bi chan; da tat tinh nang."
+            report(S.AfkUnavailableReason)
+            refresh()
+        end
+        return
+    end
     if S.Running and S.AntiAFK then
         afkStatus.Text = ok and not S.Held and "AFK: da gui input; can kiem tra trong game."
             or "AFK: executor chan/khong ho tro input."
@@ -920,6 +937,157 @@ local function tickRebirth()
     else
         report(detail)
     end
+end
+
+-- Shared hub adapter. Plain closure calls; native controls use this same API.
+local function featureAvailability(id)
+    if not S.Running then return false, "Module has stopped. Reload it first." end
+    if id == "auto-rebirth" and type(getconnections) ~= "function" then
+        return false, "Executor does not provide getconnections."
+    end
+    if id == "anti-afk" and not S.Capabilities.virtualUser then
+        return false, S.AfkUnavailableReason or "VirtualUser is unavailable in this executor."
+    end
+    if id == "learn-opener" and type(playerGui.GetGuiObjectsAtPosition) ~= "function" then
+        return false, "GUI hit testing is unavailable."
+    end
+    if id == "save-opener" and not (S.Learning and S.Pick) then
+        return false, "Choose a game menu icon first."
+    end
+    if id == "cancel-picker" and not S.Learning then return false, "No selection is in progress." end
+    if id == "clear-opener" and not S.OpenPath then return false, "No saved opener to clear." end
+    return true
+end
+
+local FEATURES = {
+    {id = "auto-rebirth", label = "Auto Rebirth", description = "Open the real popup and check the required level before each attempt.", group = "Automation", kind = "toggle", field = "AutoRebirth"},
+    {id = "anti-afk", label = "Anti-AFK", description = "Send a guarded virtual-input pulse when the idle event occurs.", group = "Automation", kind = "toggle", field = "AntiAFK"},
+    {id = "learn-opener", label = "Choose opener", description = "Select the game's menu icon without activating it.", group = "Opener setup", kind = "action"},
+    {id = "save-opener", label = "Save selection", description = "Keep the selected menu button as the opener.", group = "Opener setup", kind = "action"},
+    {id = "cancel-picker", label = "Cancel selection", description = "Exit selection and keep the previous saved opener.", group = "Opener setup", kind = "action"},
+    {id = "clear-opener", label = "Clear binding", description = "Forget the saved opener and pause Auto Rebirth.", group = "Opener setup", kind = "action"},
+    {id = "cycle-open-mode", label = "Opener event", description = "Cycle Auto, Click and Activated for the menu opener.", group = "Input modes", kind = "action"},
+    {id = "cycle-click-mode", label = "Action event", description = "Cycle Auto, Click and Activated for the popup button.", group = "Input modes", kind = "action"},
+}
+
+S.GetFeatures = function()
+    local result = {}
+    for _, definition in ipairs(FEATURES) do
+        local feature = {}
+        for key, value in pairs(definition) do if key ~= "field" then feature[key] = value end end
+        if definition.field then feature.enabled = S[definition.field] == true end
+        feature.available, feature.reason = featureAvailability(definition.id)
+        if definition.id == "cycle-open-mode" then feature.label = "Opener event: " .. S.OpenMode end
+        if definition.id == "cycle-click-mode" then feature.label = "Action event: " .. S.Mode end
+        table.insert(result, feature)
+    end
+    return result
+end
+
+S.SetFeature = function(id, value)
+    if type(value) ~= "boolean" then return false, "Feature value must be a boolean." end
+    if id ~= "anti-afk" and id ~= "auto-rebirth" then return false, "Unknown toggle: " .. safeText(id) end
+    if not S.Running then return false, "Module has stopped. Reload it first." end
+    if value then
+        local available, reason = featureAvailability(id)
+        if not available then return false, reason end
+    end
+    if id == "anti-afk" then
+        S.AntiAFK = value
+        logEvent("toggle.afk", {enabled = value, source = "feature-api"})
+        if not value then releaseInput() end
+        afkStatus.Text = value and "AFK: cho su kien idle." or "AFK: OFF"
+    else
+        S.AutoRebirth = value
+        S.Epoch = S.Epoch + 1
+        S.OpenFailures = 0
+        logEvent("toggle.rebirth", {enabled = value, reason = "feature-api"})
+        report(value and "Dang tim/kiem tra nut Rebirth..." or "Auto Rebirth: OFF")
+    end
+    refresh()
+    return true
+end
+
+S.RunAction = function(id)
+    local known = false
+    for _, feature in ipairs(FEATURES) do
+        if feature.id == id and feature.kind == "action" then known = true; break end
+    end
+    if not known then return false, "Unknown action: " .. safeText(id) end
+    local available, reason = featureAvailability(id)
+    if not available then return false, reason end
+    if id == "learn-opener" then
+        if not S.Learning then startLearning() end
+        return true, "Tap the game menu icon, then choose Save selection."
+    elseif id == "save-opener" then
+        return saveOpener()
+    elseif id == "cancel-picker" then
+        S.CancelSelection("feature-api")
+        return true, "Selection cancelled. Saved opener kept."
+    elseif id == "clear-opener" then
+        if S.Learning then cancelLearning("clear-binding") end
+        S.OpenPath, S.OpenButton, S.OpenInput = nil, nil, nil
+        S.OpenFailures, S.OpenNext = 0, "Activated"
+        S.SetFeature("auto-rebirth", false)
+        logEvent("opener.clear", {source = "feature-api"})
+        report("Da xoa nut mo da luu. Chon nut mo moi truoc khi bat ON.")
+        return true, "Saved opener cleared; Auto Rebirth paused."
+    elseif id == "cycle-open-mode" then
+        S.OpenMode = ({Auto = "Click", Click = "Activated", Activated = "Auto"})[S.OpenMode]
+        S.Epoch, S.OpenFailures = S.Epoch + 1, 0
+        logEvent("mode.open", {mode = S.OpenMode})
+        refresh()
+        return true, "Opener event: " .. S.OpenMode
+    elseif id == "cycle-click-mode" then
+        S.Mode = ({Auto = "Click", Click = "Activated", Activated = "Auto"})[S.Mode]
+        S.Epoch = S.Epoch + 1
+        logEvent("mode.rebirth", {mode = S.Mode})
+        refresh()
+        return true, "Action event: " .. S.Mode
+    end
+end
+
+S.StopAll = function()
+    if not S.Running then return false, "Module has stopped." end
+    S.AutoRebirth, S.AntiAFK = false, false
+    S.Epoch = S.Epoch + 1
+    cancelLearning("stop-all")
+    releaseInput()
+    afkStatus.Text = "AFK: OFF"
+    report("Da dung tat ca tinh nang. Co the bat lai trong bang dieu khien.")
+    refresh()
+    logEvent("automation.stop_all", {heldInput = S.Held})
+    if S.Held then return false, "Automation stopped, but the executor did not release held input." end
+    return true
+end
+
+S.SetEmbedded = function(value)
+    if not S.Running then return false, "Module has stopped." end
+    if type(value) ~= "boolean" then return false, "Embedded value must be a boolean." end
+    S.Embedded = value
+    panel.Visible = not value
+    refresh()
+    logEvent("ui.embedded", {embedded = value})
+    return true
+end
+
+S.GetDiagnostics = function()
+    local state = not S.Running and "stopped" or S.Learning and "selecting"
+        or (S.AutoRebirth or S.AntiAFK) and "active" or "ready"
+    return {
+        status = state,
+        detail = S.StatusText or "Ready. Features start disabled.",
+        metrics = {
+            {label = "Rebirth attempts", value = S.Attempts},
+            {label = "Level", value = S.LastLevel and (S.LastLevel.Current .. "/" .. S.LastLevel.Required) or "Unread"},
+            {label = "Saved opener", value = S.OpenPath and pathText(S.OpenPath) or "Not selected"},
+            {label = "Opener event", value = S.OpenMode},
+            {label = "Action event", value = S.Mode},
+            {label = "Log events", value = #S.Logs},
+        },
+        warning = "Experimental. Input dispatch does not confirm a server rebirth; Anti-AFK depends on executor input support.",
+        lastError = S.LastError,
+    }
 end
 
 task.spawn(function()

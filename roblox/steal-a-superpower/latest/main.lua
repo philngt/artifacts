@@ -1,4 +1,4 @@
--- Steal a Superpower! | Self-contained Android Hub (experimental)
+-- Steal a Superpower! | Standalone + shared hub adapter | v0.2.0 (experimental)
 -- Place ID: 74183246285569. No HTTP, loadstring, or guessed remotes.
 -- Client-side heuristics only. Game updates may break features.
 local Players = game:GetService('Players')
@@ -11,16 +11,114 @@ if game.PlaceId ~= 74183246285569 then
     warn('[SASP Hub] Wrong place ID: ' .. tostring(game.PlaceId))
     return
 end
-local old = player.PlayerGui:FindFirstChild('SASPSelfContainedHub')
+local playerGui = player:WaitForChild('PlayerGui', 20)
+if not playerGui then warn('[SASP Hub] PlayerGui unavailable'); return end
+local previous = _G.SASPHubState
+local previousStop = type(previous) == 'table' and previous.Stop or _G.SASPHubStop
+if type(previousStop) == 'function' then
+    local ok, result = pcall(previousStop, 'reexecute')
+    if not ok or result == false then warn('[SASP Hub] Previous instance could not stop'); return end
+end
+local old = playerGui:FindFirstChild('SASPSelfContainedHub')
 if old then old:Destroy() end
-if _G.SASPHubStop then pcall(_G.SASPHubStop) end
 local alive = true
-local connections, highlights = {}, {}
+local connections, highlights, rows = {}, {}, {}
+local gui, main, status
 local enabled = {}
 local actions = {'Auto Farm Mobs','Auto Boss','Auto Collect Packs','Auto Open Packs','Auto Train Power','Auto Return Base','Auto Rebirth','Auto Upgrade','ESP','Auto Equip Best Card'}
 for _, a in ipairs(actions) do enabled[a] = false end
 local cfg = {scanInterval=1.25, farmDistance=7, promptDistance=12, autoReturnSeconds=90}
 local lastReturn, lastUse, lastStatus = 0, {}, ''
+local S = {Running = true, Version = '0.2.0', Embedded = false, Epoch = 0, Logs = {}, LogLimit = 150,
+    LogSequence = 0, StartedAt = os.clock(), ScanCount = 0, LastError = nil}
+_G.SASPHubState = S
+local function safeText(value, limit)
+    local ok, text = pcall(tostring, value)
+    text = ok and text:gsub('[%c]', ' ') or '<unreadable>'
+    limit = limit or 240
+    return #text > limit and (text:sub(1, limit - 3) .. '...') or text
+end
+local function log(kind, detail)
+    S.LogSequence = S.LogSequence + 1
+    table.insert(S.Logs, string.format('#%d +%.2fs [%s] %s', S.LogSequence,
+        math.max(0, os.clock() - S.StartedAt), safeText(kind, 48), safeText(detail or '')))
+    while #S.Logs > S.LogLimit do table.remove(S.Logs, 1) end
+end
+S.ExportLogs = function()
+    local lines = {'SASP diagnostics v' .. S.Version, 'PlaceId=' .. tostring(game.PlaceId),
+        'Running=' .. tostring(S.Running) .. ' | Embedded=' .. tostring(S.Embedded),
+        'Status=' .. safeText(lastStatus), 'Last error=' .. safeText(S.LastError or '<none>'),
+        'fireproximityprompt=' .. tostring(type(fireproximityprompt) == 'function')
+            .. ' | firesignal=' .. tostring(type(firesignal) == 'function'),
+        'Scans=' .. S.ScanCount .. ' | Events=' .. #S.Logs .. '/' .. S.LogLimit,
+        'All gameplay actions are client-side attempts; server outcomes are not confirmed.'}
+    for _, action in ipairs(actions) do table.insert(lines, action .. '=' .. tostring(enabled[action])) end
+    for _, line in ipairs(S.Logs) do table.insert(lines, line) end
+    return table.concat(lines, '\n')
+end
+local function setStatus(message)
+    if lastStatus ~= message then log('status', message) end
+    lastStatus = message
+    if alive and status and status.Parent then status.Text = message end
+end
+local function stopAll()
+    S.Epoch = S.Epoch + 1
+    for name in pairs(enabled) do enabled[name] = false end
+    for name, button in pairs(rows) do
+        button.Text = 'OFF    ' .. name
+        button.BackgroundColor3 = Color3.fromRGB(49, 56, 74)
+    end
+    local errorMessage
+    for obj, highlight in pairs(highlights) do
+        local ok, err = pcall(function() highlight:Destroy() end)
+        if not ok then errorMessage = safeText(err) end
+        highlights[obj] = nil
+    end
+    setStatus('Stopped all automation')
+    log('automation.stop_all', errorMessage or 'all toggles disabled; highlights removed')
+    if errorMessage then S.LastError = errorMessage; return false, errorMessage end
+    return true
+end
+local function shutdown(reason)
+    if not S.Running then return true end
+    alive, S.Running = false, false
+    stopAll()
+    for _, connection in ipairs(connections) do pcall(function() connection:Disconnect() end) end
+    connections = {}
+    if gui then pcall(function() gui:Destroy() end) end
+    log('session.stop', type(reason) == 'string' and reason or 'stop')
+    _G.__SASP_LAST_LOG = S.ExportLogs()
+    if _G.SASPHubState == S then _G.SASPHubState = nil end
+    if _G.SASPHubStop == shutdown then _G.SASPHubStop = nil end
+    return true
+end
+S.Stop = shutdown
+S.StopAll = function()
+    if not S.Running then return false, 'Module has stopped. Reload it first.' end
+    return stopAll()
+end
+_G.SASPHubStop = shutdown
+log('session.start', 'v' .. S.Version)
+local FEATURES = {
+    {id='auto-farm-mobs', action='Auto Farm Mobs', label='Auto Farm Mobs', description='Find a nearby NPC and activate the equipped tool.', group='Combat', kind='toggle'},
+    {id='auto-boss', action='Auto Boss', label='Auto Boss', description='Prioritize a discovered boss over normal mobs.', group='Combat', kind='toggle'},
+    {id='auto-collect-packs', action='Auto Collect Packs', label='Auto Collect Packs', description='Approach a matching pack or loot prompt.', group='Collection', kind='toggle'},
+    {id='auto-open-packs', action='Auto Open Packs', label='Auto Open Packs', description='Attempt the discovered prompt or existing game menu action.', group='Collection', kind='toggle'},
+    {id='auto-train-power', action='Auto Train Power', label='Auto Train Power', description='Use a discovered training prompt.', group='Progression', kind='toggle'},
+    {id='auto-return-base', action='Auto Return Base', label='Auto Return Base', description='Attempt a return every 90 seconds; nearest base is a fallback.', group='Movement', kind='toggle'},
+    {id='auto-rebirth', action='Auto Rebirth', label='Auto Rebirth', description='Attempt the existing rebirth prompt or game menu action.', group='Progression', kind='toggle'},
+    {id='auto-upgrade', action='Auto Upgrade', label='Auto Upgrade', description='Attempt a discovered upgrade prompt or existing game menu action.', group='Progression', kind='toggle'},
+    {id='esp', action='ESP', label='ESP', description='Highlight discovered NPCs, bosses and packs locally.', group='Visuals', kind='toggle'},
+    {id='auto-equip-best-card', action='Auto Equip Best Card', label='Auto Equip Best Card', description='Use the game menu’s Equip Best button; no card ranking is performed.', group='Collection', kind='toggle'},
+    {id='scan-map', label='Scan map', description='Refresh the bounded map-object cache after zone changes.', group='Map tools', kind='action'},
+    {id='teleport-mob', label='Move to nearest mob', description='Attempt one local move to the nearest discovered NPC.', group='Map tools', kind='action'},
+    {id='teleport-base', label='Move to base', description='Attempt one local move to a candidate base; ownership is heuristic.', group='Map tools', kind='action'},
+}
+local byId, idByAction = {}, {}
+for _, feature in ipairs(FEATURES) do
+    byId[feature.id] = feature
+    if feature.action then idByAction[feature.action] = feature.id end
+end
 local function charRoot()
     local c = player.Character
     return c, c and c:FindFirstChild('HumanoidRootPart'), c and c:FindFirstChildOfClass('Humanoid')
@@ -69,60 +167,43 @@ local function throttle(key, delay)
     lastUse[key] = os.clock()
     return true
 end
-local gui = Instance.new('ScreenGui')
+gui = Instance.new('ScreenGui')
 gui.Name = 'SASPSelfContainedHub'; gui.ResetOnSpawn = false
 -- CoreGui may be protected; PlayerGui is the safe default.
-gui.Parent = player:WaitForChild('PlayerGui')
+gui.Parent = playerGui
 local function make(class, props, parent)
     local x = Instance.new(class)
     for k,v in pairs(props) do x[k]=v end
     x.Parent = parent
     return x
 end
-local main = make('Frame', {Size=UDim2.fromOffset(312, 470), Position=UDim2.new(0, 12, 0.15, 0), BackgroundColor3=Color3.fromRGB(22,25,36), BorderSizePixel=0, Active=true}, gui)
+main = make('Frame', {Name='SASPNativePanel',Size=UDim2.fromOffset(312, 470), Position=UDim2.new(0, 12, 0.15, 0), BackgroundColor3=Color3.fromRGB(22,25,36), BorderSizePixel=0, Active=true}, gui)
 make('UICorner', {CornerRadius=UDim.new(0,14)}, main)
 local top = make('Frame', {Size=UDim2.new(1,0,0,44), BackgroundColor3=Color3.fromRGB(37,42,59), BorderSizePixel=0, Active=true}, main)
 make('UICorner',{CornerRadius=UDim.new(0,12)},top)
-make('TextLabel',{Size=UDim2.new(1,-94,1,0),Position=UDim2.fromOffset(12,0),BackgroundTransparency=1,Text='SASP  |  Local Hub',TextColor3=Color3.new(1,1,1),TextSize=17,Font=Enum.Font.GothamBold,TextXAlignment=Enum.TextXAlignment.Left},top)
+make('TextLabel',{Size=UDim2.new(1,-94,1,0),Position=UDim2.fromOffset(12,0),BackgroundTransparency=1,Text='SASP v0.2.0  |  Tools',TextColor3=Color3.new(1,1,1),TextSize=17,Font=Enum.Font.GothamBold,TextXAlignment=Enum.TextXAlignment.Left},top)
 local minimize = make('TextButton',{Size=UDim2.fromOffset(38,34),Position=UDim2.new(1,-84,0,5),Text='—',TextSize=22,TextColor3=Color3.new(1,1,1),BackgroundColor3=Color3.fromRGB(65,75,100),BorderSizePixel=0},top)
 local close = make('TextButton',{Size=UDim2.fromOffset(38,34),Position=UDim2.new(1,-42,0,5),Text='X',TextSize=16,TextColor3=Color3.new(1,1,1),BackgroundColor3=Color3.fromRGB(135,52,65),BorderSizePixel=0},top)
 for _,b in ipairs({minimize,close}) do make('UICorner',{CornerRadius=UDim.new(0,8)},b) end
-local status = make('TextLabel',{Position=UDim2.fromOffset(10,51),Size=UDim2.new(1,-20,0,35),BackgroundTransparency=1,Text='Ready: inspect map before enabling',TextWrapped=true,TextColor3=Color3.fromRGB(176,203,223),TextSize=12,Font=Enum.Font.Gotham,TextXAlignment=Enum.TextXAlignment.Left},main)
+status = make('TextLabel',{Position=UDim2.fromOffset(10,51),Size=UDim2.new(1,-20,0,35),BackgroundTransparency=1,Text='Ready: inspect map before enabling',TextWrapped=true,TextColor3=Color3.fromRGB(176,203,223),TextSize=12,Font=Enum.Font.Gotham,TextXAlignment=Enum.TextXAlignment.Left},main)
 local scroll = make('ScrollingFrame',{Position=UDim2.fromOffset(8,87),Size=UDim2.new(1,-16,1,-138),CanvasSize=UDim2.new(),AutomaticCanvasSize=Enum.AutomaticSize.Y,ScrollBarThickness=4,BackgroundTransparency=1,BorderSizePixel=0},main)
 make('UIListLayout',{Padding=UDim.new(0,6),SortOrder=Enum.SortOrder.LayoutOrder},scroll)
-local function setStatus(message)
-    lastStatus = message
-    if alive and status.Parent then status.Text = message end
-end
-local rows = {}
 for _, action in ipairs(actions) do
     local b = make('TextButton',{Size=UDim2.new(1,-5,0,37),BackgroundColor3=Color3.fromRGB(49,56,74),TextColor3=Color3.fromRGB(233,238,248),Font=Enum.Font.GothamMedium,TextSize=13,Text='OFF    '..action,BorderSizePixel=0},scroll)
     make('UICorner',{CornerRadius=UDim.new(0,8)},b)
     rows[action]=b
     table.insert(connections,b.MouseButton1Click:Connect(function()
-        enabled[action] = not enabled[action]
-        b.BackgroundColor3 = enabled[action] and Color3.fromRGB(32,112,94) or Color3.fromRGB(49,56,74)
-        b.Text = (enabled[action] and 'ON     ' or 'OFF    ')..action
-        setStatus(action..': '..(enabled[action] and 'enabled' or 'disabled'))
+        local ok, reason = S.SetFeature(idByAction[action], not enabled[action])
+        if not ok then setStatus(reason) end
     end))
 end
 local footer=make('Frame',{Position=UDim2.new(0,8,1,-45),Size=UDim2.new(1,-16,0,37),BackgroundTransparency=1},main)
 local scanBtn=make('TextButton',{Size=UDim2.new(0.49,0,1,0),Text='SCAN MAP',TextSize=13,Font=Enum.Font.GothamBold,TextColor3=Color3.new(1,1,1),BackgroundColor3=Color3.fromRGB(66,92,145),BorderSizePixel=0},footer)
 local stopBtn=make('TextButton',{Position=UDim2.new(0.51,0,0,0),Size=UDim2.new(0.49,0,1,0),Text='STOP ALL',TextSize=13,Font=Enum.Font.GothamBold,TextColor3=Color3.new(1,1,1),BackgroundColor3=Color3.fromRGB(135,60,71),BorderSizePixel=0},footer)
 make('UICorner',{CornerRadius=UDim.new(0,7)},scanBtn);make('UICorner',{CornerRadius=UDim.new(0,7)},stopBtn)
-local function stopAll()
-    for k,b in pairs(rows) do enabled[k]=false;b.Text='OFF    '..k;b.BackgroundColor3=Color3.fromRGB(49,56,74) end
-    for obj,h in pairs(highlights) do pcall(function() h:Destroy() end); highlights[obj]=nil end
-    setStatus('Stopped all automation')
-end
-local function shutdown()
-    alive=false;stopAll()
-    for _,c in ipairs(connections) do pcall(function() c:Disconnect() end) end
-    gui:Destroy()
-end
-_G.SASPHubStop=shutdown
 table.insert(connections,close.MouseButton1Click:Connect(shutdown))
-table.insert(connections,stopBtn.MouseButton1Click:Connect(stopAll))
+table.insert(connections,stopBtn.MouseButton1Click:Connect(S.StopAll))
+table.insert(connections,gui.Destroying:Connect(function() shutdown('gui-destroyed') end))
 local collapsed=false
 table.insert(connections,minimize.MouseButton1Click:Connect(function()
     collapsed=not collapsed;main.Size=UDim2.fromOffset(312,collapsed and 44 or 470)
@@ -153,6 +234,8 @@ local function aliveNPC(m)
     return h~=nil and h.Health>0 and modelPart(m)~=nil
 end
 local function scan()
+    S.ScanCount = S.ScanCount + 1
+    S.LastScanAt = os.clock()
     for k in pairs(cache) do table.clear(cache[k]) end
     -- Cap to avoid excessive processing on mobile devices.
     local all=Workspace:GetDescendants()
@@ -235,10 +318,21 @@ local function closestBase()
     end
     return owned or nearest
 end
+local function visibleGameButton(button)
+    if button:IsDescendantOf(gui) then return false end
+    local node = button
+    while node and node ~= playerGui do
+        if node.Name == '__ROBLOX_UNIVERSAL_HUB_GUI' or tostring(node.Name):sub(1, 7) == 'AutoHub' then return false end
+        if node:IsA('GuiObject') and not node.Visible then return false end
+        if node:IsA('ScreenGui') and not node.Enabled then return false end
+        node = node.Parent
+    end
+    return node == playerGui
+end
 local function findGUIButton(words)
-    local pg=player:FindFirstChild('PlayerGui');if not pg then return nil end
-    for _,v in ipairs(pg:GetDescendants()) do
-        if v:IsA('GuiButton') and v.Visible and hasTerm(v.Name..' '..(v:IsA('TextButton') and v.Text or ''),words) then
+    for _, v in ipairs(playerGui:GetDescendants()) do
+        if v:IsA('GuiButton') and visibleGameButton(v)
+            and hasTerm(v.Name .. ' ' .. (v:IsA('TextButton') and v.Text or ''), words) then
             return v
         end
     end
@@ -281,40 +375,165 @@ local function refreshESP()
         end
     end
 end
-table.insert(connections,scanBtn.MouseButton1Click:Connect(function() setStatus(scan());refreshESP() end))
+table.insert(connections,scanBtn.MouseButton1Click:Connect(function() S.RunAction('scan-map') end))
 -- Teleport is exposed via two deliberate manual actions to prevent unexpected motion.
 local mobTP=make('TextButton',{Size=UDim2.new(1,-5,0,37),Text='TP: Nearest Mob',TextSize=13,Font=Enum.Font.GothamMedium,TextColor3=Color3.new(1,1,1),BackgroundColor3=Color3.fromRGB(57,77,117)},scroll)
 local baseTP=make('TextButton',{Size=UDim2.new(1,-5,0,37),Text='TP: Base (heuristic)',TextSize=13,Font=Enum.Font.GothamMedium,TextColor3=Color3.new(1,1,1),BackgroundColor3=Color3.fromRGB(57,77,117)},scroll)
 for _,b in ipairs({mobTP,baseTP}) do make('UICorner',{CornerRadius=UDim.new(0,8)},b) end
-table.insert(connections,mobTP.MouseButton1Click:Connect(function()
-    local m=nearestObject(function(v) return aliveNPC(v) end,math.huge,cache.mobs)
-    setStatus(m and (moveNear(m,5) and 'Teleport attempted' or 'Teleport failed') or 'No mobs found')
-end))
-table.insert(connections,baseTP.MouseButton1Click:Connect(function()
-    local b=closestBase();setStatus(b and (moveNear(b,5) and 'Base teleport attempted' or 'Teleport failed') or 'Base not found')
-end))
+table.insert(connections,mobTP.MouseButton1Click:Connect(function() S.RunAction('teleport-mob') end))
+table.insert(connections,baseTP.MouseButton1Click:Connect(function() S.RunAction('teleport-base') end))
+
+local function availability(id)
+    if not S.Running then return false, 'Module has stopped. Reload it first.' end
+    local promptAPI, guiAPI = type(fireproximityprompt) == 'function', type(firesignal) == 'function'
+    if (id == 'auto-collect-packs' or id == 'auto-train-power') and not promptAPI then
+        return false, 'Executor does not provide fireproximityprompt.'
+    end
+    if (id == 'auto-open-packs' or id == 'auto-rebirth' or id == 'auto-upgrade') and not (promptAPI or guiAPI) then
+        return false, 'Executor needs fireproximityprompt or firesignal for this feature.'
+    end
+    if id == 'auto-equip-best-card' and not guiAPI then return false, 'Executor does not provide firesignal.' end
+    if id == 'teleport-mob' or id == 'teleport-base' then
+        local _, root, humanoid = charRoot()
+        if not root or not humanoid or humanoid.Health <= 0 then return false, 'Wait for a living character to spawn.' end
+    end
+    return true
+end
+S.GetFeatures = function()
+    local result = {}
+    for _, definition in ipairs(FEATURES) do
+        local feature = {}
+        for key, value in pairs(definition) do if key ~= 'action' then feature[key] = value end end
+        if definition.kind == 'toggle' then feature.enabled = enabled[definition.action] == true end
+        feature.available, feature.reason = availability(definition.id)
+        table.insert(result, feature)
+    end
+    return result
+end
+S.SetFeature = function(id, value)
+    if type(value) ~= 'boolean' then return false, 'Feature value must be a boolean.' end
+    local feature = byId[id]
+    if not feature or feature.kind ~= 'toggle' then return false, 'Unknown toggle: ' .. safeText(id) end
+    if not S.Running then return false, 'Module has stopped. Reload it first.' end
+    if value then
+        local available, reason = availability(id)
+        if not available then log('feature.unavailable', id .. ' | ' .. reason); return false, reason end
+    end
+    enabled[feature.action] = value
+    S.Epoch = S.Epoch + 1
+    local row = rows[feature.action]
+    if row then
+        row.Text = (value and 'ON     ' or 'OFF    ') .. feature.action
+        row.BackgroundColor3 = value and Color3.fromRGB(32,112,94) or Color3.fromRGB(49,56,74)
+    end
+    if id == 'esp' and not value then
+        for obj, highlight in pairs(highlights) do
+            pcall(function() highlight:Destroy() end)
+            highlights[obj] = nil
+        end
+    end
+    log('feature.toggle', id .. '=' .. tostring(value))
+    setStatus(feature.label .. ': ' .. (value and 'enabled' or 'disabled'))
+    return true
+end
+S.RunAction = function(id)
+    local feature = byId[id]
+    if not feature or feature.kind ~= 'action' then return false, 'Unknown action: ' .. safeText(id) end
+    local available, reason = availability(id)
+    if not available then return false, reason end
+    local ok, success, message = pcall(function()
+        if id == 'scan-map' then
+            local result = scan()
+            refreshESP()
+            return true, result
+        elseif id == 'teleport-mob' then
+            local target = nearestObject(aliveNPC, math.huge, cache.mobs)
+            if not target then return false, 'No mobs found. Scan the map again after zone changes.' end
+            local moved = moveNear(target, 5)
+            return moved, moved and 'Local move attempted; verify the server result.' or 'Move failed.'
+        elseif id == 'teleport-base' then
+            local target = closestBase()
+            if not target then return false, 'No base found. Scan the map again after zone changes.' end
+            local moved = moveNear(target, 5)
+            return moved, moved and 'Base move attempted; ownership is heuristic.' or 'Move failed.'
+        end
+    end)
+    if not ok then
+        S.LastError = safeText(success)
+        log('action.error', id .. ' | ' .. S.LastError)
+        setStatus('Action error: ' .. S.LastError)
+        return false, S.LastError
+    end
+    setStatus(message)
+    log('action.result', id .. ' | ' .. tostring(success) .. ' | ' .. message)
+    return success == true, message
+end
+S.SetEmbedded = function(value)
+    if not S.Running then return false, 'Module has stopped.' end
+    if type(value) ~= 'boolean' then return false, 'Embedded value must be a boolean.' end
+    S.Embedded = value
+    main.Visible = not value
+    log('ui.embedded', tostring(value))
+    return true
+end
+S.GetDiagnostics = function()
+    local active = 0
+    for _, value in pairs(enabled) do if value then active = active + 1 end end
+    return {
+        status = not S.Running and 'stopped' or active > 0 and 'active' or 'ready',
+        detail = lastStatus ~= '' and lastStatus or 'Ready. Features start disabled.',
+        metrics = {
+            {label='Active features', value=active}, {label='NPCs', value=#cache.mobs},
+            {label='Bosses', value=#cache.bosses}, {label='Packs', value=#cache.packs},
+            {label='Prompts', value=#cache.prompts}, {label='Bases', value=#cache.bases},
+            {label='Map scans', value=S.ScanCount}, {label='Log events', value=#S.Logs},
+        },
+        warning = 'Experimental name-based discovery. Movement and interactions are attempts; ownership and server outcomes are unverified.',
+        lastError = S.LastError,
+    }
+end
+
 scan();setStatus('Map scanned. Use SCAN MAP after zone changes.')
 task.spawn(function()
     while alive and gui.Parent do
+        local epoch = S.Epoch
+        local function current() return alive and S.Running and S.Epoch == epoch end
         local ok,err=pcall(function()
             if enabled.ESP then refreshESP() end
+            if not current() then return end
             if enabled['Auto Boss'] then targetNPC(true)
             elseif enabled['Auto Farm Mobs'] then targetNPC(false) end
+            if not current() then return end
             if enabled['Auto Collect Packs'] then interactNamed({'pack','chest','loot','drop','collect','claim'},'collect') end
+            if not current() then return end
             if enabled['Auto Open Packs'] then
                 interactNamed({'open pack','open','unpack'},'openpack')
+                if not current() then return end
                 activateGUI({'open pack','open all','reveal all'},'Open Pack GUI')
             end
+            if not current() then return end
             if enabled['Auto Train Power'] then interactNamed({'bench','train','training'},'train') end
-            if enabled['Auto Rebirth'] then interactNamed({'rebirth','prestige'},'rebirth');activateGUI({'rebirth'},'Rebirth GUI') end
-            if enabled['Auto Upgrade'] then interactNamed({'upgrade','aura','trail'},'upgrade');activateGUI({'upgrade bench','buy upgrade'},'Upgrade GUI') end
+            if not current() then return end
+            if enabled['Auto Rebirth'] then
+                interactNamed({'rebirth','prestige'},'rebirth')
+                if not current() then return end
+                activateGUI({'rebirth'},'Rebirth GUI')
+            end
+            if not current() then return end
+            if enabled['Auto Upgrade'] then
+                interactNamed({'upgrade','aura','trail'},'upgrade')
+                if not current() then return end
+                activateGUI({'upgrade bench','buy upgrade'},'Upgrade GUI')
+            end
+            if not current() then return end
             if enabled['Auto Equip Best Card'] then activateGUI({'equip best'},'Equip Best GUI') end
+            if not current() then return end
             if enabled['Auto Return Base'] and os.clock()-lastReturn>cfg.autoReturnSeconds then
                 lastReturn=os.clock();local b=closestBase()
                 if b then moveNear(b,5) else setStatus('Return Base: base not identified') end
             end
         end)
-        if not ok then warn('[SASP Hub]',err);setStatus('Loop error: '..tostring(err):sub(1,75)) end
+        if not ok then S.LastError = safeText(err); log('automation.error', S.LastError); warn('[SASP Hub]',err);setStatus('Loop error: '..S.LastError) end
         task.wait(cfg.scanInterval)
     end
 end)

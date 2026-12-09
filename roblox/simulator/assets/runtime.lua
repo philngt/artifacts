@@ -54,7 +54,7 @@ end
 local function color(r,g,b)return {R=r or 0,G=g or 0,B=b or 0}end
 local function hex(c) c=c or color(1,1,1);return string.format('#%02x%02x%02x',math.floor(clamp(c.R,0,1)*255+.5),math.floor(clamp(c.G,0,1)*255+.5),math.floor(clamp(c.B,0,1)*255+.5))end
 local inheritance={TextButton='GuiButton',ImageButton='GuiButton',GuiButton='GuiObject',Frame='GuiObject',ScrollingFrame='GuiObject',TextLabel='GuiObject',ImageLabel='GuiObject',TextBox='GuiObject',GuiObject='GuiBase2d',ScreenGui='LayerCollector',LayerCollector='GuiBase2d',Part='BasePart',MeshPart='BasePart',BasePart='PVInstance',Model='PVInstance',Workspace='Model',Tool='BackpackItem'}
-local eventNames={Activated=true,MouseButton1Click=true,InputBegan=true,InputChanged=true,InputEnded=true,Destroying=true,Idled=true,DescendantAdded=true,DescendantRemoving=true,ChildAdded=true,ChildRemoved=true,AncestryChanged=true,Changed=true,CharacterAdded=true,CharacterRemoving=true,Heartbeat=true,RenderStepped=true,Loaded=true,Triggered=true}
+local eventNames={Activated=true,MouseButton1Click=true,InputBegan=true,InputChanged=true,InputEnded=true,Focused=true,FocusLost=true,TextBoxFocused=true,TextBoxFocusReleased=true,Destroying=true,Idled=true,DescendantAdded=true,DescendantRemoving=true,ChildAdded=true,ChildRemoved=true,AncestryChanged=true,Changed=true,CharacterAdded=true,CharacterRemoving=true,Heartbeat=true,RenderStepped=true,Loaded=true,Triggered=true}
 
 function M.new(options)
     options=options or {}
@@ -177,9 +177,31 @@ function M.new(options)
     function methods:GetPropertyChangedSignal(name)
         self._properties[name]=self._properties[name] or signal(self,name);return self._properties[name]
     end
+    function methods:CaptureFocus()
+        assert(self:IsA('TextBox')and not self._destroyed,'CaptureFocus requires a live TextBox')
+        if self.TextEditable==false or sim.focusedTextBox==self then return end
+        if sim.focusedTextBox then sim.focusedTextBox:ReleaseFocus(false)end
+        sim.focusedTextBox=self
+        if self.ClearTextOnFocus then self.Text=''end
+        self.Focused:Emit()
+        if sim.uis then sim.uis.TextBoxFocused:Emit(self)end
+    end
+    function methods:ReleaseFocus(enterPressed)
+        assert(self:IsA('TextBox'),'ReleaseFocus requires a TextBox')
+        if sim.focusedTextBox~=self then return end
+        sim.focusedTextBox=nil
+        self.FocusLost:Emit(enterPressed==true,nil)
+        if sim.uis then sim.uis.TextBoxFocusReleased:Emit(self)end
+    end
+    function methods:IsFocused()return sim.focusedTextBox==self end
+    function methods:GetFocusedTextBox()
+        assert(self.ClassName=='UserInputService','GetFocusedTextBox requires UserInputService')
+        return sim.focusedTextBox
+    end
     function methods:Destroy()
         if self._destroyed or self._destroying then return end
         self._destroying=true
+        if sim.focusedTextBox==self then self:ReleaseFocus(false)end
         -- Destroying listeners run immediately, as lifecycle cleanup must precede deletion.
         for _,c in ipairs({unpack(self.Destroying.connections)})do if c.Connected and c.Enabled then local ok,err=pcall(c.Function);if not ok then sim:event('runtime.error',err)end end end
         for _,c in ipairs(self:GetChildren())do c:Destroy()end
@@ -209,6 +231,12 @@ function M.new(options)
         local o={_id='i'..sim.nextId,_order=sim.nextId,_class=class,_props={Name=class,Visible=true,Enabled=true,Text='',Size=udim2(0,100,0,100),Position=udim2(),AnchorPoint=vector(),BackgroundColor3=color(.64,.64,.64),BackgroundTransparency=0,TextColor3=color(0,0,0),TextSize=14,ZIndex=1,DisplayOrder=0,LayoutOrder=0,CanvasPosition=vector(),CanvasSize=udim2(),Active=false},_children={},_events={},_properties={},_attributes={},_destroyed=false}
         sim.instances[o._id]=o
         if class=='ScreenGui'then o._props.BackgroundTransparency=1 end
+        if class=='TextBox'then
+            o._props.TextEditable=true;o._props.ClearTextOnFocus=true;o._props.PlaceholderText=''
+            o._props.PlaceholderColor3=color(.7,.7,.7);o._props.CursorPosition=-1;o._props.SelectionStart=-1
+        end
+        if class=='TextButton'or class=='ImageButton'then o._props.AutoButtonColor=true end
+        if class=='UIStroke'then o._props.Color=color();o._props.Thickness=1;o._props.Transparency=0 end
         if class=='ProximityPrompt'then o._props.ActionText='Interact';o._props.ObjectText='Object';o._props.MaxActivationDistance=10 end
         if class=='Humanoid'then o._props.Health=100 end
         if class=='Part' or class=='MeshPart'then o._props.Position=vector();o._props.CFrame=cf()end
@@ -240,6 +268,8 @@ function M.new(options)
                     elseif key=='Position'and t:IsA('BasePart')then t._props.CFrame=cf(value)end
                     if old~=value then if t._properties[key]then t._properties[key]:Emit()end;if t._events.Changed then t._events.Changed:Emit(key)end end
                 end
+                if value==false and (key=='Visible'or key=='Enabled'or key=='TextEditable')and sim.focusedTextBox
+                    and (sim.focusedTextBox==t or sim.focusedTextBox:IsDescendantOf(t))then sim.focusedTextBox:ReleaseFocus(false)end
                 sim.layoutDirty=true
             end,
         })
@@ -275,7 +305,11 @@ function M.new(options)
     local services={Players={LocalPlayer=player,GetPlayerFromCharacter=function(_,model)return model==player.Character and player or nil end},UserInputService=uis,Workspace=workspace,VirtualUser=vu,GuiService={GetGuiInset=function()return vector(),vector()end},RunService={Heartbeat=signal(nil,'Heartbeat'),RenderStepped=signal(nil,'RenderStepped')},StarterGui={SetCore=function(_,key,value)sim:event('notification',key..': '..tostring(value))end},HttpService={}}
     E.game={PlaceId=sim.placeId,GameId=sim.scenario=='unsupported'and 999999 or 123456,Loaded=signal(nil,'Loaded')}
     function E.game:IsLoaded()return true end
-    function E.game:GetService(name)assert(services[name],'Unsupported simulated service: '..tostring(name));return services[name]end
+    function E.game:GetService(name)
+        assert(services[name],'Unsupported simulated service: '..tostring(name))
+        if name=='VirtualUser'then assert(sim.capabilities.virtualUser,'VirtualUser unavailable')end
+        return services[name]
+    end
     sim.env=E
     function sim:applyCapabilities(values)
         for k,v in pairs(values or {})do assert(self.capabilities[k]~=nil,'Unknown capability: '..tostring(k));self.capabilities[k]=v==true end
@@ -335,7 +369,7 @@ function M.new(options)
         for _,node in ipairs(sim:hits(x,y))do
             local candidate=node
             while candidate and candidate:IsA('GuiObject')do
-                if candidate:IsA('GuiButton')or candidate.Active or (candidate._events.InputBegan and #candidate._events.InputBegan.connections>0)then return candidate end
+                if candidate:IsA('GuiButton')or candidate:IsA('TextBox')or candidate.Active or (candidate._events.InputBegan and #candidate._events.InputBegan.connections>0)then return candidate end
                 candidate=candidate.Parent
             end
         end
@@ -344,6 +378,8 @@ function M.new(options)
         assert(finite(x)and finite(y),'Pointer coordinates must be numeric')
         if phase=='down'then
             local target=targetAt(x,y)
+            if target and target:IsA('TextBox')then target:CaptureFocus()
+            elseif self.focusedTextBox then self.focusedTextBox:ReleaseFocus(false)end
             local input={UserInputType=inputType=='touch'and enum.UserInputType.Touch or enum.UserInputType.MouseButton1,Position=vector(x,y),UserInputState=enum.UserInputState.Begin}
             self.pointer={input=input,target=target,x=x,y=y}
             uis.InputBegan:Emit(input,target~=nil);if target then target.InputBegan:Emit(input)end
@@ -447,8 +483,12 @@ function M.new(options)
         self:layoutGui()
         local nodes=array()
         for _,item in pairs(self.layout)do local n,p=item.object,item.object._props
-            local radius=0;for _,child in ipairs(n._children)do if child.ClassName=='UICorner'then radius=(child.CornerRadius and child.CornerRadius.Offset)or 0 end end
-            nodes[#nodes+1]={id=n._id,parentId=n.Parent and n.Parent._id or '',className=n.ClassName,name=n.Name,text=tostring(p.Text or ''),rect=item.rect,visible=item.visible,backgroundColor=hex(p.BackgroundColor3),backgroundTransparency=p.BackgroundTransparency or 0,textColor=hex(p.TextColor3),textSize=p.TextSize or 14,zIndex=item.z,displayOrder=item.display,clipRect=item.clip,isButton=n:IsA('GuiButton'),scrollable=n:IsA('ScrollingFrame'),scrollY=(p.CanvasPosition or vector()).Y,maxScroll=n._maxScroll or 0,cornerRadius=radius,textXAlignment=tostring(p.TextXAlignment or ''),textYAlignment=tostring(p.TextYAlignment or ''),textWrapped=p.TextWrapped==true,order=n._order}
+            local radius,stroke=0,nil
+            for _,child in ipairs(n._children)do
+                if child.ClassName=='UICorner'then local value=child.CornerRadius or {Scale=0,Offset=8};radius=math.min(item.rect.width,item.rect.height)*(value.Scale or 0)+(value.Offset or 0)
+                elseif child.ClassName=='UIStroke'and child.Enabled~=false then stroke={color=hex(child.Color),thickness=child.Thickness or 1,transparency=child.Transparency or 0}end
+            end
+            nodes[#nodes+1]={id=n._id,parentId=n.Parent and n.Parent._id or '',className=n.ClassName,name=n.Name,text=tostring(p.Text or ''),rect=item.rect,visible=item.visible,backgroundColor=hex(p.BackgroundColor3),backgroundTransparency=p.BackgroundTransparency or 0,textColor=hex(p.TextColor3),textTransparency=p.TextTransparency or 0,textSize=p.TextSize or 14,font=tostring(p.Font or ''),zIndex=item.z,displayOrder=item.display,clipRect=item.clip,isButton=n:IsA('GuiButton'),autoButtonColor=p.AutoButtonColor~=false,isTextBox=n:IsA('TextBox'),editable=n:IsA('TextBox')and p.TextEditable~=false,placeholderText=tostring(p.PlaceholderText or ''),placeholderColor=hex(p.PlaceholderColor3),focused=self.focusedTextBox==n,scrollable=n:IsA('ScrollingFrame'),scrollY=(p.CanvasPosition or vector()).Y,maxScroll=n._maxScroll or 0,cornerRadius=radius,stroke=stroke,borderSize=p.BorderSizePixel or 0,borderColor=hex(p.BorderColor3),textXAlignment=tostring(p.TextXAlignment or ''),textYAlignment=tostring(p.TextYAlignment or ''),textWrapped=p.TextWrapped==true,order=n._order}
         end
         table.sort(nodes,function(a,b)if a.displayOrder~=b.displayOrder then return a.displayOrder<b.displayOrder end;if a.zIndex~=b.zIndex then return a.zIndex<b.zIndex end;return a.order<b.order end)
         local h=executor.__ROBLOX_UNIVERSAL_HUB or self.lastHub
@@ -468,6 +508,24 @@ function M.new(options)
         for _,entry in ipairs(self.worldObjects)do local o=entry.object;if o.Parent then local part=o:IsA('Model')and o.PrimaryPart or o;local hum=o:FindFirstChildOfClass('Humanoid');world[#world+1]={id=o._id,name=o.Name,kind=entry.kind,x=part.Position.X,z=part.Position.Z,health=hum and hum.Health or nil,highlighted=highlighted[o]==true}end end
         local logs='';if h and type(h.ExportLogs)=='function'then local ok,result=pcall(h.ExportLogs);logs=ok and tostring(result)or tostring(result)end
         local result={schemaVersion=1,scenario=self.scenario,placeId=self.placeId,time=self.now,viewport={width=self.width,height=self.height},hub={status=h and h.Status or 'not-loaded',version=h and h.Version or '',selected=h and h.Selected and h.Selected.slug or '',running=h and h.Running==true or false,collapsed=h and h.Collapsed==true or false},module={slug=h and h.Selected and h.Selected.slug or '',running=moduleRunning==true,autoRebirth=sm and sm.AutoRebirth==true or false,antiAfk=sm and sm.AntiAFK==true or false,learning=sm and sm.Learning==true or false,attempts=sm and sm.Attempts or 0},nodes=nodes,world=world,metrics=metrics,events=self.events,clipboard=self.clipboard,logs=logs,capabilities=shallow(self.capabilities),controls=shallow(self.controls),lastError=self.lastError or ''}
+        result.hub.query=h and type(h.Query)=='string'and h.Query or ''
+        result.hub.tab=h and type(h.Tab)=='string'and h.Tab or 'all'
+        result.hub.favorites={};result.hub.features=array()
+        local favorites=h and h.Preferences and h.Preferences.Favorites
+        if type(favorites)=='table'then for key,value in pairs(favorites)do if type(key)=='string'and type(value)=='boolean'then result.hub.favorites[key]=value end end end
+        if h and type(h.GetFeatures)=='function'then
+            local ok,features=pcall(h.GetFeatures)
+            if ok and type(features)=='table'then for _,feature in ipairs(features)do
+                if type(feature)=='table'then
+                    local safe={}
+                    for _,key in ipairs({'id','label','description','group','kind','enabled','available','reason'})do
+                        local value=feature[key];local kind=type(value)
+                        if kind=='string'or kind=='boolean'or (kind=='number'and finite(value))then safe[key]=value end
+                    end
+                    result.hub.features[#result.hub.features+1]=safe
+                end
+            end end
+        end
         if self.popup then result.controls.popupVisible=self.popup.Visible end
         return result
     end
@@ -475,6 +533,34 @@ function M.new(options)
         assert(type(request)=='table','Expected command object')
         local action=request.action or 'snapshot'
         if action=='advance'then self:advance(request.seconds or 0)
+        elseif action=='text'or action=='focus'then
+            local id=request.id
+            if type(id)=='number'then assert(finite(id)and id>=1 and id<=9007199254740991 and id%1==0,'Invalid TextBox id');id='i'..string.format('%.0f',id)end
+            assert(type(id)=='string'and #id>0 and #id<=100,'Invalid TextBox id')
+            local node=self.instances[id];assert(node and node:IsA('TextBox')and not node._destroyed,'Expected live TextBox')
+            if action=='text'then
+                assert(type(request.text)=='string','Text must be a string')
+                local length=utf8.len(request.text);assert(length and length<=120,'Text must contain at most 120 Unicode characters')
+            else
+                assert(type(request.focused)=='boolean','Focused must be boolean')
+                assert(request.enterPressed==nil or type(request.enterPressed)=='boolean','EnterPressed must be boolean')
+            end
+            if action=='text'or request.focused then
+                self:layoutGui();local item=self.layout[id]
+                assert(item and item.visible and node.TextEditable~=false,'TextBox is not editable or visible')
+            end
+            if action=='text'then
+                if node.Text~=request.text then node.Text=request.text;self:event('input.text',node:GetFullName()..' | '..request.text)end
+            elseif request.focused then node:CaptureFocus()
+            else node:ReleaseFocus(request.enterPressed)end
+            self:advance(0)
+        elseif action=='key'then
+            assert(request.key=='RightShift','Unsupported keyboard key')
+            assert(request.phase=='down'or request.phase=='up','Invalid keyboard phase')
+            local input={UserInputType=enum.UserInputType.Keyboard,KeyCode=enum.KeyCode.RightShift,Position=vector(),UserInputState=request.phase=='down'and enum.UserInputState.Begin or enum.UserInputState.End}
+            if request.phase=='down'then uis.InputBegan:Emit(input,self.focusedTextBox~=nil)
+            else uis.InputEnded:Emit(input,self.focusedTextBox~=nil)end
+            self:advance(0)
         elseif action=='click'then
             local x,y=request.x,request.y
             if request.id then self:layoutGui();local item=self.layout[request.id];assert(item and item.visible,'Target is not visible');local clipped=intersect(item.rect,item.clip);x,y=clipped.x+clipped.width/2,clipped.y+clipped.height/2 end

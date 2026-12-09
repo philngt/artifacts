@@ -1,5 +1,5 @@
 // Shared browser protocol validation; the native CLI uses the same field names.
-export const SIMULATOR_VERSION = "1.1.0";
+export const SIMULATOR_VERSION = "1.2.0";
 export const SCENARIOS = Object.freeze([
   {id: "samurai", name: "+1 Samurai Adventure", placeId: 120076752101491, description: "Level, popup Rebirth, chọn nút và Anti-AFK."},
   {id: "sasp", name: "Steal a Superpower!", placeId: 74183246285569, description: "NPC, boss, packs, prompts và bộ công cụ hiện có."},
@@ -35,6 +35,11 @@ function controls(values) {
   if ("openerDelay" in values) number(values.openerDelay, "openerDelay", 0, 10);
   return result;
 }
+function textNodeId(value) {
+  if (typeof value === "number") return `i${number(value, "TextBox id", 1, Number.MAX_SAFE_INTEGER, true)}`;
+  if (typeof value !== "string" || [...value].length < 1 || [...value].length > 100) throw new Error("Invalid TextBox id");
+  return value;
+}
 export function validateOptions(options = {}) {
   keys(options, new Set(["scenario", "width", "height", "capabilities", "controls"]), "session option");
   const scenario = Object.hasOwn(options, "scenario") ? options.scenario : "samurai";
@@ -48,6 +53,7 @@ const FIELDS = {
   reset: ["scenario", "width", "height", "capabilities", "controls"],
   advance: ["seconds"], click: ["id", "x", "y", "inputType"], pointer: ["phase", "x", "y", "inputType"],
   scroll: ["id", "delta"], configure: ["values"], capabilities: ["values"], hub: ["method", "value"],
+  text: ["id", "text"], focus: ["id", "focused", "enterPressed"], key: ["key", "phase"],
 };
 export function validateCommand(value) {
   object(value, "command");
@@ -60,6 +66,19 @@ export function validateCommand(value) {
     return {action, ...validateOptions(options)};
   }
   if (action === "advance") number(request.seconds, "seconds", 0, 60);
+  if (action === "text" || action === "focus") {
+    request.id = textNodeId(request.id);
+    if (action === "text") {
+      if (typeof request.text !== "string" || [...request.text].length > 120
+        || [...request.text].some((char) => char.length === 1 && /[\ud800-\udfff]/.test(char))) {
+        throw new Error("Text must contain at most 120 valid Unicode characters");
+      }
+    } else {
+      if (typeof request.focused !== "boolean") throw new Error("Focused must be boolean");
+      if ("enterPressed" in request && typeof request.enterPressed !== "boolean") throw new Error("EnterPressed must be boolean");
+    }
+  }
+  if (action === "key" && (request.key !== "RightShift" || !["down", "up"].includes(request.phase))) throw new Error("Unsupported keyboard key or phase");
   if (action === "click" || action === "pointer") {
     if (action === "pointer" || !("id" in request)) for (const name of ["x", "y"]) number(request[name], name, -4096, 4096);
     if ("id" in request && (typeof request.id !== "string" || request.id.length > 100)) throw new Error("Invalid node id");
