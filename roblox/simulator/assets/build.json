@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "kind": "roblox-simulator-web",
   "version": "1.2.0",
-  "sourceCommit": "384070d3b3197931f922bcbb8d7710f7a987b43d",
+  "sourceCommit": "d2cc4c0c1f889f98f79ba1c7a43e84e9175c4c0a",
   "runtime": "Lua 5.4 / Wasmoon / Web Worker",
   "hub": {
     "version": "v2.0.0",
