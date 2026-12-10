@@ -1,14 +1,14 @@
 -- Generated Roblox Hub; modules are pinned and bundled locally.
-local HUB_VERSION = "v2.2.1"
-local HUB_CATALOG = {{["name"] = "+1 Samurai Adventure", ["placeIds"] = {120076752101491}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "executor", ["guiName"] = "__SAMURAI_AFK_REBIRTH_V1", ["hideMethod"] = "CancelSelection", ["key"] = "__SAMURAI_AFK_REBIRTH_V1", ["logMethod"] = "ExportLogs", ["preserveFields"] = {"OpenPath", "LearnedProfile"}, ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "f97cf7b84736b0be65757f893cf74b7658426a4953f3c6e44263133bbdc80b4f", ["slug"] = "one-plus-samurai-adventure", ["sourcePath"] = "games/one-plus-samurai-adventure/versions/v1.5.1/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v1.5.1"}, {["name"] = "Steal a Superpower!", ["placeIds"] = {74183246285569}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "global", ["guiName"] = "SASPSelfContainedHub", ["key"] = "SASPHubState", ["logMethod"] = "ExportLogs", ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "d36bc830905101f0fa753e50ed77a3f87a357d824071078126d04128865ff545", ["slug"] = "steal-a-superpower", ["sourcePath"] = "games/steal-a-superpower/versions/v0.2.0/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v0.2.0"}}
+local HUB_VERSION = "v2.2.2"
+local HUB_CATALOG = {{["name"] = "+1 Samurai Adventure", ["placeIds"] = {120076752101491}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "executor", ["guiName"] = "__SAMURAI_AFK_REBIRTH_V1", ["hideMethod"] = "CancelSelection", ["key"] = "__SAMURAI_AFK_REBIRTH_V1", ["logMethod"] = "ExportLogs", ["preserveFields"] = {"OpenPath", "LearnedProfile"}, ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "b4150ae2e9864ebfa078b381a5895b986c722c86944530878cbe11af368d0b51", ["slug"] = "one-plus-samurai-adventure", ["sourcePath"] = "games/one-plus-samurai-adventure/versions/v1.5.2/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v1.5.2"}, {["name"] = "Steal a Superpower!", ["placeIds"] = {74183246285569}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "global", ["guiName"] = "SASPSelfContainedHub", ["key"] = "SASPHubState", ["logMethod"] = "ExportLogs", ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "d36bc830905101f0fa753e50ed77a3f87a357d824071078126d04128865ff545", ["slug"] = "steal-a-superpower", ["sourcePath"] = "games/steal-a-superpower/versions/v0.2.0/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v0.2.0"}}
 local HUB_MODULES = {}
 HUB_MODULES["one-plus-samurai-adventure"] = function()
--- +1 Samurai Adventure | Rebirth, Anti-AFK, Open 3 and passive learning | v1.5.1
+-- +1 Samurai Adventure | Rebirth, Anti-AFK, Open 3 and passive learning | v1.5.2
 -- Game: https://www.roblox.com/games/120076752101491
 -- Standalone module: no downloaded code, HTTP requests, or guessed remotes.
 --
 -- HOW TO USE
--- Run through Roblox Hub v2.2.1 for all shared controls. Automation starts
+-- Run through Roblox Hub v2.2.2 for all shared controls. Automation starts
 -- OFF; Record events starts ON and observes only natural mouse/touch gestures.
 -- The embedded hub offers guided setup and compacts its board while the user
 -- touches the real game icon. Natural learning and explicit manual selection
@@ -29,6 +29,8 @@ HUB_MODULES["one-plus-samurai-adventure"] = function()
 -- Copy log includes bounded local evidence. Copy event report exports JSON;
 -- neither log records text input nor sends telemetry or writes files.
 -- English UI and executor getconnections support are required for automation.
+-- Anti-AFK sends a short VirtualUser input every 75s and on Player.Idled.
+-- A completed input pair does not prove Roblox reset its inactivity timer.
 -- Anti-AFK requires permitted VirtualUser input. Callbacks and UI changes never
 -- establish server rebirth, hatch or reward success. A stopped cloud-phone app
 -- cannot be kept running by this script. Live Roblox/Delta validation is pending.
@@ -36,6 +38,7 @@ HUB_MODULES["one-plus-samurai-adventure"] = function()
 local CONFIG = {
     Interval = 3, -- seconds between attempts; minimum 2 seconds
     AntiAFK = false,
+    AfkInterval = 75, AfkMinimumGap = 5,
     AutoRebirth = false,
     OpenWait = 3, -- bounded popup observation window
     EggInterval = 1.5, EggBackoff = 6,
@@ -77,11 +80,13 @@ local S = {
     Running = true, AntiAFK = CONFIG.AntiAFK, AutoRebirth = CONFIG.AutoRebirth,
     Connections = {}, Mode = "Auto", Attempts = 0, LastInput = nil,
     Target = nil, Bar = nil, AfkBusy = false, Held = false,
+    AfkEpoch = 0, AfkPulses = 0, AfkIdleSignals = 0,
+    AfkNextAt = CONFIG.AntiAFK and os.clock() + CONFIG.AfkInterval or nil,
     OpenMode = "Auto", OpenPath = rememberedPath, OpenButton = nil,
     OpenInput = nil, OpenNext = "Activated", OpenFailures = 0,
     Learning = false, LearnConnections = {}, LearnEpoch = 0,
     Pick = nil, PickGesture = nil,
-    Epoch = 0, Version = "1.5.1", Embedded = false,
+    Epoch = 0, Version = "1.5.2", Embedded = false,
     RecordEvents = true, ObserverEpoch = 0, ObserverState = "waiting", ObserverReason = "Click the normal Rebirth icon once to learn it.",
     Observation = nil, InteractionEvents = {}, InteractionSequence = 0, EventLimit = 100,
     LearnedProfile = rememberedProfile, ObserverCallbacks = setmetatable({}, {__mode = "k"}),
@@ -184,6 +189,22 @@ local function logEvent(kind, details, dedupKey)
     end)
 end
 S.LogEvent = logEvent
+local function afkAge()
+    return S.AfkLastAt and math.max(0, math.floor(os.clock() - S.AfkLastAt))
+end
+local function afkRemaining()
+    return S.AntiAFK and S.AfkNextAt and math.max(0, math.ceil(S.AfkNextAt - os.clock())) or nil
+end
+local function afkSummary()
+    local age = afkAge()
+    return "Đã gửi " .. S.AfkPulses .. " lần" .. (age and " · gần nhất " .. age .. "s trước" or "")
+end
+local function afkDetail()
+    local remaining = afkRemaining()
+    local nextText = S.AfkBusy and "Đang gửi…" or remaining and ("Lần tới sau " .. remaining .. "s") or "OFF"
+    if S.AfkIdleWarning then nextText = "Roblox vẫn báo AFK. Xem log." end
+    return afkSummary() .. ". " .. nextText
+end
 S.ExportLogs = function()
     local ok, result = pcall(function()
         local lines = {
@@ -193,6 +214,11 @@ S.ExportLogs = function()
             "Running=" .. tostring(S.Running) .. " | AFK=" .. tostring(S.AntiAFK)
                 .. " | Rebirth=" .. tostring(S.AutoRebirth) .. " | collapsed=" .. tostring(S.Collapsed or false)
                 .. " | selecting=" .. tostring(S.Learning),
+            "Anti-AFK interval=" .. CONFIG.AfkInterval .. "s | pulses=" .. S.AfkPulses
+                .. " | last=" .. (S.AfkLastUTC or "none") .. " | source=" .. (S.AfkLastSource or "none")
+                .. " | secondsAgo=" .. tostring(afkAge() or "-") .. " | nextSeconds=" .. tostring(afkRemaining() or "-"),
+            "Idle signals=" .. S.AfkIdleSignals .. " | lastIdleSeconds=" .. tostring(S.AfkIdleSeconds or "-")
+                .. " | idleAfterInput=" .. tostring(S.AfkIdleWarning == true) .. " | Roblox reset unconfirmed",
             "Observer=" .. S.ObserverState .. " | recording=" .. tostring(S.RecordEvents) .. " | pending=" .. tostring(S.Observation ~= nil),
             "Observer reason: " .. safeText(S.ObserverReason),
             "Onboarding: " .. (S.Guidance and safeText(S.Guidance.Step or "starting") or "inactive"),
@@ -237,16 +263,28 @@ end
 local function releaseInput()
     if S.Held and virtualUser then
         local ok, err = pcall(function()
-            virtualUser:Button2Up(Vector2.new(0, 0), S.Camera or CFrame.new())
+            local result = virtualUser:Button2Up(Vector2.new(0, 0), S.Camera or CFrame.new())
+            assert(result ~= false, "VirtualUser Button2Up rejected")
         end)
         if ok then S.Held = false end
         if not ok then
             S.LastError = safeText(err)
+            S.AntiAFK, S.AfkNextAt = false, nil
             S.Capabilities.virtualUser = false
             S.AfkUnavailableReason = "Virtual input release was blocked: " .. S.LastError
         end
         logEvent("afk.release", {released = ok, error = not ok and safeText(err) or "none"})
     end
+end
+
+local function setAfkEnabled(value)
+    if value ~= S.AntiAFK then
+        S.AfkEpoch = S.AfkEpoch + 1
+        S.AntiAFK = value
+        S.AfkNextAt = value and os.clock() + CONFIG.AfkInterval or nil
+        S.AfkIdleWarning = false
+    end
+    if not value then releaseInput() end
 end
 
 S.Stop = function(reason)
@@ -263,8 +301,7 @@ S.Stop = function(reason)
     S.Learning = false
     S.Pick, S.PickGesture = nil, nil
     S.AutoRebirth = false
-    S.AntiAFK = false
-    releaseInput()
+    setAfkEnabled(false)
     for _, connection in ipairs(S.Connections) do connection:Disconnect() end
     for _, connection in ipairs(S.LearnConnections) do connection:Disconnect() end
     env.__SAMURAI_LAST_LOG = S.ExportLogs()
@@ -304,7 +341,7 @@ S.Collapsed = false
 make("UICorner", panel, {CornerRadius = UDim.new(0, 10)})
 local title = make("TextLabel", panel, {
     Size = UDim2.new(1, -44, 0, 32), Position = UDim2.fromOffset(8, 0),
-    Text = "SAMURAI v1.5.1 | Auto Rebirth", Active = true,
+    Text = "SAMURAI v1.5.2 | Auto Rebirth", Active = true,
     BackgroundTransparency = 1, TextColor3 = Color3.new(1, 1, 1),
     Font = Enum.Font.GothamBold, TextSize = 13,
     TextXAlignment = Enum.TextXAlignment.Left,
@@ -366,7 +403,7 @@ local function refresh()
     openEventButton.Text = "Mo: " .. S.OpenMode
     learnButton.Text = S.Learning and "Huy chon" or "Chon nut mo"
     pickerLayer.Visible = S.Learning and (S.Embedded or not S.Collapsed)
-    title.Text = S.Collapsed and "SAMURAI v1.5.1" or "SAMURAI v1.5.1 | Auto Rebirth"
+    title.Text = S.Collapsed and "SAMURAI v1.5.2" or "SAMURAI v1.5.2 | Auto Rebirth"
     collapseButton.Text = S.Collapsed and "+" or "-"
     saveButton.BackgroundColor3 = S.Learning and S.Pick
         and Color3.fromRGB(45, 110, 77) or Color3.fromRGB(55, 66, 85)
@@ -430,7 +467,7 @@ refresh()
 S.RefreshLogCount(#S.Logs)
 report(S.AutoRebirth and "Dang tim popup/nut mo Rebirth. Bam icon binh thuong neu can hoc."
     or "Rebirth: OFF. Recorder: ON. Bam icon Rebirth binh thuong mot lan de tu hoc.")
-afkStatus.Text = S.AntiAFK and "AFK: cho su kien idle; chua xac nhan hoat dong." or "AFK: OFF"
+afkStatus.Text = S.AntiAFK and afkDetail() or "AFK: OFF"
 
 connect(stopButton.Activated, S.Stop)
 connect(collapseButton.Activated, function() S.SetCollapsed(not S.Collapsed) end)
@@ -1450,6 +1487,11 @@ S.ExportEventReport = function()
         schemaVersion = 1, placeId = game.PlaceId, moduleVersion = S.Version,
         state = {recording = S.RecordEvents, observerState = S.ObserverState, observerReason = S.ObserverReason,
             autoRebirth = S.AutoRebirth, antiAfk = S.AntiAFK, autoOpenThree = S.AutoOpenThree, pending = S.Observation ~= nil,
+            antiAfkIntervalSeconds = CONFIG.AfkInterval, antiAfkPulses = S.AfkPulses,
+            antiAfkLastUTC = S.AfkLastUTC, antiAfkLastSecondsAgo = afkAge(), antiAfkLastSource = S.AfkLastSource,
+            antiAfkNextSeconds = afkRemaining(), antiAfkIdleSignals = S.AfkIdleSignals,
+            antiAfkLastIdleSeconds = S.AfkIdleSeconds, antiAfkIdleAfterInput = S.AfkIdleWarning == true,
+            antiAfkError = S.AfkUnavailableReason,
             lastCurrentLevel = S.LastLevel and S.LastLevel.Current, lastRequiredLevel = S.LastLevel and S.LastLevel.Required,
             rebirthAttempts = S.Attempts, openThreeAttempts = S.EggAttempts, lastPopup = S.LastPopup,
             guidanceStep = S.Guidance and S.Guidance.Step or nil},
@@ -1475,26 +1517,39 @@ local function copyEventReport()
     return false, "Clipboard unavailable. Report saved locally and printed to the executor console."
 end
 
-connect(player.Idled, function()
+-- The timer and Idled use the same lock, deadline and cancellation generation.
+-- Only a completed local down/up pair counts. A delayed device sends a single
+-- pulse on resume, never a burst of attempts for missed deadlines.
+local function pulseAfk(source)
     if not S.Running or not S.AntiAFK or S.AfkBusy then return end
+    local started, epoch = os.clock(), S.AfkEpoch
+    if S.AfkLastStarted and started - S.AfkLastStarted < CONFIG.AfkMinimumGap then return end
     S.AfkBusy = true
-    logEvent("afk.pulse", {phase = "begin"})
+    S.AfkLastStarted, S.AfkNextAt = started, started + CONFIG.AfkInterval
+    logEvent("afk.pulse", {phase = "begin", source = source, intervalSeconds = CONFIG.AfkInterval})
     local ok, err = pcall(function()
         assert(virtualUser, "VirtualUser unavailable")
         S.Camera = workspace.CurrentCamera and workspace.CurrentCamera.CFrame or CFrame.new()
-        virtualUser:CaptureController()
+        local captured = virtualUser:CaptureController()
+        assert(captured ~= false, "VirtualUser CaptureController rejected")
+        if not S.Running or not S.AntiAFK or S.AfkEpoch ~= epoch then return end
         S.Held = true
-        virtualUser:Button2Down(Vector2.new(0, 0), S.Camera)
+        local pressed = virtualUser:Button2Down(Vector2.new(0, 0), S.Camera)
+        assert(pressed ~= false, "VirtualUser Button2Down rejected")
         task.wait(0.1)
     end)
     releaseInput()
     S.AfkBusy = false
-    logEvent("afk.pulse", {phase = "end", inputReturned = ok, released = not S.Held, error = not ok and safeText(err) or "none"})
+    if S.AfkEpoch ~= epoch or not S.Running then
+        logEvent("afk.cancelled", {source = source, released = not S.Held})
+        return
+    end
     if not ok or S.Held then
-        S.AntiAFK = false
+        S.AntiAFK, S.AfkNextAt = false, nil
         S.Capabilities.virtualUser = false
         S.LastError = not ok and safeText(err) or S.LastError or "Virtual input could not be released."
-        S.AfkUnavailableReason = "Virtual input was blocked. Reload after fixing executor support: " .. S.LastError
+        S.AfkUnavailableReason = "Đã tắt Anti-AFK do lỗi VirtualUser. " .. S.LastError
+        logEvent("afk.pulse", {phase = "end", source = source, inputReturned = ok, released = not S.Held, error = S.LastError})
         logEvent("capability.unavailable", {capability = "virtualUser", reason = S.LastError})
         if S.Running then
             afkStatus.Text = "AFK: input bi chan; da tat tinh nang."
@@ -1503,10 +1558,35 @@ connect(player.Idled, function()
         end
         return
     end
-    if S.Running and S.AntiAFK then
-        afkStatus.Text = ok and not S.Held and "AFK: da gui input; can kiem tra trong game."
-            or "AFK: executor chan/khong ho tro input."
-        if not ok then warn("[Samurai AFK] " .. tostring(err)) end
+    S.AfkPulses = S.AfkPulses + 1
+    S.AfkLastAt, S.AfkLastSource, S.AfkLastUTC = started, source, os.date("!%Y-%m-%dT%H:%M:%SZ")
+    logEvent("afk.pulse", {phase = "end", source = source, inputReturned = true, released = true,
+        pulses = S.AfkPulses, error = "none", resetConfirmed = false})
+    afkStatus.Text = afkDetail()
+end
+
+connect(player.Idled, function(seconds)
+    if not S.Running or not S.AntiAFK then return end
+    S.AfkIdleSignals = S.AfkIdleSignals + 1
+    S.AfkIdleSeconds = type(seconds) == "number" and math.floor(seconds) or nil
+    -- A reported idle period spanning our last input is useful evidence if
+    -- the client silently ignores VirtualUser. It is not proof of a disconnect.
+    S.AfkIdleWarning = S.AfkIdleSeconds ~= nil and S.AfkLastAt ~= nil
+        and S.AfkIdleSeconds > os.clock() - S.AfkLastAt + CONFIG.AfkMinimumGap
+    logEvent("afk.idle", {idleSeconds = S.AfkIdleSeconds, idleAfterInput = S.AfkIdleWarning,
+        busy = S.AfkBusy, secondsSincePulse = afkAge()})
+    pulseAfk("idle")
+end)
+
+-- One worker per module, independent of egg/rebirth waits. Repeated toggles
+-- only move the deadline. Stop works without an executor-specific task.cancel.
+task.spawn(function()
+    while S.Running do
+        if S.AntiAFK and S.AfkNextAt then
+            if os.clock() >= S.AfkNextAt then pulseAfk("timer") end
+            if S.Running and S.AntiAFK and not S.Embedded and not S.Collapsed then afkStatus.Text = afkDetail() end
+        end
+        task.wait(S.AfkNextAt and math.max(0.05, math.min(1, S.AfkNextAt - os.clock())) or 1)
     end
 end)
 
@@ -1839,7 +1919,7 @@ local FEATURES = {
     {id = "auto-rebirth", label = "Auto Rebirth", description = "Tự mở popup và kiểm tra Level. Hướng dẫn tự hiện nếu cần nhận diện icon.", group = "Automation", kind = "toggle", field = "AutoRebirth"},
     {id = "setup-rebirth", label = "Thiết lập Auto Rebirth", description = "Hướng dẫn từng bước; hub thu nhỏ để chạm icon, học nút mở rồi bật Auto Rebirth.", group = "Bắt đầu", kind = "action"},
     {id = "auto-open-three", label = "Auto Open 3", description = "Attempt only one exact enabled Open 3 control in a visible egg popup; at least 1.5 seconds apart.", group = "Automation", kind = "toggle", field = "AutoOpenThree"},
-    {id = "anti-afk", label = "Anti-AFK", description = "Send a guarded virtual-input pulse when the idle event occurs.", group = "Automation", kind = "toggle", field = "AntiAFK"},
+    {id = "anti-afk", label = "Anti-AFK", description = "Tự gửi thao tác mỗi 75 giây và khi Roblox báo AFK.", group = "Automation", kind = "toggle", field = "AntiAFK"},
     {id = "record-events", label = "Record events", description = "Passively learn a Rebirth opener from one normal game click. No clicks are generated.", group = "Observation", kind = "toggle", field = "RecordEvents", passive = true},
     {id = "copy-event-report", label = "Copy event report", description = "Copy bounded local UI evidence as JSON, without text input or account information.", group = "Observation", kind = "action"},
     {id = "clear-event-log", label = "Clear event log", description = "Clear local interaction evidence and diagnostic events; keep the saved opener profile.", group = "Observation", kind = "action"},
@@ -1858,6 +1938,7 @@ S.GetFeatures = function()
         for key, value in pairs(definition) do if key ~= "field" then feature[key] = value end end
         if definition.field then feature.enabled = S[definition.field] == true end
         feature.available, feature.reason = featureAvailability(definition.id)
+        if definition.id == "anti-afk" and S.AntiAFK then feature.description = afkDetail() end
         if definition.id == "cycle-open-mode" then feature.label = "Opener event: " .. S.OpenMode end
         if definition.id == "cycle-click-mode" then feature.label = "Action event: " .. S.Mode end
         table.insert(result, feature)
@@ -1888,10 +1969,9 @@ S.SetFeature = function(id, value)
         S.EggStatus = value and "Waiting for a visible, enabled egg Open 3 control." or "OFF"
         logEvent("toggle.open_three", {enabled = value})
     elseif id == "anti-afk" then
-        S.AntiAFK = value
-        logEvent("toggle.afk", {enabled = value, source = "feature-api"})
-        if not value then releaseInput() end
-        afkStatus.Text = value and "AFK: cho su kien idle." or "AFK: OFF"
+        setAfkEnabled(value)
+        logEvent("toggle.afk", {enabled = value, source = "feature-api", intervalSeconds = CONFIG.AfkInterval})
+        afkStatus.Text = value and afkDetail() or "AFK: OFF"
     else
         if value and S.Embedded and not findOpener() and not awaitingKnownStructure() then
             return beginGuidance("auto-rebirth-requested", false)
@@ -1967,14 +2047,14 @@ end
 
 S.StopAll = function()
     if not S.Running then return false, "Module has stopped." end
-    S.AutoRebirth, S.AntiAFK, S.AutoOpenThree, S.AutoOpen3, S.RecordEvents = false, false, false, false, false
+    S.AutoRebirth, S.AutoOpenThree, S.AutoOpen3, S.RecordEvents = false, false, false, false
+    setAfkEnabled(false)
     S.CancelGuidance("stop-all")
     S.CancelObservation("stop-all")
     S.ObserverState, S.ObserverReason = "disabled", "Stop All disabled recording and every automation."
     S.EggEpoch, S.EggStatus = S.EggEpoch + 1, "OFF"
     S.Epoch = S.Epoch + 1
     cancelLearning("stop-all")
-    releaseInput()
     afkStatus.Text = "AFK: OFF"
     report("Da dung tat ca tinh nang. Co the bat lai trong bang dieu khien.")
     refresh()
@@ -2001,13 +2081,13 @@ S.GetDiagnostics = function()
         status = state,
         detail = (S.ObserverReason or "") .. "\n" .. (S.StatusText or "") .. "\nEgg: " .. S.EggStatus,
         metrics = {
+            {label = "Anti-AFK", value = afkSummary()},
             {label = "Observer", value = S.ObserverState},
             {label = "Onboarding", value = S.Guidance and S.Guidance.Step or "Inactive"},
             {label = "Profile origin", value = S.LearnedProfile and S.LearnedProfile.origin or "None"},
             {label = "Interaction events", value = #S.InteractionEvents},
             {label = "Rebirth attempts", value = S.Attempts},
-            {label = "Open 3 attempts", value = S.EggAttempts},
-            {label = "Egg UI cycles", value = S.EggCycles},
+            {label = "Open 3 attempts / UI cycles", value = S.EggAttempts .. " / " .. S.EggCycles},
             {label = "Level", value = S.LastLevel and (S.LastLevel.Current .. "/" .. S.LastLevel.Required) or "Unread"},
             {label = "Saved opener", value = S.OpenPath and pathText(S.OpenPath) or "Not learned yet"},
         },
@@ -2598,7 +2678,7 @@ print('[SASP Hub] Loaded. No external script downloads. All toggles OFF by defau
 
 end
 
--- Roblox Hub runtime v2.2.1. Build with tools/release.py package-hub.
+-- Roblox Hub runtime v2.2.2. Build with tools/release.py package-hub.
 -- HUB_VERSION, HUB_CATALOG and HUB_MODULES are injected at build time.
 -- The resulting bundle contains every pinned module; it makes no HTTP requests.
 

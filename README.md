@@ -16,13 +16,14 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/philngt/artifacts/mai
 
 Lưu thành **Roblox Hub** để dùng chung cho các game được hỗ trợ. Hub tự đọc PlaceId và mở đúng bộ công cụ; các chế độ tự động bắt đầu **OFF** để bạn bật khi cần. Nếu game chưa có trong registry, hub hiển thị ID để chẩn đoán.
 
-| Game | Module trong hub v2.2.1 |
+| Game | Module trong hub v2.2.2 |
 | --- | --- |
-| +1 Samurai Adventure | v1.5.1 |
+| +1 Samurai Adventure | v1.5.2 |
 | Steal a Superpower! | v0.2.0 |
 
 - [Hub mới nhất / toàn bộ Lua để copy](https://raw.githubusercontent.com/philngt/artifacts/main/roblox/loader.lua)
-- [Hub v2.2.1 cố định](https://raw.githubusercontent.com/philngt/artifacts/main/roblox/hub/versions/v2.2.1/main.lua)
+- [Hub v2.2.2 cố định](https://raw.githubusercontent.com/philngt/artifacts/main/roblox/hub/versions/v2.2.2/main.lua)
+- [Hub v2.2.1 với Samurai v1.5.1](https://raw.githubusercontent.com/philngt/artifacts/main/roblox/hub/versions/v2.2.1/main.lua)
 - [Hub v2.2.0 với Samurai v1.5.0](https://raw.githubusercontent.com/philngt/artifacts/main/roblox/hub/versions/v2.2.0/main.lua)
 - [Hub v2.1.1 với Samurai v1.4.1](https://raw.githubusercontent.com/philngt/artifacts/main/roblox/hub/versions/v2.1.1/main.lua)
 - [Hub v2.1.0 với Samurai v1.4.0](https://raw.githubusercontent.com/philngt/artifacts/main/roblox/hub/versions/v2.1.0/main.lua)
@@ -32,7 +33,13 @@ Lưu thành **Roblox Hub** để dùng chung cho các game được hỗ trợ. 
 
 Tự nhận diện diễn ra khi script chạy. Mỗi phiên Roblox mới cần chạy lại cùng loader, hoặc dùng Auto Execute nếu executor của bạn hỗ trợ. Hub v2 có một giao diện chung, tìm kiếm theo tên/nhóm, Yêu thích riêng từng game, mô tả và trạng thái tính năng. **Dừng tất cả** tắt automation, ghi log thao tác và nhả input/effect nhưng giữ module. **Tải lại** khởi tạo module mới với automation OFF; Samurai bật lại ghi log thụ động theo mặc định. **−** thu gọn thành icon tròn **◈** 52 px: kéo để di chuyển, chạm để mở lại, chấm xanh khi có automation đang bật. **×** dừng module và đóng hub. Tab **Trạng thái** có capability, số liệu và Copy log. Yêu thích và hồ sơ nút mở popup đã học được giữ trong cùng phiên executor; không giữ automation ON. Các bản hiện tại được kiểm tra bằng fixture native và Lua/WASM, chưa được kiểm chứng trực tiếp trong Roblox/Delta.
 
-### Samurai: onboarding Auto Rebirth và Auto Open 3
+### Anti-AFK trong Samurai
+
+Bật **Anti-AFK** trong **Công cụ**. Hub thử gửi thao tác ảo mỗi **75 giây** và dùng sự kiện `Player.Idled` làm dự phòng. Thu gọn hub vẫn giữ lịch chạy. Kiểm tra số lần gửi và thời gian từ lần gần nhất trong **Trạng thái**, **Copy log** hoặc **Copy event report**.
+
+Trên UGPhone, giữ Roblox chạy trong máy ảo. Roblox có thể vẫn ngắt phiên dù số lần gửi tăng. Hub không tự kết nối lại.
+
+### Thiết lập Auto Rebirth và Auto Open 3 trong Samurai
 
 - Mở popup trứng, bật **Auto Open 3**, rồi thu gọn hub nếu muốn. Module bấm đúng nút **Open 3** cách nhau ít nhất **1,5 giây**, chờ 6 giây sau lỗi gọi nút và tạm ngừng khi nút hoặc popup chưa sẵn sàng. Module bỏ qua Open 1, Auto và mua Luck.
 - Bật **Auto Rebirth** để tự mở popup khi hub nhận diện đúng nút con `SamuraiHud/Left/Rebirth/Reach` hoặc có nút đã lưu hợp lệ. Module kiểm tra Level hiện tại và yêu cầu trên popup trước khi bấm xác nhận. Giới hạn ghi nhận tăng từ 512 lên 4.096 nút đang hiển thị. Auto Rebirth vẫn có thể dùng đường dẫn đã nhận diện khi ghi nhận bị tắt hoặc vượt giới hạn.
@@ -53,9 +60,9 @@ Một callback chạy xong không chứng minh game server đã mở trứng ho�
 
 Simulator chạy bundle hub thật trong Lua 5.4 WebAssembly trên trình duyệt. Chọn Samurai, Steal a Superpower hoặc game chưa hỗ trợ, bấm Run Hub, rồi thao tác trực tiếp trên GUI, chỉnh dữ kiện game và tiến thời gian. Không cần cài Python, Lua hay Docker.
 
-Nút Run tests chạy các kịch bản trong worker độc lập, gồm onboarding, tự học Rebirth, ghi log và Auto Open 3. Xuất báo cáo JSON để lưu phiên; Replay kiểm tra đúng hash bundle và trạng thái cuối trước khi thay phiên hiện tại. Các file runtime được phục vụ cùng trang, không dùng CDN hoặc API Python.
+Nút Run tests chạy các kịch bản trong worker độc lập, gồm Anti-AFK, hướng dẫn thiết lập, tự học Rebirth, ghi log và Auto Open 3. Xuất báo cáo JSON để lưu phiên; Replay kiểm tra đúng hash bundle và trạng thái cuối trước khi thay phiên hiện tại. Các file runtime được phục vụ cùng trang, không dùng CDN hoặc API Python.
 
-Simulator v1.4.1 đi kèm Hub v2.2.1 và Samurai v1.5.1. Các fixture có icon không rõ tên, popup tạo trễ, hai mục tiêu, popup không liên quan và popup trứng với trạng thái sẵn sàng/bận/vô hiệu hóa. Simulator hỗ trợ nhập tìm kiếm, focus/bàn phím, kéo/cuộn/cảm ứng và replay thao tác trên GUI Lua thật. Có viewport dọc 390px và viewport ngang cao 320px để kiểm tra bảng hướng dẫn, thao tác chạm và phần game còn truy cập được.
+Simulator v1.4.2 đi kèm Hub v2.2.2 và Samurai v1.5.2. Các fixture có icon không rõ tên, popup tạo trễ, hai mục tiêu, popup không liên quan và popup trứng với trạng thái sẵn sàng/bận/vô hiệu hóa. Simulator hỗ trợ nhập tìm kiếm, focus/bàn phím, kéo/cuộn/cảm ứng và replay thao tác trên GUI Lua thật. Có viewport dọc 390px và viewport ngang cao 320px để kiểm tra bảng hướng dẫn, thao tác chạm và phần game còn truy cập được.
 
 Gói tĩnh nằm tại `roblox/simulator/`; `assets/build.json` ghi commit source, phiên bản và checksum. GitHub Pages được xuất bản bằng workflow **Deploy simulator to GitHub Pages** sau khi kiểm tra gói. URL có hiệu lực sau lần deployment thành công.
 

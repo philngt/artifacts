@@ -195,6 +195,27 @@ async function idleBalance(session) {
   return 'Idle produces balanced VirtualUser down/up; stopping the module removes its idle reaction.';
 }
 
+async function proactiveAfk(session) {
+  await loaded(session, 'one-plus-samurai-adventure');
+  await clickNamed(session, 'AutoHubFeature_anti-afk');
+  await clickNamed(session, 'AutoHubCollapse');
+  // Advance across both 75-second deadlines without injecting an idle event.
+  for (const [seconds, expected] of [[60, 0], [14, 0], [2, 1], [60, 1], [13, 1], [2, 2]]) {
+    const state = await session.command({action: 'advance', seconds});
+    requireThat(state.hub.collapsed && moduleState(state).antiAfk === true,
+      'Anti-AFK did not stay enabled while collapsed');
+    requireThat(metric(state, 'afkDown') === expected && metric(state, 'afkUp') === expected,
+      `Expected down=up=${expected} at ${state.time} seconds`);
+  }
+  await clickNamed(session, 'AutoHubLauncher');
+  await clickNamed(session, 'AutoHubFeature_anti-afk');
+  await session.command({action: 'advance', seconds: 60});
+  const state = await session.command({action: 'advance', seconds: 16});
+  requireThat(moduleState(state).antiAfk === false && metric(state, 'afkDown') === 2 && metric(state, 'afkUp') === 2
+    && !state.lastError, 'Turning Anti-AFK off failed to stop the timer cleanly');
+  return 'With the hub collapsed, two balanced input pulses occur 75 seconds apart without an idle event. Turning Anti-AFK off stops further pulses.';
+}
+
 async function lifecycle(session) {
   const baseline = await session.snapshot();
   await loaded(session, 'one-plus-samurai-adventure');
@@ -601,6 +622,7 @@ const CHECKS = [
     {controls: {level: 1234, requiredLevel: 1235}}, samuraiLayout],
   ['unreadable-level', 'Samurai: unreadable level pause/resume', 'samurai', {}, unreadableLevel],
   ['idle-balance', 'Anti-AFK: balanced idle input and Stop', 'samurai', {}, idleBalance],
+  ['proactive-afk', 'Anti-AFK: 75-second timer while collapsed', 'samurai', {}, proactiveAfk],
   ['lifecycle', 'Hub: re-execution and full cleanup', 'samurai', {}, lifecycle],
   ['visibility-observer', 'Hub: passive learning while collapsed', 'samurai', {}, visibilityObserver],
   ['missing-capability', 'Capability: getconnections unavailable', 'samurai', { capabilities: { getconnections: false } }, missingCapability],
