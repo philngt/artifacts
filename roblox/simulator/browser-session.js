@@ -1,5 +1,5 @@
 // Shared browser protocol validation; the native CLI uses the same field names.
-export const SIMULATOR_VERSION = "1.4.0";
+export const SIMULATOR_VERSION = "1.4.1";
 export const SCENARIOS = Object.freeze([
   {id: "samurai", name: "+1 Samurai Adventure", placeId: 120076752101491, description: "Level, popup Rebirth, chọn nút và Anti-AFK."},
   {id: "sasp", name: "Steal a Superpower!", placeId: 74183246285569, description: "NPC, boss, packs, prompts và bộ công cụ hiện có."},
@@ -83,7 +83,7 @@ export function validateCommand(value) {
     }
   }
   if (action === "key" && (request.key !== "RightShift" || !["down", "up"].includes(request.phase))) throw new Error("Unsupported keyboard key or phase");
-  if (action === "fixture" && !["recreate-opener", "recreate-popup", "close-popup"].includes(request.operation)) throw new Error("Unknown fixture operation");
+  if (action === "fixture" && !["recreate-opener", "recreate-popup", "close-popup", "samurai-layout"].includes(request.operation)) throw new Error("Unknown fixture operation");
   if (action === "click" || action === "pointer") {
     if (action === "pointer" || !("id" in request)) for (const name of ["x", "y"]) number(request[name], name, -4096, 4096);
     if ("id" in request && (typeof request.id !== "string" || request.id.length > 100)) throw new Error("Invalid node id");

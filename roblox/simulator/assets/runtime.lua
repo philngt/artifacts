@@ -490,6 +490,7 @@ function M.new(options)
     if sim.scenario=='samurai'then
         local menu=make('Frame','Menu',gameMain,{Position=pos(18,sim.height-110),Size=size(180,90),BackgroundTransparency=1})
         local generation,kind,openerConnection=0,nil,nil
+        local nested
         local function popupKind()
             local mode=sim.controls.openerMode
             return (mode=='lazy'or mode=='ambiguous'or mode=='unrelated')and mode or 'regular'
@@ -510,7 +511,13 @@ function M.new(options)
                 sim.metrics.rebirths=sim.metrics.rebirths+1;sim.controls.level=1;popup.Visible=false;sim:updateFixture();sim:event('fixture.rebirth','Simulated rebirth accepted; level reset to 1')
             end
             local ambiguous=sim.controls.openerMode=='ambiguous'
-            fixtureButton('Confirm','Rebirth',buttons,0,0,ambiguous and 86 or 132,42,rebirth,'MouseButton1Click')
+            local confirm=fixtureButton('Confirm','Rebirth',buttons,0,0,ambiguous and 86 or 132,42,rebirth,'MouseButton1Click')
+            if nested then
+                popup.Name,popup.Parent='Content',nested.panel
+                local gauge=make('Frame','Gauge',popup,{Size=udim2(1,0,1,0),BackgroundTransparency=1})
+                bar.Name,bar.Parent='Level',gauge
+                confirm.Name,confirm.Parent,confirm.Position='Rebirth',popup,pos(12,106)
+            end
             if ambiguous then fixtureButton('ConfirmAlternate','Rebirth',buttons,92,0,86,42,rebirth,'MouseButton1Click')end
             fixtureButton('Skip','Skip',buttons,ambiguous and 184 or 144,0,ambiguous and 86 or 132,42,function()
                 sim.metrics.paidActions=sim.metrics.paidActions+1;sim:event('fixture.paid','Paid sentinel clicked; no purchase occurs')
@@ -553,7 +560,8 @@ function M.new(options)
             sim.boundOpenerEvent=sim.controls.openerEvent
         end
         local function createOpener()
-            sim.opener=fixtureButton('Rebirth','Rebirth',menu,0,0,160,42)
+            sim.opener=fixtureButton('Rebirth','Rebirth',nested and nested.wrapper or menu,0,0,160,42)
+            if nested then sim.opener.Name='Reach';sim.opener.Text='';sim.opener.BackgroundTransparency=1 end
             bindOpener()
         end
         function sim:updateFixture()
@@ -567,12 +575,28 @@ function M.new(options)
             updateLevel()
             local mode=self.controls.openerMode
             local unknown=mode=='unknown'or mode=='lazy'or mode=='ambiguous'or mode=='unrelated'
-            self.opener.Name=mode=='paid'and 'PaidIcon'or (unknown and 'Icon7'or 'Rebirth')
-            self.opener.Text=mode=='paid'and 'Skip / Robux'or (unknown and '?'or 'Rebirth')
+            local label=nested and nested.wrapper or self.opener
+            label.Name=mode=='paid'and 'PaidIcon'or (unknown and 'Icon7'or 'Rebirth')
+            label.Text=mode=='paid'and 'Skip / Robux'or (unknown and '?'or 'Rebirth')
             if self.updateEggFixture then self:updateEggFixture()end
         end
         function sim:fixtureOperation(operation)
-            if operation=='recreate-opener'then
+            if operation=='samurai-layout'then
+                -- Fixed stress fixture. Only the transparent Reach child owns the opener callback.
+                assert(not nested,'Samurai layout already installed')
+                local hud=make('ScreenGui','SamuraiHud',pg,{ResetOnSpawn=false})
+                local left=make('Frame','Left',hud,{Position=menu.Position,Size=menu.Size,BackgroundTransparency=1})
+                local wrapper=fixtureButton('Rebirth','Rebirth',left,0,0,160,42)
+                for i=1,513 do
+                    make('ImageButton','Slot'..i,hud,{Position=pos((i-1)%256,math.floor((i-1)/256)),Size=size(1,1),BackgroundTransparency=1,Active=true})
+                end
+                local panel=make('ScreenGui','SamuraiRebirth',pg,{ResetOnSpawn=false})
+                for _,name in ipairs({'Scene','Body','Panel'})do
+                    panel=make('Frame',name,panel,{Size=udim2(1,0,1,0),BackgroundTransparency=1})
+                end
+                nested={wrapper=wrapper,panel=panel}
+                self.opener:Destroy();self.opener=nil;kind=nil;self:updateFixture()
+            elseif operation=='recreate-opener'then
                 self.opener:Destroy();self.opener=nil;createOpener();self:updateFixture()
             elseif operation=='recreate-popup'then
                 removePopups();if popupKind()~='unrelated'then createPopup()end
@@ -773,7 +797,7 @@ function M.new(options)
         elseif action=='scroll'then local n=self.instances[request.id];assert(n and n:IsA('ScrollingFrame'),'Expected scrolling frame');n.CanvasPosition=vector(0,math.max(0,n.CanvasPosition.Y+(request.delta or 0)));self.layoutDirty=true
         elseif action=='fixture'then
             assert(self.scenario=='samurai'and self.fixtureOperation,'Fixture GUI operations require the Samurai scenario')
-            assert(request.operation=='recreate-opener'or request.operation=='recreate-popup'or request.operation=='close-popup','Unknown fixture operation')
+            assert(request.operation=='recreate-opener'or request.operation=='recreate-popup'or request.operation=='close-popup'or request.operation=='samurai-layout','Unknown fixture operation')
             self:fixtureOperation(request.operation)
         elseif action=='configure'then
             for k,v in pairs(request.values or {})do

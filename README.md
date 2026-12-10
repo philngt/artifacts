@@ -16,15 +16,16 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/philngt/artifacts/mai
 
 Lưu thành **Roblox Hub** để dùng chung cho các game được hỗ trợ. Hub tự đọc PlaceId và mở đúng bộ công cụ; các chế độ tự động bắt đầu **OFF** để bạn bật khi cần. Nếu game chưa có trong registry, hub hiển thị ID để chẩn đoán.
 
-| Game | Module trong hub v2.2.0 |
+| Game | Module trong hub v2.2.1 |
 | --- | --- |
-| +1 Samurai Adventure | v1.5.0 |
+| +1 Samurai Adventure | v1.5.1 |
 | Steal a Superpower! | v0.2.0 |
 
 - [Hub mới nhất / toàn bộ Lua để copy](https://raw.githubusercontent.com/philngt/artifacts/main/roblox/loader.lua)
-- [Hub v2.2.0 cố định](https://raw.githubusercontent.com/philngt/artifacts/main/roblox/hub/versions/v2.2.0/main.lua)
-- [Bản trước: Hub v2.1.1 với Samurai v1.4.1](https://raw.githubusercontent.com/philngt/artifacts/main/roblox/hub/versions/v2.1.1/main.lua)
-- [Bản trước: Hub v2.1.0 với Samurai v1.4.0](https://raw.githubusercontent.com/philngt/artifacts/main/roblox/hub/versions/v2.1.0/main.lua)
+- [Hub v2.2.1 cố định](https://raw.githubusercontent.com/philngt/artifacts/main/roblox/hub/versions/v2.2.1/main.lua)
+- [Hub v2.2.0 với Samurai v1.5.0](https://raw.githubusercontent.com/philngt/artifacts/main/roblox/hub/versions/v2.2.0/main.lua)
+- [Hub v2.1.1 với Samurai v1.4.1](https://raw.githubusercontent.com/philngt/artifacts/main/roblox/hub/versions/v2.1.1/main.lua)
+- [Hub v2.1.0 với Samurai v1.4.0](https://raw.githubusercontent.com/philngt/artifacts/main/roblox/hub/versions/v2.1.0/main.lua)
 - [Danh sách version](roblox/hub/versions.json)
 
 `loader.lua` là bundle đầy đủ, chứa các module đã pin version; không tải thêm script riêng cho từng game. **Tải lại** nạp lại module trong bundle hiện tại. Chạy lại dòng loader để lấy hub mới nhất đã phát hành.
@@ -33,7 +34,8 @@ Tự nhận diện diễn ra khi script chạy. Mỗi phiên Roblox mới cần 
 
 ### Samurai: onboarding Auto Rebirth và Auto Open 3
 
-- Mở popup trứng, bật **Auto Open 3**, rồi thu gọn hub nếu muốn. Module chỉ chọn nút **Open 3** trong popup trứng có ngữ cảnh hợp lệ, chờ giữa các lần bấm và tạm ngừng khi nút/popup chưa sẵn sàng. Open 1, Auto và mua Luck không thuộc mục tiêu.
+- Mở popup trứng, bật **Auto Open 3**, rồi thu gọn hub nếu muốn. Module bấm đúng nút **Open 3** cách nhau ít nhất **1,5 giây**, chờ 6 giây sau lỗi gọi nút và tạm ngừng khi nút hoặc popup chưa sẵn sàng. Module bỏ qua Open 1, Auto và mua Luck.
+- Bật **Auto Rebirth** để tự mở popup khi hub nhận diện đúng nút con `SamuraiHud/Left/Rebirth/Reach` hoặc có nút đã lưu hợp lệ. Module kiểm tra Level hiện tại và yêu cầu trên popup trước khi bấm xác nhận. Giới hạn ghi nhận tăng từ 512 lên 4.096 nút đang hiển thị. Auto Rebirth vẫn có thể dùng đường dẫn đã nhận diện khi ghi nhận bị tắt hoặc vượt giới hạn.
 - Chọn **Thiết lập Auto Rebirth** để được hướng dẫn từng bước. Nếu bật Auto Rebirth khi chưa xác định được nút mở, hub cũng bắt đầu hướng dẫn và giữ automation OFF. Bảng hub lớn tự ẩn, thay bằng bảng hướng dẫn nhỏ có thể kéo để nhường chỗ cho icon trong game.
 - **Record events (ghi log thao tác)** bật mặc định. Nếu popup Rebirth đang mở, đóng nó theo hướng dẫn rồi bấm icon Rebirth của game bình thường một lần. Recorder chỉ học khi có click thật và popup duy nhất với Level đọc được. Recorder đã OFF thì cần chọn **Bật ghi nhận** hoặc **Chọn thủ công**; hub không tự bật lại.
 - Nếu cần thủ công, chọn **Chọn thủ công**, chạm icon menu và **Lưu icon này** ngay trên bảng nhỏ. Có thể chọn lại/hủy; thao tác chọn không chủ ý kích hoạt nút game. Một binding lưu thủ công chưa xác nhận callback hoạt động.
@@ -53,7 +55,7 @@ Simulator chạy bundle hub thật trong Lua 5.4 WebAssembly trên trình duyệ
 
 Nút Run tests chạy các kịch bản trong worker độc lập, gồm onboarding, tự học Rebirth, ghi log và Auto Open 3. Xuất báo cáo JSON để lưu phiên; Replay kiểm tra đúng hash bundle và trạng thái cuối trước khi thay phiên hiện tại. Các file runtime được phục vụ cùng trang, không dùng CDN hoặc API Python.
 
-Simulator v1.4.0 đi kèm Hub v2.2.0 và Samurai v1.5.0. Các fixture có icon không rõ tên, popup tạo trễ, hai mục tiêu, popup không liên quan và popup trứng với trạng thái sẵn sàng/bận/vô hiệu hóa. Simulator hỗ trợ nhập tìm kiếm, focus/bàn phím, kéo/cuộn/cảm ứng và replay thao tác trên GUI Lua thật. Có viewport dọc 390px và viewport ngang cao 320px để kiểm tra bảng hướng dẫn, thao tác chạm và phần game còn truy cập được.
+Simulator v1.4.1 đi kèm Hub v2.2.1 và Samurai v1.5.1. Các fixture có icon không rõ tên, popup tạo trễ, hai mục tiêu, popup không liên quan và popup trứng với trạng thái sẵn sàng/bận/vô hiệu hóa. Simulator hỗ trợ nhập tìm kiếm, focus/bàn phím, kéo/cuộn/cảm ứng và replay thao tác trên GUI Lua thật. Có viewport dọc 390px và viewport ngang cao 320px để kiểm tra bảng hướng dẫn, thao tác chạm và phần game còn truy cập được.
 
 Gói tĩnh nằm tại `roblox/simulator/`; `assets/build.json` ghi commit source, phiên bản và checksum. GitHub Pages được xuất bản bằng workflow **Deploy simulator to GitHub Pages** sau khi kiểm tra gói. URL có hiệu lực sau lần deployment thành công.
 

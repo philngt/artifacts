@@ -1,9 +1,9 @@
--- +1 Samurai Adventure | Rebirth, Anti-AFK, Open 3 and passive learning | v1.5.0
+-- +1 Samurai Adventure | Rebirth, Anti-AFK, Open 3 and passive learning | v1.5.1
 -- Game: https://www.roblox.com/games/120076752101491
 -- Standalone module: no downloaded code, HTTP requests, or guessed remotes.
 --
 -- HOW TO USE
--- Run through Roblox Hub v2.2.0 for all shared controls. Automation starts
+-- Run through Roblox Hub v2.2.1 for all shared controls. Automation starts
 -- OFF; Record events starts ON and observes only natural mouse/touch gestures.
 -- The embedded hub offers guided setup and compacts its board while the user
 -- touches the real game icon. Natural learning and explicit manual selection
@@ -15,7 +15,7 @@
 -- Advanced Choose/Save remains available when passive learning cannot confirm
 -- the transition. It selects a binding without claiming that its callback works.
 -- Enable Auto Rebirth/Anti-AFK as wanted. Auto Open 3 requires a visible enabled
--- exact Open 3 button inside an egg popup and attempts at least 3 seconds apart.
+-- exact Open 3 button inside an egg popup and attempts at least 1.5 seconds apart.
 -- The native panel keeps the existing AFK/Rebirth/manual-picker controls; the
 -- shared hub exposes recording, Open 3 and JSON event-report controls as well.
 -- Collapse keeps recording/automation states. Stop All disables every feature,
@@ -33,7 +33,8 @@ local CONFIG = {
     AntiAFK = false,
     AutoRebirth = false,
     OpenWait = 3, -- bounded popup observation window
-    EggInterval = 3, EggBackoff = 6,
+    EggInterval = 1.5, EggBackoff = 6,
+    MaxVisibleButtons = 4096,
 }
 
 if game.PlaceId ~= 120076752101491 then
@@ -75,7 +76,7 @@ local S = {
     OpenInput = nil, OpenNext = "Activated", OpenFailures = 0,
     Learning = false, LearnConnections = {}, LearnEpoch = 0,
     Pick = nil, PickGesture = nil,
-    Epoch = 0, Version = "1.5.0", Embedded = false,
+    Epoch = 0, Version = "1.5.1", Embedded = false,
     RecordEvents = true, ObserverEpoch = 0, ObserverState = "waiting", ObserverReason = "Click the normal Rebirth icon once to learn it.",
     Observation = nil, InteractionEvents = {}, InteractionSequence = 0, EventLimit = 100,
     LearnedProfile = rememberedProfile, ObserverCallbacks = setmetatable({}, {__mode = "k"}),
@@ -298,7 +299,7 @@ S.Collapsed = false
 make("UICorner", panel, {CornerRadius = UDim.new(0, 10)})
 local title = make("TextLabel", panel, {
     Size = UDim2.new(1, -44, 0, 32), Position = UDim2.fromOffset(8, 0),
-    Text = "SAMURAI v1.5.0 | Auto Rebirth", Active = true,
+    Text = "SAMURAI v1.5.1 | Auto Rebirth", Active = true,
     BackgroundTransparency = 1, TextColor3 = Color3.new(1, 1, 1),
     Font = Enum.Font.GothamBold, TextSize = 13,
     TextXAlignment = Enum.TextXAlignment.Left,
@@ -360,7 +361,7 @@ local function refresh()
     openEventButton.Text = "Mo: " .. S.OpenMode
     learnButton.Text = S.Learning and "Huy chon" or "Chon nut mo"
     pickerLayer.Visible = S.Learning and (S.Embedded or not S.Collapsed)
-    title.Text = S.Collapsed and "SAMURAI v1.5.0" or "SAMURAI v1.5.0 | Auto Rebirth"
+    title.Text = S.Collapsed and "SAMURAI v1.5.1" or "SAMURAI v1.5.1 | Auto Rebirth"
     collapseButton.Text = S.Collapsed and "+" or "-"
     saveButton.BackgroundColor3 = S.Learning and S.Pick
         and Color3.fromRGB(45, 110, 77) or Color3.fromRGB(55, 66, 85)
@@ -474,10 +475,13 @@ end
 local function isText(object)
     return object:IsA("TextLabel") or object:IsA("TextButton")
 end
+local function ownedNode(node)
+    return node == gui or node.Name == "__ROBLOX_UNIVERSAL_HUB_GUI"
+        or tostring(node.Name):sub(1, 7) == "AutoHub"
+end
 local function ownedUI(node)
     while node and node ~= playerGui do
-        if node == gui or node.Name == "__ROBLOX_UNIVERSAL_HUB_GUI"
-            or tostring(node.Name):sub(1, 7) == "AutoHub" then return true end
+        if ownedNode(node) then return true end
         node = node.Parent
     end
     return false
@@ -545,11 +549,65 @@ local function nearbyBar(buttonObject, requireVisible)
     return nil
 end
 
+-- Use names and classes together. A duplicate at any level invalidates the
+-- lookup, even when one of the matching buttons would otherwise be usable.
+local function resolvePath(path, root)
+    if type(path) ~= "table" then return nil end
+    local node = root or playerGui
+    for _, part in ipairs(path) do
+        local match
+        for _, child in ipairs(node:GetChildren()) do
+            if child.Name == part.Name and child.ClassName == part.ClassName then
+                if match then return nil end
+                match = child
+            end
+        end
+        if not match then return nil end
+        node = match
+    end
+    return node ~= playerGui and node or nil
+end
+local HUD_REACH = {
+    {Name = "SamuraiHud", ClassName = "ScreenGui"}, {Name = "Left", ClassName = "Frame"},
+    {Name = "Rebirth", ClassName = "TextButton"}, {Name = "Reach", ClassName = "TextButton"},
+}
+local POPUP_CONTENT = {
+    {Name = "SamuraiRebirth", ClassName = "ScreenGui"}, {Name = "Scene", ClassName = "Frame"},
+    {Name = "Body", ClassName = "Frame"}, {Name = "Panel", ClassName = "Frame"},
+    {Name = "Content", ClassName = "Frame"},
+}
+local POPUP_BUTTON = {{Name = "Rebirth", ClassName = "TextButton"}}
+local POPUP_LEVEL = {{Name = "Gauge", ClassName = "Frame"}, {Name = "Level", ClassName = "TextLabel"}}
+local function enabledButton(b)
+    if not b or not visible(b) or b.Active == false then return false end
+    local ok, interactable = pcall(function() return b.Interactable end)
+    return not ok or interactable ~= false
+end
+
 local function actionRecords(requireVisible)
+    -- On the reported UI shape only the popup's own gauge can authorize the
+    -- confirmation. Ignore HUD level counters, other windows and stale bars.
+    if playerGui:FindFirstChild("SamuraiRebirth") or resolvePath(HUD_REACH) then
+        local content = resolvePath(POPUP_CONTENT)
+        if not content then return {} end
+        local action = resolvePath(POPUP_BUTTON, content)
+        local bar = resolvePath(POPUP_LEVEL, content)
+        if not action or not bar or not levels(bar) or not exactRebirth(action)
+            or (requireVisible and (not visible(action) or not visible(bar))) then return {} end
+        -- Another free confirmation in this popup makes the target ambiguous.
+        local panel = content.Parent
+        for _, node in ipairs(panel:GetDescendants()) do
+            if node ~= action and node:IsA("GuiButton") and (not requireVisible or visible(node))
+                and exactRebirth(node) then
+                return {{Button = action, Bar = bar, Scope = content}, {Button = node, Bar = bar, Scope = content}}
+            end
+        end
+        return {{Button = action, Bar = bar, Scope = content}}
+    end
     local found, seen = {}, {}
     for _, node in ipairs(playerGui:GetDescendants()) do
-        if not ownedUI(node) and isText(node)
-            and clean(node.Text) == "rebirth" and (not requireVisible or visible(node)) then
+        if isText(node) and clean(node.Text) == "rebirth" and not ownedUI(node)
+            and (not requireVisible or visible(node)) then
             local b = nearestButton(node)
             if b and not seen[b] and exactRebirth(b) then
                 seen[b] = true
@@ -607,6 +665,17 @@ local function inPopup(b, records)
     return false
 end
 
+-- Reject both the price-bearing wrapper and its otherwise empty hit target.
+-- Popup controls (notably Close/Reach) and Roblox's thumbstick are never openers.
+local function blockedOpener(b)
+    if blockedButton(b) then return true end
+    local root = b
+    while root.Parent and root.Parent ~= playerGui do root = root.Parent end
+    if root.Name == "SamuraiRebirth" or root.Name == "TouchGui" then return true end
+    if b.Name == "Reach" and b.Parent and b.Parent:IsA("GuiButton") and blockedButton(b.Parent) then return true end
+    return false
+end
+
 local function objectPath(b)
     local result = {}
     while b and b ~= playerGui do
@@ -625,31 +694,16 @@ local function safeObjectPath(object)
     return serializable(path)
 end
 
+local function appendPathKey(prefix, node)
+    -- Unambiguous even when names contain path separators.
+    return prefix .. #node.Name .. ":" .. node.Name .. #node.ClassName .. ":" .. node.ClassName
+end
 local function objectPathKey(object)
     local path = objectPath(object)
     if not path or #path > 32 then return nil end
-    local parts = {}
-    for _, part in ipairs(path) do
-        -- Length prefixes avoid collisions when instance names contain slashes.
-        parts[#parts + 1] = #part.Name .. ":" .. part.Name .. #part.ClassName .. ":" .. part.ClassName
-    end
-    return table.concat(parts, "|")
-end
-
-local function resolvePath(path)
-    if type(path) ~= "table" then return nil end
-    local node = playerGui
-    for _, part in ipairs(path) do
-        local match, count = nil, 0
-        for _, child in ipairs(node:GetChildren()) do
-            if child.Name == part.Name and child.ClassName == part.ClassName then
-                match, count = child, count + 1
-            end
-        end
-        if count ~= 1 then return nil end
-        node = match
-    end
-    return node ~= playerGui and node or nil
+    local key = ""
+    for _, part in ipairs(path) do key = appendPathKey(key, part) end
+    return key
 end
 
 rememberPopupContext = function(record)
@@ -676,6 +730,15 @@ local OPENER_NAMES = {
 local function findOpener()
     local path = S.OpenPath
     if type(path) ~= "table" then
+        -- This HUD nests an empty touch target inside another TextButton.
+        -- Never send a fallback click to its parent or to a random "Reach".
+        -- The popup may be constructed by the very first click.
+        if playerGui:FindFirstChild("SamuraiHud") then
+            local reach = resolvePath(HUD_REACH)
+            if enabledButton(reach) and not blockedOpener(reach)
+                and #actionRecords(false) <= 1 then return reach end
+            return nil, "Khong xac dinh duoc duy nhat icon Rebirth dang hoat dong."
+        end
         -- Preserve the known structural route. A readable existing popup and one
         -- semantic Rebirth opener are required; unknown icons are never probed.
         local records = actionRecords(false)
@@ -684,7 +747,7 @@ local function findOpener()
         if #records == 1 then
             for _, candidate in ipairs(playerGui:GetDescendants()) do
                 if candidate:IsA("GuiButton") and visible(candidate) and candidate.Active ~= false
-                    and not blockedButton(candidate) and not inPopup(candidate, records) then
+                    and not blockedOpener(candidate) and not inPopup(candidate, records) then
                     local name = clean(candidate.Name):gsub("[%s_%-]", "")
                     local parentName = candidate.Parent and clean(candidate.Parent.Name):gsub("[%s_%-]", "") or ""
                     local candidatePath = objectPath(candidate)
@@ -705,7 +768,7 @@ local function findOpener()
     end
     -- Re-resolve every time: a cached live Instance must not bypass unique path checks.
     local cached = resolvePath(path)
-    if not cached or not cached:IsA("GuiButton") or blockedButton(cached) or not visible(cached) or cached == S.Target then
+    if not cached or blockedOpener(cached) or not enabledButton(cached) or cached == S.Target then
         S.OpenButton = nil
         return nil, "Nut da luu khong con hop le/duy nhat. Bam lai icon Rebirth de hoc; khong doan nut khac."
     end
@@ -726,11 +789,11 @@ local function awaitingKnownStructure()
     -- A known semantic control may exist before its level label has loaded.
     -- Keep the old waiting loop in that case. This is not an opener binding and
     -- grants no dispatch: ensureOpen still uses findOpener's complete structure.
-    if S.OpenPath or #actionRecords(false) > 0 then return false end
+    if S.OpenPath or playerGui:FindFirstChild("SamuraiHud") or #actionRecords(false) > 0 then return false end
     local count = 0
     for _, candidate in ipairs(playerGui:GetDescendants()) do
         if candidate:IsA("GuiButton") and visible(candidate) and candidate.Active ~= false
-            and not blockedButton(candidate) then
+            and not blockedOpener(candidate) then
             local name = clean(candidate.Name):gsub("[%s_%-]", "")
             local parentName = candidate.Parent and clean(candidate.Parent.Name):gsub("[%s_%-]", "") or ""
             local ok, interactable = pcall(function() return candidate.Interactable end)
@@ -743,6 +806,9 @@ local function awaitingKnownStructure()
 end
 
 local function popupPending(opener)
+    -- The panel can already be open while its level label is still loading.
+    local content = resolvePath(POPUP_CONTENT)
+    if content and visible(content) then return true end
     local function knownVisible(buttonObject)
         return buttonObject and buttonObject ~= opener and buttonObject:IsA("GuiButton")
             and visible(buttonObject) and not blockedButton(buttonObject)
@@ -780,7 +846,7 @@ local function callbacks(signal)
 end
 
 local function press(buttonObject, mode, input, preferred, epoch, target)
-    if not visible(buttonObject) then return false, "Nut dang an; cho popup mo." end
+    if not enabledButton(buttonObject) then return false, "Nut dang an hoac chua san sang." end
     target = target or "unknown"
     local function permitted()
         if not S.Running or S.Learning or S.Observation then return false end
@@ -827,10 +893,11 @@ local function press(buttonObject, mode, input, preferred, epoch, target)
                     return false, "Da dung/thay doi che do."
                 end
                 S.DispatchDepth = S.DispatchDepth + 1
-                S.DispatchUntil = os.clock() + CONFIG.OpenWait
                 local called, err = pcall(handler.Function, table.unpack(args))
                 S.DispatchDepth = math.max(0, S.DispatchDepth - 1)
-                S.DispatchUntil = os.clock() + CONFIG.OpenWait
+                -- Only a Rebirth dispatch might produce a late Rebirth popup.
+                -- A 3s guard renewed by every 1.5s egg would block all learning.
+                if target ~= "egg-open-three" then S.DispatchUntil = os.clock() + CONFIG.OpenWait end
                 if not called then
                     S.LastError = safeText(err)
                     logEvent("callback.error", {
@@ -892,8 +959,8 @@ local function startLearning()
                 if object:IsDescendantOf(gui) then return "panel" end
                 local b = nearestButton(object)
                 if b then
-                    if blockedButton(b) then return "blocked" end
                     if b == S.Target then return "action" end
+                    if blockedOpener(b) then return "blocked" end
                     return "button", b
                 end
                 if object:IsA("GuiObject") and object.Active then return "unsupported" end
@@ -961,7 +1028,7 @@ local function saveOpener()
     local pick = S.Pick
     local b = pick.Button
     if not b or not b:IsDescendantOf(playerGui) then b = resolvePath(pick.Path) end
-    if not b or blockedButton(b) or b == S.Target then
+    if not b or resolvePath(pick.Path) ~= b or blockedOpener(b) or b == S.Target then
         local reason = "Nut vua chon da thay doi/khong hop le. Cham lai icon Rebirth ben trai."
         report(reason)
         return false, reason
@@ -1040,14 +1107,17 @@ local function ensureOpen(epoch)
 end
 
 -- Passive interaction evidence: temporary observers belong only to one real gesture.
+local function excludedNode(node)
+    if node:IsA("TextBox") or (node.Parent == playerGui and node.Name == "TouchGui") then return true end
+    local name = tostring(node.Name):lower()
+    for _, term in ipairs({"chat", "password", "credential", "login", "signin", "signup", "secret", "token", "email", "account", "textinput"}) do
+        if name:find(term, 1, true) then return true end
+    end
+    return safeText(node.Name, 300) ~= node.Name
+end
 local function sensitiveUI(node)
     while node and node ~= playerGui do
-        if node:IsA("TextBox") then return true end
-        local name = tostring(node.Name):lower()
-        for _, term in ipairs({"chat", "password", "credential", "login", "signin", "signup", "secret", "token", "email", "account", "textinput"}) do
-            if name:find(term, 1, true) then return true end
-        end
-        if safeText(node.Name, 300) ~= node.Name then return true end
+        if excludedNode(node) then return true end
         node = node.Parent
     end
     return false
@@ -1127,15 +1197,26 @@ local function popupSnapshot(opener)
 end
 local function captureVisibleButtons()
     local baseline = {Buttons = {}, Paths = {}, Count = 0, Truncated = false}
-    for _, node in ipairs(playerGui:GetDescendants()) do
-        if node:IsA("GuiButton") and not ownedUI(node) and not sensitiveUI(node) and visible(node) then
-            baseline.Count = baseline.Count + 1
-            if baseline.Count > 512 then baseline.Truncated = true; break end
-            baseline.Buttons[node] = true
-            local key = objectPathKey(node)
-            if key then baseline.Paths[key] = true end
+    -- Walk visible branches once, sharing parent path prefixes. Retain both
+    -- identities and paths: a pre-existing Loading button can be replaced
+    -- between input and confirmation. Never learn from a partial baseline.
+    local function visit(parent, prefix, depth)
+        if depth > 32 then return end -- safeObjectPath rejects deeper confirmations
+        for _, node in ipairs(parent:GetChildren()) do
+            if not ownedNode(node) and not (node:IsA("ScreenGui") and not node.Enabled)
+                and not (node:IsA("GuiObject") and not node.Visible) and not excludedNode(node) then
+                local key = appendPathKey(prefix, node)
+                if node:IsA("GuiButton") then
+                    baseline.Count = baseline.Count + 1
+                    if baseline.Count > CONFIG.MaxVisibleButtons then baseline.Truncated = true; return end
+                    baseline.Buttons[node], baseline.Paths[key] = true, true
+                end
+                visit(node, key, depth + 1)
+                if baseline.Truncated then return end
+            end
         end
     end
+    visit(playerGui, "", 1)
     return baseline
 end
 local function interaction(kind, details)
@@ -1166,6 +1247,7 @@ local function finishObservation(reason, accepted, evidence)
         inputType = observation.InputType, beforePopupCount = observation.Before.count,
         afterPopupCount = snapshot.count, delaySeconds = math.max(0, os.clock() - observation.Started),
         beforeVisibleButtonCount = observation.Baseline.Count,
+        visibilityTruncated = observation.Baseline.Truncated,
         beforeRelatedActionCount = observation.Before.relatedCount,
         beforePopupEvidence = observation.Before.evidence, afterPopupEvidence = snapshot.evidence,
         triggerKind = reason, triggerPath = trigger and trigger.buttonPath, triggerScope = trigger and trigger.scopePath,
@@ -1222,7 +1304,7 @@ local function evaluateObservation(observation)
     end
     observation.Stable = (observation.Stable or 0) + 1
     if observation.Stable < 2 or os.clock() - observation.ClickAt < 0.1 then return end
-    if resolvePath(observation.Path) ~= observation.Button or blockedButton(observation.Button) or sensitiveUI(observation.Button) then
+    if resolvePath(observation.Path) ~= observation.Button or blockedOpener(observation.Button) or sensitiveUI(observation.Button) then
         finishObservation("candidate-changed-or-invalid", false); return
     end
     local actionPath, levelPath, popupPath = safeObjectPath(action), safeObjectPath(snapshot.record.Bar), safeObjectPath(snapshot.record.Scope)
@@ -1268,11 +1350,14 @@ connect(UIS.InputBegan, function(input)
         return
     end
     local before = popupSnapshot(buttonObject)
+    if before.count == 0 and blockedOpener(buttonObject) then return end
     local baseline = captureVisibleButtons()
     if before.count ~= 0 or baseline.Truncated then
         local reason = before.count ~= 0 and "popup-already-open" or "visibility-baseline-limit"
         local trigger = before.evidence[1]
-        S.ObserverState, S.ObserverReason = "rejected", reason
+        -- Closing an already learned popup is normal. Keep the last binding's
+        -- status while retaining the rejected gesture as diagnostic evidence.
+        if not S.LearnedProfile or before.count == 0 then S.ObserverState, S.ObserverReason = "rejected", reason end
         interaction("interaction.rejected", {reason = reason, phase = "input-began",
             path = pathText(path), buttonClass = metadata.buttonClass, label = metadata.label,
             imageId = metadata.imageId, inputType = safeText(input.UserInputType, 48),
@@ -1360,6 +1445,8 @@ S.ExportEventReport = function()
         schemaVersion = 1, placeId = game.PlaceId, moduleVersion = S.Version,
         state = {recording = S.RecordEvents, observerState = S.ObserverState, observerReason = S.ObserverReason,
             autoRebirth = S.AutoRebirth, antiAfk = S.AntiAFK, autoOpenThree = S.AutoOpenThree, pending = S.Observation ~= nil,
+            lastCurrentLevel = S.LastLevel and S.LastLevel.Current, lastRequiredLevel = S.LastLevel and S.LastLevel.Required,
+            rebirthAttempts = S.Attempts, openThreeAttempts = S.EggAttempts, lastPopup = S.LastPopup,
             guidanceStep = S.Guidance and S.Guidance.Step or nil},
         profile = serializable(S.LearnedProfile), recentEvents = serializable(S.InteractionEvents),
     }
@@ -1455,17 +1542,15 @@ local function exactOwnedLabel(buttonObject, expected)
     return false
 end
 local function eggTargetAllowed(buttonObject)
-    if not buttonObject or not buttonObject:IsA("GuiButton") or ownedUI(buttonObject) or sensitiveUI(buttonObject)
-        or not visible(buttonObject) or buttonObject.Active == false then return false end
-    local ok, interactable = pcall(function() return buttonObject.Interactable end)
-    if ok and interactable == false then return false end
+    if not buttonObject or not buttonObject:IsA("GuiButton") or not enabledButton(buttonObject)
+        or ownedUI(buttonObject) or not exactOwnedLabel(buttonObject, "open 3") or sensitiveUI(buttonObject) then return false end
     local metadata = buttonMetadata(buttonObject)
     if not metadata then return false end
     local ownedText = (tostring(buttonObject.Name) .. " " .. metadata.label):lower()
     for _, term in ipairs({"robux", "r$", "luck", "gamepass", "premium", "auto"}) do
         if ownedText:find(term, 1, true) then return false end
     end
-    return exactOwnedLabel(buttonObject, "open 3")
+    return true
 end
 local function eggPopupScope(buttonObject)
     local scope = buttonObject.Parent
@@ -1483,11 +1568,15 @@ local function eggPopupScope(buttonObject)
     end
 end
 local function eggCandidates()
-    local result = {}
+    local result, seen = {}, {}
     for _, node in ipairs(playerGui:GetDescendants()) do
-        if node:IsA("GuiButton") and eggTargetAllowed(node) then
-            local scope = eggPopupScope(node)
-            if scope then table.insert(result, {Button = node, Scope = scope}) end
+        if isText(node) and clean(node.Text) == "open 3" and visible(node) then
+            local buttonObject = nearestButton(node)
+            if buttonObject and not seen[buttonObject] and eggTargetAllowed(buttonObject) then
+                seen[buttonObject] = true
+                local scope = eggPopupScope(buttonObject)
+                if scope then table.insert(result, {Button = buttonObject, Scope = scope}) end
+            end
         end
     end
     return result
@@ -1744,7 +1833,7 @@ end
 local FEATURES = {
     {id = "auto-rebirth", label = "Auto Rebirth", description = "Tự mở popup và kiểm tra Level. Hướng dẫn tự hiện nếu cần nhận diện icon.", group = "Automation", kind = "toggle", field = "AutoRebirth"},
     {id = "setup-rebirth", label = "Thiết lập Auto Rebirth", description = "Hướng dẫn từng bước; hub thu nhỏ để chạm icon, học nút mở rồi bật Auto Rebirth.", group = "Bắt đầu", kind = "action"},
-    {id = "auto-open-three", label = "Auto Open 3", description = "Attempt only one exact enabled Open 3 control in a visible egg popup; at least 3 seconds apart.", group = "Automation", kind = "toggle", field = "AutoOpenThree"},
+    {id = "auto-open-three", label = "Auto Open 3", description = "Attempt only one exact enabled Open 3 control in a visible egg popup; at least 1.5 seconds apart.", group = "Automation", kind = "toggle", field = "AutoOpenThree"},
     {id = "anti-afk", label = "Anti-AFK", description = "Send a guarded virtual-input pulse when the idle event occurs.", group = "Automation", kind = "toggle", field = "AntiAFK"},
     {id = "record-events", label = "Record events", description = "Passively learn a Rebirth opener from one normal game click. No clicks are generated.", group = "Observation", kind = "toggle", field = "RecordEvents", passive = true},
     {id = "copy-event-report", label = "Copy event report", description = "Copy bounded local UI evidence as JSON, without text input or account information.", group = "Observation", kind = "action"},
@@ -1790,7 +1879,7 @@ S.SetFeature = function(id, value)
     elseif id == "auto-open-three" then
         S.AutoOpenThree, S.AutoOpen3 = value, value
         S.EggEpoch = S.EggEpoch + 1
-        S.EggNextAt = os.clock()
+        -- Keep the current cooldown/backoff across rapid OFF and ON taps.
         S.EggStatus = value and "Waiting for a visible, enabled egg Open 3 control." or "OFF"
         logEvent("toggle.open_three", {enabled = value})
     elseif id == "anti-afk" then
@@ -1937,6 +2026,14 @@ task.spawn(function()
                 refresh()
             end
         end
+        task.wait(math.max(2, CONFIG.Interval))
+    end
+end)
+
+-- Waiting for a Rebirth popup can take several seconds. Schedule eggs from
+-- their own dispatch deadline without accelerating Rebirth or overlapping eggs.
+task.spawn(function()
+    while S.Running do
         if S.AutoOpenThree and not S.Learning and not S.Observation and not (S.Guidance and not S.Guidance.Enabled) then
             local ok, err = pcall(tickEgg)
             if not ok and S.Running then
@@ -1946,6 +2043,6 @@ task.spawn(function()
                 logEvent("egg.error", {error = S.LastError, serverHatchConfirmed = false})
             end
         end
-        task.wait(math.max(2, CONFIG.Interval))
+        task.wait(S.AutoOpenThree and math.max(0.25, S.EggNextAt - os.clock()) or 0.25)
     end
 end)

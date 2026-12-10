@@ -1,12 +1,12 @@
 {
   "schemaVersion": 1,
   "kind": "roblox-simulator-web",
-  "version": "1.4.0",
-  "sourceCommit": "9dc798f67159cd2f500b168f3acbf5ca4093a8fa",
+  "version": "1.4.1",
+  "sourceCommit": "0d7616516fccc36085baa1939275ce350c1d5c64",
   "runtime": "Lua 5.4 / Wasmoon / Web Worker",
   "hub": {
-    "version": "v2.2.0",
-    "sha256": "dec90f4226df0d05568ac09114b30cdcb895e624705ab62abb125246df389d55"
+    "version": "v2.2.1",
+    "sha256": "73dc28595e6c5558e09b30d86acc032fe6f650e42c9cf7840ef002759f62744f"
   },
   "wasmoon": {
     "version": "1.16.0",
@@ -28,28 +28,28 @@
       "bytes": 38377
     },
     "assets/hub.json": {
-      "sha256": "1ad4be2475fe2591bba223831249a84082429af4603f36f611057ed5a0f6629f",
+      "sha256": "2ac8204443b552dc383b0ef9c011143bd4f46b659bd725f8ec8d22ecc02ccc68",
       "bytes": 1892
     },
     "assets/hub.lua": {
-      "sha256": "dec90f4226df0d05568ac09114b30cdcb895e624705ab62abb125246df389d55",
-      "bytes": 191829
+      "sha256": "73dc28595e6c5558e09b30d86acc032fe6f650e42c9cf7840ef002759f62744f",
+      "bytes": 197413
     },
     "assets/runtime.lua": {
-      "sha256": "015322a74cbd1ed9de1d467ef261887169d9d7ed45e9c2eba2ac3596b0629c79",
-      "bytes": 60171
+      "sha256": "ac84a97d860cf06814173b1434fb92388b3025b540c2ae0a62e68081eed7e997",
+      "bytes": 61896
     },
     "browser-checks.js": {
-      "sha256": "fe74be458622c2f38fdf6f5834cdee2ef0ee994a426447164b1b128de8492f2d",
-      "bytes": 41612
+      "sha256": "cb7dd1cf5fc5984d530f27616f5184f701b473134384b39a5bf4c129dba790a5",
+      "bytes": 43933
     },
     "browser-client.js": {
       "sha256": "854e2e39588ec45255540501a7a29467d3bc07c1dc10180078e610d673f02c77",
       "bytes": 9649
     },
     "browser-session.js": {
-      "sha256": "0c9b65655acca74ceb93e3cd6b3ef1659a1b6d99aa6a5afb6f7306be3352cce5",
-      "bytes": 7933
+      "sha256": "81a56a1badd2c26d0518795a3027f484ac878b0c5b13f2900fab300576bf8d39",
+      "bytes": 7951
     },
     "index.html": {
       "sha256": "ed55ad3af81940d63f9ecfd58b747648a076ac3cf840c7ba734701d5d208146e",

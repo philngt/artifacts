@@ -143,6 +143,29 @@ async function levelGate(session) {
   return 'Real module opens the popup, waits below the threshold, then completes a fixture rebirth without paid input.';
 }
 
+async function samuraiLayout(session) {
+  let state = await session.command({action: 'fixture', operation: 'samurai-layout'});
+  requireThat(state.nodes.filter(node => node.isButton && node.visible && node.name.startsWith('Slot')).length > 512,
+    'Stress fixture lacks its visible background buttons');
+  state = await loaded(session, 'one-plus-samurai-adventure');
+  requireThat(!moduleState(state).learnedProfile && metric(state, 'popupOpens') === 0,
+    'The fixture did not start with a fresh, unopened menu');
+  state = await clickNamed(session, 'AutoHubFeature_auto-rebirth');
+  requireThat(moduleState(state).autoRebirth === true, 'Nested Rebirth icon still requires manual setup');
+  state = await session.command({action: 'advance', seconds: 5});
+  requireThat(metric(state, 'popupOpens') === 1 && state.logs.includes('PlayerGui/SamuraiHud/Left/Rebirth/Reach'),
+    'The hub did not open the popup once through Reach');
+  requireThat(nodeNamed(state, 'Level').text === 'Level 1234/1235' && state.logs.includes('Last read level: 1234/1235')
+    && state.logs.includes('PlayerGui/SamuraiRebirth/Scene/Body/Panel/Content/Rebirth'),
+    'Nested Rebirth action or Gauge/Level was not recognized');
+  requireThat(moduleState(state).attempts === 0 && metric(state, 'rebirths') === 0, 'A below-level confirmation was attempted');
+  await session.command({action: 'configure', values: {level: 1235}});
+  state = await session.command({action: 'advance', seconds: 4});
+  requireThat(metric(state, 'rebirths') === 1 && moduleState(state).attempts === 1 && metric(state, 'paidActions') === 0
+    && !state.lastError, 'Expected one eligible free rebirth with no runtime errors');
+  return 'In a crowded HUD, the hub opens the nested Reach control without a saved binding, reads Gauge/Level and waits for eligibility.';
+}
+
 async function unreadableLevel(session) {
   await session.command({ action: 'configure', values: { level: 100, requiredLevel: 100, readable: false } });
   await loaded(session, 'one-plus-samurai-adventure');
@@ -451,12 +474,16 @@ async function openThree(session) {
   await clickNamed(session, 'AutoHubFeature_auto-open-three');
   state = await session.command({action: 'advance', seconds: 10});
   const opens = metric(state, 'eggOpen3');
-  requireThat(opens >= 1 && opens <= 4, 'Auto Open 3 did not run at a bounded cadence');
+  const times = state.events.filter(event => event.kind === 'fixture.egg_open3').map(event => event.time);
+  requireThat(opens >= 6 && opens <= 7 && times.length === opens && metric(state, 'eggRejected') === 0,
+    'Expected six or seven accepted Open 3 callbacks in ten seconds');
+  requireThat(times.slice(1).every((end, i) => Math.abs(end - times[i] - 1.5) < 1e-6),
+    'Ready Open 3 callbacks were not 1.5 seconds apart: ' + times.join(', '));
   requireThat(metric(state, 'eggOpen1') === 0 && metric(state, 'eggAuto') === 0 && metric(state, 'paidActions') === 0, 'Auto Open 3 activated a neighboring or paid control');
   await clickNamed(session, 'AutoHubStopAll');
   state = await session.command({action: 'advance', seconds: 8});
   requireThat(metric(state, 'eggOpen3') === opens, 'Stop All left egg opening active');
-  return 'The real module activates only the exact eligible Open 3 button, obeys its cadence, and stops without touching Open 1, Auto or paid controls.';
+  return 'The real module activates the ready Open 3 button every 1.5 seconds and stops without touching Open 1, Auto or paid controls.';
 }
 
 async function workerIsolation(session, createSession) {
@@ -570,6 +597,8 @@ const CHECKS = [
   ['sasp-defaults', 'SASP: routing and OFF defaults', 'sasp', {}, saspDefaults],
   ['unsupported', 'Unknown place: no module execution', 'unsupported', {}, unsupported],
   ['level-gate', 'Samurai: actual GUI and level gate', 'samurai', {}, levelGate],
+  ['samurai-layout', 'Samurai: nested Reach and Gauge/Level in a crowded HUD', 'samurai',
+    {controls: {level: 1234, requiredLevel: 1235}}, samuraiLayout],
   ['unreadable-level', 'Samurai: unreadable level pause/resume', 'samurai', {}, unreadableLevel],
   ['idle-balance', 'Anti-AFK: balanced idle input and Stop', 'samurai', {}, idleBalance],
   ['lifecycle', 'Hub: re-execution and full cleanup', 'samurai', {}, lifecycle],
