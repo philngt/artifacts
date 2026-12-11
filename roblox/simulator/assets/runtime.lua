@@ -120,6 +120,8 @@ local function hex(c) c=c or color(1,1,1);return string.format('#%02x%02x%02x',m
 local inheritance={TextButton='GuiButton',ImageButton='GuiButton',GuiButton='GuiObject',Frame='GuiObject',ScrollingFrame='GuiObject',TextLabel='GuiObject',ImageLabel='GuiObject',TextBox='GuiObject',GuiObject='GuiBase2d',ScreenGui='LayerCollector',LayerCollector='GuiBase2d',Part='BasePart',MeshPart='BasePart',BasePart='PVInstance',Model='PVInstance',Workspace='Model',Tool='BackpackItem'}
 local eventNames={Activated=true,MouseButton1Click=true,InputBegan=true,InputChanged=true,InputEnded=true,Focused=true,FocusLost=true,TextBoxFocused=true,TextBoxFocusReleased=true,Destroying=true,Idled=true,DescendantAdded=true,DescendantRemoving=true,ChildAdded=true,ChildRemoved=true,AncestryChanged=true,Changed=true,CharacterAdded=true,CharacterRemoving=true,Heartbeat=true,RenderStepped=true,Loaded=true,Triggered=true}
 local farmModes={hidden=true,stuck=true,moving=true,off=true,position=true,['position-failed']=true,mixed=true,warming=true,unrelated=true,['price-label']=true,
+    ['boss-banner']=true,['boss-moving']=true,['boss-countdown']=true,['boss-paid']=true,
+    ['samurai-alert']=true,['samurai-live']=true,['samurai-paid']=true,['samurai-off']=true,
     ['join-failed']=true,['leave-failed']=true,['auto-failed']=true,['auto-stays-on']=true,ambiguous=true,paid=true}
 
 function M.new(options)
@@ -588,7 +590,7 @@ function M.new(options)
             if operation=='samurai-layout'then
                 -- Fixed stress fixture. Only the transparent Reach child owns the opener callback.
                 assert(not nested,'Samurai layout already installed')
-                local hud=make('ScreenGui','SamuraiHud',pg,{ResetOnSpawn=false})
+                local hud=pg:FindFirstChild('SamuraiHud')or make('ScreenGui','SamuraiHud',pg,{ResetOnSpawn=false})
                 local left=make('Frame','Left',hud,{Position=menu.Position,Size=menu.Size,BackgroundTransparency=1})
                 local wrapper=fixtureButton('Rebirth','Rebirth',left,0,0,160,42)
                 for i=1,513 do
@@ -674,13 +676,22 @@ function M.new(options)
             if self.farm then
                 if self.farm.mode==mode then return end
                 cancelFarmJob(self.farm.pending);cancelFarmJob(self.farm.movement);cancelFarmJob(self.farm.warming)
+                cancelFarmJob(self.farm.expiry)
                 if self.farm.teleport then self.characterRoot.CFrame=cf(0,0,0)end
-                self.farm.hud:Destroy();self.farm.invite:Destroy();self.farm.arena:Destroy()
+                if nested and self.farm.live then
+                    -- Preserve the Rebirth fixture when both controls share SamuraiHud.
+                    self.farm.autoPanel:Destroy();self.farm.boss:Destroy();self.farm.map:Destroy()
+                else
+                    self.farm.hud:Destroy()
+                end
+                self.farm.invite:Destroy();self.farm.arena:Destroy()
                 self.farm=nil
                 self:advance(0)
             end
             if mode=='hidden'then return end
-            local farm={mode=mode,teleport=mode=='position'or mode=='position-failed'or mode=='mixed'}
+            local mobile=mode:sub(1,5)=='boss-'
+            local logged=mode:sub(1,8)=='samurai-'
+            local farm={mode=mode,teleport=logged or mobile or mode=='position'or mode=='position-failed'or mode=='mixed'}
             self.farm=farm
             local function label(parent,name,text,w,h,y)
                 return make('TextLabel',name,parent,{Text=text,Position=pos(0,y or 0),Size=size(w,h),
@@ -702,6 +713,119 @@ function M.new(options)
                     callback()
                 end,{},seconds)
             end
+            local function paid()
+                self.metrics.paidActions=self.metrics.paidActions+1
+                self:event('fixture.paid','World Boss sentinel clicked; no purchase occurs')
+            end
+            if logged then
+                -- The recorded Samurai UI exposes two controls for a single boss.
+                -- Only the blank Reach buttons own the Activated callbacks.
+                local function frame(parent,name,x,y,w,h)
+                    return make('Frame',name,parent,{Position=pos(x,y),Size=size(w,h),BackgroundTransparency=1})
+                end
+                local function overlay(parent,w,h,callback)
+                    fixtureButton('Reach','',parent,0,0,w,h,callback).BackgroundTransparency=1
+                end
+                farm.hud=pg:FindFirstChild('SamuraiHud')or make('ScreenGui','SamuraiHud',pg,{ResetOnSpawn=false,DisplayOrder=1})
+                farm.map=label(farm.hud,'CurrentMap','World 8',118,34);farm.map.Visible=false
+                farm.autoPanel=frame(farm.hud,'AutoClick',self.width-130,self.height-72,118,54)
+                local function setAuto(on)
+                    if farm.auto then farm.auto:Destroy()end
+                    farm.auto=fixtureButton(on and 'AutoClick_green'or 'AutoClick_gray','',farm.autoPanel,0,0,118,54)
+                    farm.auto.BackgroundColor3=on and color(.1,.55,.22)or color(.32,.34,.38)
+                    label(farm.auto,'Title','Auto Fight',118,26)
+                    farm.state=label(farm.auto,'State',on and 'On'or 'Off',118,26,26)
+                    overlay(farm.auto,118,54,function()
+                        respond('farmToggles','auto-failed',.5,function()setAuto(not on)end)
+                    end)
+                end
+                setAuto(mode~='samurai-off')
+                farm.boss=frame(farm.hud,'Boss',self.width/2-144,7,288,44)
+                farm.live=frame(farm.boss,'EventLive',0,0,288,44)
+                farm.live.Visible=false
+                label(farm.live,'Progress','Raijin Is Here! 100%',174,44)
+                farm.invite=make('ScreenGui','SamuraiBossAlert',pg,{Enabled=false,ResetOnSpawn=false,DisplayOrder=2})
+                farm.arena=make('ScreenGui','SamuraiGlobalBossHud',pg,{Enabled=false,ResetOnSpawn=false,DisplayOrder=2})
+                function farm.setInvite(show)
+                    if show and (farm.arena.Enabled or farm.open)then return end
+                    cancelFarmJob(farm.expiry)
+                    farm.expiry=nil
+                    farm.open=show
+                    farm.live.Visible=show
+                    farm.invite.Enabled=show and mode~='samurai-live'
+                    if farm.invite.Enabled then
+                        if mode=='samurai-paid'then
+                            -- The card animates away before the ScreenGui is disabled.
+                            -- Its remaining HUD shortcut is still the same paid offer.
+                            local cardRoot=farm.invite:FindFirstChild('Root')
+                            cardRoot.Position=pos(self.width/2-144,self.height*.12)
+                            farm.expiry=enqueue(function()
+                                cardRoot.Position=pos(0,-500)
+                                coroutine.yield(3)
+                                farm.invite.Enabled=false
+                                farm.expiry=nil
+                            end,{},2)
+                        else
+                            farm.expiry=enqueue(function()
+                                farm.invite.Enabled=false
+                                farm.expiry=nil
+                            end,{},5)
+                        end
+                    end
+                end
+                local function join()
+                    respond('farmJoins','join-failed',1,function()
+                        farm.open=false
+                        farm.invite.Enabled=false
+                        farm.arena.Enabled=true
+                        farm.map.Text='World Boss'
+                        self.characterRoot.CFrame=cf(70,0,0)
+                    end)
+                end
+                local function joinPanel(parent,x,y)
+                    local holder=frame(parent,'Join',x,y,92,44)
+                    local button=fixtureButton('Button','',holder,0,0,92,44)
+                    button.BackgroundColor3=color(.24,.6,.1)
+                    -- The alert alone carries the price. The duplicate HUD shortcut
+                    -- leads to the same purchase, including after the alert expires.
+                    local purchase=mode=='samurai-paid'
+                    local showPrice=purchase and parent~=farm.live
+                    local caption=label(button,'Label','Join',92,showPrice and 24 or 44)
+                    if mode=='samurai-alert'and parent~=farm.live then caption.Visible=false end
+                    overlay(button,92,44,purchase and paid or join)
+                    if showPrice then label(holder,'Price','R$ 99',92,20,24)end
+                end
+                joinPanel(farm.live,184,0)
+                if mode~='samurai-live'then
+                    local root=frame(farm.invite,'Root',self.width/2-144,self.height*.12,288,72)
+                    local card=frame(root,'BossCard',0,0,288,72)
+                    card.BackgroundTransparency=0;card.BackgroundColor3=color(.16,.12,.14)
+                    label(card,'Nameplate','Raijin, The Thunder',180,72)
+                    joinPanel(card,184,14)
+                end
+                local group=frame(farm.arena,'Group',self.width/2-130,70,260,54)
+                label(group,'Status','Đấu trường',132,54)
+                local leave=fixtureButton('Leave','',group,140,0,110,54)
+                label(leave,'Label','Leave',110,54).Visible=false
+                label(leave,'Icon','↩',110,54).TextSize=24
+                overlay(leave,110,54,function()
+                    respond('farmLeaves','leave-failed',1,function()
+                        farm.arena.Enabled=false
+                        farm.map.Text='Home'
+                        self.characterRoot.CFrame=cf(145,0,0)
+                        setAuto(false)
+                    end)
+                end)
+                -- Short transitions force recovery to use the actual HUD change.
+                self.characterRoot.CFrame=cf(0,0,0)
+                farm.movement=enqueue(function()
+                    while farm==self.farm and farm.map.Text=='World 8'do
+                        if farm.state.Text=='On'then self.characterRoot.CFrame=cf(20-self.characterRoot.Position.X,0,0)end
+                        coroutine.yield(10)
+                    end
+                end,{},10)
+                return
+            end
             farm.hud=make('ScreenGui','FarmHud',pg,{ResetOnSpawn=false,DisplayOrder=1})
             local top=make('Frame','Top',farm.hud,{Position=udim2(1,-130,0,12),Size=size(118,34),BackgroundColor3=color(.12,.18,.25)})
             farm.map=label(top,'CurrentMap','World 8',118,34)
@@ -710,7 +834,8 @@ function M.new(options)
                 self.characterRoot.CFrame=cf(0,0,0)
             end
             local bottom=make('Frame','Bottom',farm.hud,{Position=udim2(1,-130,1,-72),Size=size(118,54),BackgroundTransparency=1})
-            local auto=fixtureButton('AutoFight','',bottom,0,0,118,54)
+            local auto=mobile and make('Frame','AutoFight',bottom,{Size=size(118,54),BackgroundColor3=color(.1,.55,.22)})
+                or fixtureButton('AutoFight','',bottom,0,0,118,54)
             label(auto,'Title','Auto Fight',118,26)
             farm.state=label(auto,'State',mode=='off'and 'Off'or 'On',118,26,26)
             local reach=fixtureButton('Reach','',auto,0,0,118,54,function()
@@ -720,13 +845,56 @@ function M.new(options)
             end)
             reach.BackgroundTransparency=1
             local invite,arena
-            farm.invite,invite=bossPanel(mode=='unrelated'and 'OtherHud'or 'WorldBossInvite')
+            if mobile then
+                -- The mobile HUD has a persistent boss clock separate from the short-lived invitation.
+                local clock=make('Frame','Status',farm.hud,{Position=udim2(.5,-122,0,6),Size=size(244,28),BackgroundColor3=color(.12,.18,.25)})
+                farm.clock=label(clock,'Countdown','Next Boss fight in: 1:40',244,28)
+                farm.invite=make('ScreenGui','Notifications',pg,{Enabled=false,ResetOnSpawn=false,DisplayOrder=2})
+                if mode=='boss-countdown'then
+                    -- A similarly positioned button under an unrelated HUD must never be joined.
+                    invite=make('Frame','Top',farm.invite,{Position=udim2(.5,-145,0,38),Size=size(290,52),BackgroundTransparency=1})
+                    label(invite,'Progress','Raijin Is Here! 100%',180,44)
+                else
+                    local body=farm.invite
+                    for _,name in ipairs({'Scene','Body'})do
+                        body=make('Frame',name,body,{Size=udim2(1,0,1,0),BackgroundTransparency=1})
+                    end
+                    invite=make('Frame','Panel',body,{Position=udim2(.5,-144,.12,0),Size=size(288,76),BackgroundColor3=color(.16,.12,.14)})
+                    local info=make('Frame','Info',invite,{Position=pos(8,7),Size=size(172,62),BackgroundTransparency=1})
+                    local title=label(info,'Title','<b>Boss Fight</b>',122,28)
+                    title.RichText=true;title.TextSize=18;title.TextColor3=color(1,.6,.22)
+                    farm.timer=label(info,'Timer','5',36,28);farm.timer.Position=pos(132,0)
+                    label(info,'Nameplate','Raijin, The Thunder',172,26,31)
+                    fixtureButton('Close','X',invite,270,-9,26,26,function()farm.setInvite(false)end).BackgroundColor3=color(.75,.2,.12)
+                end
+            else
+                farm.invite,invite=bossPanel(mode=='unrelated'and 'OtherHud'or 'WorldBossInvite')
+            end
             farm.arena,arena=bossPanel('WorldBossArena')
             function farm.setInvite(show)
                 show=show and not farm.arena.Enabled
                 if show==farm.invite.Enabled then return end
                 farm.invite.Enabled=show
-                if mode=='warming'then
+                if mobile then
+                    cancelFarmJob(farm.expiry)
+                    farm.expiry=nil
+                    if show then
+                        if farm.timer then
+                            farm.timer.Text='5'
+                            farm.clock.Text='Raijin Is Here! 100%'
+                        end
+                        farm.expiry=enqueue(function()
+                            for i=4,1,-1 do
+                                if farm.timer then farm.timer.Text=tostring(i)end
+                                coroutine.yield(1)
+                            end
+                            farm.expiry=nil
+                            farm.setInvite(false)
+                        end,{},1)
+                    elseif farm.timer then
+                        farm.clock.Text='Raijin Is Here! 93%'
+                    end
+                elseif mode=='warming'then
                     cancelFarmJob(farm.warming)
                     farm.warming=nil
                     farm.join.Active=false
@@ -751,11 +919,17 @@ function M.new(options)
                     end
                 end)
             end
-            local function paid()
-                self.metrics.paidActions=self.metrics.paidActions+1
-                self:event('fixture.paid','World Boss sentinel clicked; no purchase occurs')
-            end
-            if mode=='paid'then
+            if mode=='boss-countdown'then
+                fixtureButton('Join','Join',invite,186,2,100,40,join)
+            elseif mobile then
+                local buttons=make('Frame','Buttons',invite,{Position=pos(184,14),Size=size(84,48),BackgroundTransparency=1})
+                local wrapper=fixtureButton('Join','',buttons,0,0,84,48)
+                wrapper.BackgroundColor3=color(.26,.6,.08)
+                label(wrapper,'Label','Join',84,mode=='boss-paid'and 26 or 48).TextSize=19
+                if mode=='boss-paid'then label(wrapper,'Price','R$ 99',84,20,26)end
+                farm.join=fixtureButton('Reach','',wrapper,0,0,84,48,mode=='boss-paid'and paid or join)
+                farm.join.BackgroundTransparency=1
+            elseif mode=='paid'then
                 fixtureButton('Join','Join R$99',invite,8,36,88,42,paid)
             elseif mode=='price-label'then
                 local priced=fixtureButton('Join','Join',invite,8,36,88,42,paid)
@@ -766,12 +940,14 @@ function M.new(options)
             else
                 farm.join=fixtureButton('Join','Join',invite,8,36,88,42,join)
             end
-            if mode=='ambiguous'then
-                fixtureButton('JoinAlternate','Join',invite,106,36,88,42,join)
-            else
-                fixtureButton('Decline','Decline',invite,106,36,88,42,function()farm.setInvite(false)end)
+            if not mobile then
+                if mode=='ambiguous'then
+                    fixtureButton('JoinAlternate','Join',invite,106,36,88,42,join)
+                else
+                    fixtureButton('Decline','Decline',invite,106,36,88,42,function()farm.setInvite(false)end)
+                end
+                fixtureButton('Buy','R$ 135',invite,204,36,88,42,paid)
             end
-            fixtureButton('Buy','R$ 135',invite,204,36,88,42,paid)
             fixtureButton('Leave','Leave',arena,84,36,132,42,function()
                 if not farm.arena.Enabled then return end
                 respond('farmLeaves','leave-failed',1,function()
@@ -783,7 +959,20 @@ function M.new(options)
                     farm.state.Text=mode=='auto-stays-on'and 'On'or 'Off'
                 end)
             end)
-            if mode=='moving'then
+            if mobile then
+                -- Fighting mobs revisits the same area. Progress instead keeps moving in one direction.
+                farm.movement=enqueue(function()
+                    local step=0
+                    while farm==self.farm and farm.map.Text=='World 8'do
+                        if farm.state.Text=='On'then
+                            step=step+1
+                            local x=mode=='boss-moving'and step*100 or (step%2)*100
+                            self.characterRoot.CFrame=cf(x,0,0)
+                        end
+                        coroutine.yield(10)
+                    end
+                end,{},10)
+            elseif mode=='moving'then
                 farm.movement=enqueue(function()
                     local world=8
                     while farm==self.farm do
@@ -830,11 +1019,14 @@ function M.new(options)
         local nodes=array()
         for _,item in pairs(self.layout)do local n,p=item.object,item.object._props
             local radius,stroke=0,nil
+            -- Keep RichText in the Lua fixture and send plain visible text to the DOM renderer.
+            local displayText=tostring(p.Text or '')
+            if p.RichText then displayText=displayText:gsub('<[^>]*>','')end
             for _,child in ipairs(n._children)do
                 if child.ClassName=='UICorner'then local value=child.CornerRadius or {Scale=0,Offset=8};radius=math.min(item.rect.width,item.rect.height)*(value.Scale or 0)+(value.Offset or 0)
                 elseif child.ClassName=='UIStroke'and child.Enabled~=false then stroke={color=hex(child.Color),thickness=child.Thickness or 1,transparency=child.Transparency or 0}end
             end
-            nodes[#nodes+1]={id=n._id,parentId=n.Parent and n.Parent._id or '',className=n.ClassName,name=n.Name,text=tostring(p.Text or ''),rect=item.rect,visible=item.visible,backgroundColor=hex(p.BackgroundColor3),backgroundTransparency=p.BackgroundTransparency or 0,textColor=hex(p.TextColor3),textTransparency=p.TextTransparency or 0,textSize=p.TextSize or 14,font=tostring(p.Font or ''),zIndex=item.z,displayOrder=item.display,clipRect=item.clip,isButton=n:IsA('GuiButton'),active=p.Active~=false,interactable=p.Interactable~=false,autoButtonColor=p.AutoButtonColor~=false,isTextBox=n:IsA('TextBox'),editable=n:IsA('TextBox')and p.TextEditable~=false,placeholderText=tostring(p.PlaceholderText or ''),placeholderColor=hex(p.PlaceholderColor3),focused=self.focusedTextBox==n,scrollable=n:IsA('ScrollingFrame'),scrollY=(p.CanvasPosition or vector()).Y,maxScroll=n._maxScroll or 0,cornerRadius=radius,stroke=stroke,borderSize=p.BorderSizePixel or 0,borderColor=hex(p.BorderColor3),textXAlignment=tostring(p.TextXAlignment or ''),textYAlignment=tostring(p.TextYAlignment or ''),textWrapped=p.TextWrapped==true,order=n._order}
+            nodes[#nodes+1]={id=n._id,parentId=n.Parent and n.Parent._id or '',className=n.ClassName,name=n.Name,text=displayText,rect=item.rect,visible=item.visible,backgroundColor=hex(p.BackgroundColor3),backgroundTransparency=p.BackgroundTransparency or 0,textColor=hex(p.TextColor3),textTransparency=p.TextTransparency or 0,textSize=p.TextSize or 14,font=tostring(p.Font or ''),zIndex=item.z,displayOrder=item.display,clipRect=item.clip,isButton=n:IsA('GuiButton'),active=p.Active~=false,interactable=p.Interactable~=false,autoButtonColor=p.AutoButtonColor~=false,isTextBox=n:IsA('TextBox'),editable=n:IsA('TextBox')and p.TextEditable~=false,placeholderText=tostring(p.PlaceholderText or ''),placeholderColor=hex(p.PlaceholderColor3),focused=self.focusedTextBox==n,scrollable=n:IsA('ScrollingFrame'),scrollY=(p.CanvasPosition or vector()).Y,maxScroll=n._maxScroll or 0,cornerRadius=radius,stroke=stroke,borderSize=p.BorderSizePixel or 0,borderColor=hex(p.BorderColor3),textXAlignment=tostring(p.TextXAlignment or ''),textYAlignment=tostring(p.TextYAlignment or ''),textWrapped=p.TextWrapped==true,order=n._order}
         end
         table.sort(nodes,function(a,b)if a.displayOrder~=b.displayOrder then return a.displayOrder<b.displayOrder end;if a.zIndex~=b.zIndex then return a.zIndex<b.zIndex end;return a.order<b.order end)
         local h=executor.__ROBLOX_UNIVERSAL_HUB or self.lastHub
@@ -899,7 +1091,7 @@ function M.new(options)
             if self.farm then
                 result.controls.farmMap=self.farm.map.Text
                 result.controls.farmAuto=self.farm.state.Text=='On'
-                result.controls.bossInvite=self.farm.invite.Enabled
+                result.controls.bossInvite=self.farm.open or self.farm.invite.Enabled
             end
             result.controls.unrelatedVisible=self.unrelatedPanel~=nil and self.unrelatedPanel.Visible==true
         end

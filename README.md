@@ -16,13 +16,14 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/philngt/artifacts/mai
 
 Lưu thành **Roblox Hub** để dùng chung cho các game được hỗ trợ. Hub tự đọc PlaceId và mở đúng bộ công cụ; các chế độ tự động bắt đầu **OFF** để bạn bật khi cần. Nếu game chưa có trong registry, hub hiển thị ID để chẩn đoán.
 
-| Game | Module trong hub v2.3.0 |
+| Game | Module trong hub v2.3.1 |
 | --- | --- |
-| +1 Samurai Adventure | v1.6.0 |
+| +1 Samurai Adventure | v1.6.1 |
 | Steal a Superpower! | v0.2.0 |
 
 - [Hub mới nhất / toàn bộ Lua để copy](https://raw.githubusercontent.com/philngt/artifacts/main/roblox/loader.lua)
-- [Hub v2.3.0 cố định](https://raw.githubusercontent.com/philngt/artifacts/main/roblox/hub/versions/v2.3.0/main.lua)
+- [Hub v2.3.1 cố định](https://raw.githubusercontent.com/philngt/artifacts/main/roblox/hub/versions/v2.3.1/main.lua)
+- [Hub v2.3.0 với Samurai v1.6.0](https://raw.githubusercontent.com/philngt/artifacts/main/roblox/hub/versions/v2.3.0/main.lua)
 - [Hub v2.2.2 với Samurai v1.5.2](https://raw.githubusercontent.com/philngt/artifacts/main/roblox/hub/versions/v2.2.2/main.lua)
 - [Hub v2.2.1 với Samurai v1.5.1](https://raw.githubusercontent.com/philngt/artifacts/main/roblox/hub/versions/v2.2.1/main.lua)
 - [Hub v2.2.0 với Samurai v1.5.0](https://raw.githubusercontent.com/philngt/artifacts/main/roblox/hub/versions/v2.2.0/main.lua)
@@ -36,11 +37,13 @@ Tự nhận diện diễn ra khi script chạy. Mỗi phiên Roblox mới cần 
 
 ### Auto Farm khi Samurai kẹt ở một map
 
-Bật **Auto Fight** trong game, sau đó mở **Công cụ** trong hub và bật **Auto Farm**. Bạn có thể thu gọn hub thành icon. Nếu Auto Fight vẫn ON và map không đổi trong **60 giây**, hub chờ lời mời **World Boss** mới. Đồng hồ đếm ngược đến boss không kích hoạt thao tác.
+1. Bật **Auto Fight** trong game, sau đó bật **Công cụ → Auto Farm** trong hub. Có thể thu gọn hub thành icon.
+2. Khi Auto Fight ON liên tục **60 giây** trên cùng map, hub ưu tiên **Join** trong bảng **Boss Fight**. Nếu bảng vắng mặt, hub có thể dùng nút **Join** của sự kiện đang diễn ra trên HUD. Dù cả hai nút cùng hiện, hub chỉ bấm một lần. Đồng hồ đếm ngược, thanh máu boss đứng riêng và nút có giá đều không kích hoạt Join.
+3. Khi thấy giao diện trận boss cùng nút **Leave**, hub rời trận. Hub chờ giao diện boss đóng và Auto Fight hiện lại ổn định, chỉ bật lại khi đọc được OFF rồi kiểm tra ON. Nếu một bước không được xác nhận trong **12 giây**, hub dừng chuỗi thao tác.
 
-Hub bấm **Join** một lần, chờ vào khu vực boss rồi bấm **Leave**. Khi nhận diện đã về **Home**, hub chỉ bấm Auto Fight nếu đang OFF và kiểm tra lại trạng thái ON. Nếu một bước không được xác nhận trong **12 giây**, hub dừng chuỗi thao tác. Khi hub không nhận ra lời mời, dùng **Copy event report** lúc lời mời còn hiện để kiểm tra.
+Nếu game ẩn tên map, hub theo dõi vùng di chuyển của nhân vật. Chạy qua lại đánh quái trong vùng có đường chéo tối đa **180 studs** vẫn có thể được tính là kẹt map. Tắt Auto Farm nếu bạn muốn ở lâu tại một map hoặc tự đánh boss.
 
-Nếu game ẩn tên map, hub theo dõi xem nhân vật có ở trong bán kính **80 studs** suốt 60 giây hay không. Để suy đoán đã về Home, hub cần thấy hai lần di chuyển ít nhất **120 studs** khi vào và rời boss, điểm về khác điểm kẹt, giao diện boss đã đóng và Auto Fight hiển thị ổn định. Hub có thể nhận nhầm nếu bạn chủ động đứng lâu ở một chỗ. Báo cáo không ghi tọa độ.
+Để kiểm tra khi hub bỏ lỡ lời mời, giữ **Record events** bật và chọn **Copy event report** trước khi tải lại hub. Trường `state.farm.lastInvite` lưu thông tin về lời mời gần nhất mà hub phát hiện, kể cả khi bảng đã biến mất. Báo cáo không ghi tọa độ.
 
 ### Anti-AFK trong Samurai
 
@@ -71,7 +74,7 @@ Simulator chạy bundle hub thật trong Lua 5.4 WebAssembly trên trình duyệ
 
 Nút Run tests chạy các kịch bản trong worker độc lập, gồm Auto Farm khi kẹt map và khi map vẫn thay đổi, Anti-AFK, hướng dẫn thiết lập, tự học Rebirth, ghi log và Auto Open 3. Xuất báo cáo JSON để lưu phiên; Replay kiểm tra đúng hash bundle và trạng thái cuối trước khi thay phiên hiện tại. Các file runtime được phục vụ cùng trang, không dùng CDN hoặc API Python.
 
-Simulator v1.5.0 đi kèm Hub v2.3.0 và Samurai v1.6.0. Để thử, chọn **Kẹt ở map cuối** trong **Auto Farm · World Boss**, bấm **Run Hub**, bật **Auto Farm**, bấm **+60 giây** ba lần, **Tạo lời mời** rồi **+60 giây**. Kết quả mong đợi là `Home · Auto Fight On` với `Join 1 · Leave 1 · Bật lại 1`. Với **Đổi map mỗi 30 giây**, cả ba bộ đếm phải giữ ở 0.
+Simulator v1.5.1 đi kèm Hub v2.3.1 và Samurai v1.6.1. Để thử, chọn **Samurai · lời mời và nút Join trên HUD** trong **Auto Farm · World Boss**, bấm **Run Hub**, bật **Auto Farm**, bấm **+60 giây** ba lần, **Tạo lời mời** rồi **+60 giây**. Kết quả mong đợi là `Home · Auto Fight On` với `Join 1 · Leave 1 · Bật lại 1`. Với **Đồng hồ boss và nút Join khác** hoặc **Đổi map mỗi 30 giây**, cả ba bộ đếm phải giữ ở 0.
 
 Các fixture khác có icon không rõ tên, popup tạo trễ, hai mục tiêu, popup không liên quan và popup trứng với trạng thái sẵn sàng/bận/vô hiệu hóa. Simulator hỗ trợ nhập tìm kiếm, focus/bàn phím, kéo/cuộn/cảm ứng và replay thao tác trên GUI Lua thật. Có viewport dọc 390px và viewport ngang cao 320px để kiểm tra bảng hướng dẫn, thao tác chạm và phần game còn truy cập được.
 

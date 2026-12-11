@@ -238,9 +238,32 @@ async function samuraiFarm(session) {
   const state = await farmInvite(session);
   requireThat(metric(state, 'farmJoins') === 1 && metric(state, 'farmLeaves') === 1 && metric(state, 'farmToggles') === 1,
     'Expected one Join, one Leave and one Auto Fight activation');
-  requireThat(state.controls.farmMap === 'Home' && state.controls.farmAuto === true,
+  requireThat(state.controls.farmMap === 'Home' && state.controls.farmAuto === true
+    && moduleState(state).farmRecoveries === 1,
     'Auto Fight did not restart at Home');
+  if (state.controls.farmMode === 'boss-banner') {
+    requireThat(state.logs.includes('/Join/Reach'), 'Expected the nested Join target from the five-second banner');
+    return 'The mobile Boss Fight banner recovers a player moving back and forth on the same map.';
+  }
+  if (state.controls.farmMode === 'samurai-alert') {
+    const attempts = interactionEvents(state).filter(e => e.kind === 'farm.attempt').map(e => e.details.button);
+    requireThat(sameData(attempts, [
+      'PlayerGui/SamuraiBossAlert/Root/BossCard/Join/Button/Reach',
+      'PlayerGui/SamuraiGlobalBossHud/Group/Leave/Reach',
+      'PlayerGui/SamuraiHud/AutoClick/AutoClick_gray/Reach',
+    ]), `Unexpected Samurai HUD button sequence ${attempts.join(', ')}`);
+    return 'The boss alert takes priority over EventLive. The boss HUD and AutoClick confirm recovery at Home.';
+  }
   return 'With the hub collapsed, a fresh World Boss invite recovers a stalled map and restores Auto Fight at Home.';
+}
+
+async function samuraiFarmCountdown(session) {
+  const state = await farmInvite(session);
+  requireThat(metric(state, 'farmJoins') === 0 && metric(state, 'farmLeaves') === 0 && metric(state, 'farmToggles') === 0,
+    'The boss countdown or health bar caused an unrelated click');
+  requireThat(state.controls.farmAuto === true && moduleState(state).farmRecoveries === 0,
+    'Auto Farm changed Auto Fight or counted a recovery without a Boss Fight banner');
+  return 'The countdown and boss health bar leave unrelated Join buttons untouched.';
 }
 
 async function samuraiFarmMoving(session) {
@@ -664,6 +687,12 @@ const CHECKS = [
   ['proactive-afk', 'Anti-AFK: 75-second timer while collapsed', 'samurai', {}, proactiveAfk],
   ['samurai-farm', 'Auto Farm: World Boss recovery at Home', 'samurai', {controls: {farmMode: 'stuck'}}, samuraiFarm],
   ['samurai-farm-moving', 'Auto Farm: respect map changes', 'samurai', {controls: {farmMode: 'moving'}}, samuraiFarmMoving],
+  ['samurai-boss-banner', 'Auto Farm: mobile Boss Fight banner and nested Join', 'samurai',
+    {width: 390, height: 844, controls: {farmMode: 'boss-banner'}}, samuraiFarm],
+  ['samurai-boss-countdown', 'Auto Farm: ignore unrelated Join near countdown and HP', 'samurai',
+    {width: 390, height: 844, controls: {farmMode: 'boss-countdown'}}, samuraiFarmCountdown],
+  ['samurai-alert', 'Auto Farm: SamuraiBossAlert, GlobalBossHud and AutoClick', 'samurai',
+    {width: 390, height: 844, controls: {farmMode: 'samurai-alert'}}, samuraiFarm],
   ['lifecycle', 'Hub: re-execution and full cleanup', 'samurai', {}, lifecycle],
   ['visibility-observer', 'Hub: passive learning while collapsed', 'samurai', {}, visibilityObserver],
   ['missing-capability', 'Capability: getconnections unavailable', 'samurai', { capabilities: { getconnections: false } }, missingCapability],
