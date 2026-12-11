@@ -122,6 +122,7 @@ local eventNames={Activated=true,MouseButton1Click=true,InputBegan=true,InputCha
 local farmModes={hidden=true,stuck=true,moving=true,off=true,position=true,['position-failed']=true,mixed=true,warming=true,unrelated=true,['price-label']=true,
     ['boss-banner']=true,['boss-moving']=true,['boss-countdown']=true,['boss-paid']=true,
     ['samurai-alert']=true,['samurai-live']=true,['samurai-paid']=true,['samurai-off']=true,
+    ['samurai-top']=true,['samurai-late']=true,['samurai-unsafe']=true,['samurai-outside']=true,['samurai-duplicate']=true,
     ['join-failed']=true,['leave-failed']=true,['auto-failed']=true,['auto-stays-on']=true,ambiguous=true,paid=true}
 
 function M.new(options)
@@ -134,6 +135,11 @@ function M.new(options)
     sim.controls={level=90,requiredLevel=100,readable=true,openerMode='normal',openerDelay=1,openerEvent='Activated',eggMode='hidden',eggDelay=1,farmMode='hidden'}
     for k,v in pairs(options.controls or {})do sim.controls[k]=v end
     assert(farmModes[sim.controls.farmMode],'Invalid farm mode')
+    -- Layout, hit testing and the browser use screen pixels. AbsolutePosition
+    -- is measured from the inset origin even for a HUD drawing above it.
+    local function topInset()
+        return sim.scenario=='samurai' and sim.controls.farmMode=='samurai-top' and 36 or 0
+    end
     sim.metrics={rebirths=0,paidActions=0,afkDown=0,afkUp=0,toolActivations=0,popupOpens=0,prompts={},eggOpen3=0,eggOpen1=0,eggAuto=0,eggAttempts=0,eggRejected=0,farmJoins=0,farmLeaves=0,farmToggles=0}
     sim.worldObjects={}
     function sim:event(kind,message)
@@ -315,7 +321,7 @@ function M.new(options)
                 if key=='Parent'then return rawget(t,'_parent')end
                 if key=='AbsolutePosition' or key=='AbsoluteSize'then
                     sim:layoutGui();local r=sim.layout[t._id];r=r and r.rect or rect(0,0,0,0)
-                    return key=='AbsolutePosition' and vector(r.x,r.y) or vector(r.width,r.height)
+                    return key=='AbsolutePosition' and vector(r.x,r.y-topInset()) or vector(r.width,r.height)
                 end
                 if methods[key]then return methods[key]end
                 if eventNames[key]then t._events[key]=t._events[key] or signal(t,key);return t._events[key]end
@@ -371,7 +377,8 @@ function M.new(options)
     E.print=function(...)logArgs('print',...)end;E.warn=function(...)logArgs('warn',...)end
     E.task={spawn=function(fn,...)return enqueue(fn,{...},0)end,defer=function(fn,...)return enqueue(fn,{...},0)end,delay=function(delay,fn,...)return enqueue(fn,{...},delay)end,wait=function(seconds)return coroutine.yield(seconds or .01)end}
     local vu={CaptureController=function()assert(sim.capabilities.virtualUser,'VirtualUser unavailable')end,Button2Down=function()assert(sim.capabilities.virtualUser,'VirtualUser unavailable');sim.metrics.afkDown=sim.metrics.afkDown+1;sim:event('fixture.afk','VirtualUser button down')end,Button2Up=function()sim.metrics.afkUp=sim.metrics.afkUp+1;sim:event('fixture.afk','VirtualUser button up')end}
-    local services={Players={LocalPlayer=player,GetPlayerFromCharacter=function(_,model)return model==player.Character and player or nil end},UserInputService=uis,Workspace=workspace,VirtualUser=vu,GuiService={GetGuiInset=function()return vector(),vector()end},RunService={Heartbeat=signal(nil,'Heartbeat'),RenderStepped=signal(nil,'RenderStepped')},StarterGui={SetCore=function(_,key,value)sim:event('notification',key..': '..tostring(value))end},HttpService={JSONEncode=function(_,value)return encodeHttp(value)end}}
+    local guiService={GetGuiInset=function()return vector(0,topInset()),vector()end}
+    local services={Players={LocalPlayer=player,GetPlayerFromCharacter=function(_,model)return model==player.Character and player or nil end},UserInputService=uis,Workspace=workspace,VirtualUser=vu,GuiService=guiService,RunService={Heartbeat=signal(nil,'Heartbeat'),RenderStepped=signal(nil,'RenderStepped')},StarterGui={SetCore=function(_,key,value)sim:event('notification',key..': '..tostring(value))end},HttpService={JSONEncode=function(_,value)return encodeHttp(value)end}}
     E.game={PlaceId=sim.placeId,GameId=sim.scenario=='unsupported'and 999999 or 123456,Loaded=signal(nil,'Loaded')}
     function E.game:IsLoaded()return true end
     function E.game:GetService(name)
@@ -395,9 +402,13 @@ function M.new(options)
         if not self.layoutDirty then return end
         self.layoutDirty=false;self.layout={}
         local viewport=rect(0,0,self.width,self.height)
+        local inset=topInset()
+        local safeArea=rect(0,inset,self.width,self.height-inset)
         local function visit(node,parentRect,clip,visible,display,z,listOffset)
             local p=node._props;local isGui=node:IsA('GuiObject');local r=parentRect
-            if node:IsA('ScreenGui')then visible=visible and p.Enabled~=false;display=p.DisplayOrder or 0;z=0;r=viewport
+            if node:IsA('ScreenGui')then
+                visible=visible and p.Enabled~=false;display=p.DisplayOrder or 0;z=0
+                r=p.IgnoreGuiInset and viewport or safeArea
             elseif isGui then
                 local d,pd=p.Size or size(100,100),p.Position or pos(0,0)
                 local w,h=parentRect.width*d.X.Scale+d.X.Offset,parentRect.height*d.Y.Scale+d.Y.Offset
@@ -493,7 +504,7 @@ function M.new(options)
     end
     sim:createCharacter()
     if sim.scenario=='samurai'then
-        local menu=make('Frame','Menu',gameMain,{Position=pos(18,sim.height-110),Size=size(180,90),BackgroundTransparency=1})
+        local menu=make('Frame','Menu',gameMain,{Position=udim2(0,18,1,-110),Size=size(180,90),BackgroundTransparency=1})
         local generation,kind,openerConnection=0,nil,nil
         local nested
         local function popupKind()
@@ -677,6 +688,7 @@ function M.new(options)
                 if self.farm.mode==mode then return end
                 cancelFarmJob(self.farm.pending);cancelFarmJob(self.farm.movement);cancelFarmJob(self.farm.warming)
                 cancelFarmJob(self.farm.expiry)
+                if self.farm.extraBoss then self.farm.extraBoss:Destroy()end
                 if self.farm.teleport then self.characterRoot.CFrame=cf(0,0,0)end
                 if nested and self.farm.live then
                     -- Preserve the Rebirth fixture when both controls share SamuraiHud.
@@ -728,7 +740,7 @@ function M.new(options)
                 end
                 farm.hud=pg:FindFirstChild('SamuraiHud')or make('ScreenGui','SamuraiHud',pg,{ResetOnSpawn=false,DisplayOrder=1})
                 farm.map=label(farm.hud,'CurrentMap','World 8',118,34);farm.map.Visible=false
-                farm.autoPanel=frame(farm.hud,'AutoClick',self.width-130,self.height-72,118,54)
+                farm.autoPanel=frame(farm.hud,'AutoClick',self.width-130,self.height-topInset()-72,118,54)
                 local function setAuto(on)
                     if farm.auto then farm.auto:Destroy()end
                     farm.auto=fixtureButton(on and 'AutoClick_green'or 'AutoClick_gray','',farm.autoPanel,0,0,118,54)
@@ -774,13 +786,18 @@ function M.new(options)
                     end
                 end
                 local function join()
-                    respond('farmJoins','join-failed',1,function()
+                    local late=mode=='samurai-late'
+                    respond('farmJoins','join-failed',late and 14 or 1,function()
                         farm.open=false
                         farm.invite.Enabled=false
                         farm.arena.Enabled=true
                         farm.map.Text='World Boss'
                         self.characterRoot.CFrame=cf(70,0,0)
+                        -- An unrelated HUD duplicate must not hide the unique arena exit.
+                        if late then farm.extraBoss=frame(farm.hud,'Boss',0,0,1,1)end
                     end)
+                    -- The game can enter the arena before the Join callback returns.
+                    if late then coroutine.yield(21)end
                 end
                 local function joinPanel(parent,x,y)
                     local holder=frame(parent,'Join',x,y,92,44)
@@ -803,19 +820,30 @@ function M.new(options)
                     label(card,'Nameplate','Raijin, The Thunder',180,72)
                     joinPanel(card,184,14)
                 end
-                local group=frame(farm.arena,'Group',self.width/2-130,70,260,54)
-                label(group,'Status','Đấu trường',132,54)
-                local leave=fixtureButton('Leave','',group,140,0,110,54)
-                label(leave,'Label','Leave',110,54).Visible=false
-                label(leave,'Icon','↩',110,54).TextSize=24
-                overlay(leave,110,54,function()
+                local top=mode=='samurai-top'
+                farm.arena.IgnoreGuiInset=top
+                local y=top and 11 or mode=='samurai-outside' and -500 or 70
+                local h=top and 22 or 54
+                local group=frame(farm.arena,'Group',self.width/2-130,y,260,h)
+                label(group,'Status','Đấu trường',132,h)
+                local leave=fixtureButton('Leave','',group,140,0,110,h)
+                local unsafe=mode=='samurai-unsafe'
+                local icon=mode=='samurai-alert' or mode=='samurai-live'
+                label(leave,'Label','Leave',110,unsafe and 28 or h).Visible=not icon
+                if icon then label(leave,'Icon','↩',110,h).TextSize=24
+                else leave.BackgroundColor3=color(.87,.2,.15)end
+                if unsafe then label(leave,'Price','R$ 99',110,26,28)end
+                local function exitArena()
                     respond('farmLeaves','leave-failed',1,function()
+                        if farm.extraBoss then farm.extraBoss:Destroy();farm.extraBoss=nil end
                         farm.arena.Enabled=false
                         farm.map.Text='Home'
                         self.characterRoot.CFrame=cf(145,0,0)
                         setAuto(false)
                     end)
-                end)
+                end
+                overlay(leave,110,h,unsafe and paid or exitArena)
+                if mode=='samurai-duplicate'then overlay(leave,110,h,exitArena)end
                 -- Short transitions force recovery to use the actual HUD change.
                 self.characterRoot.CFrame=cf(0,0,0)
                 farm.movement=enqueue(function()

@@ -228,6 +228,11 @@ async function farmInvite(session) {
   state = await session.command({action: 'fixture', operation: 'boss-invite'});
   requireThat(state.controls.bossInvite === true, 'Fixture did not show the World Boss invitation');
   state = await session.command({action: 'advance', seconds: 12});
+  if (state.controls.farmMode === 'samurai-late') {
+    requireThat(moduleState(state).farmState === 'joining' && metric(state, 'farmLeaves') === 0,
+      'Late Join advanced before the arena appeared');
+    state = await session.command({action: 'advance', seconds: 8});
+  }
   requireThat(state.hub.collapsed && moduleState(state).autoFarm === true && !state.lastError,
     'Auto Farm did not stay active while collapsed');
   requireThat(metric(state, 'paidActions') === 0, 'Auto Farm touched a paid control');
@@ -245,13 +250,22 @@ async function samuraiFarm(session) {
     requireThat(state.logs.includes('/Join/Reach'), 'Expected the nested Join target from the five-second banner');
     return 'The mobile Boss Fight banner recovers a player moving back and forth on the same map.';
   }
-  if (state.controls.farmMode === 'samurai-alert') {
+  const mode = state.controls.farmMode;
+  if (['samurai-alert', 'samurai-top', 'samurai-late'].includes(mode)) {
     const attempts = interactionEvents(state).filter(e => e.kind === 'farm.attempt').map(e => e.details.button);
     requireThat(sameData(attempts, [
       'PlayerGui/SamuraiBossAlert/Root/BossCard/Join/Button/Reach',
       'PlayerGui/SamuraiGlobalBossHud/Group/Leave/Reach',
       'PlayerGui/SamuraiHud/AutoClick/AutoClick_gray/Reach',
     ]), `Unexpected Samurai HUD button sequence ${attempts.join(', ')}`);
+    if (mode === 'samurai-top') {
+      requireThat(interactionEvents(state).some(e => e.kind === 'farm.leave-check' && e.details.layout === 'top-inset'),
+        'Expected the arena exit in the top inset');
+      return 'The red Leave button near the top of the screen is recognized above the GUI origin.';
+    }
+    if (mode === 'samurai-late') {
+      return 'The arena appears after 14 seconds. Leave and Auto Fight finish while Join is still waiting.';
+    }
     return 'The boss alert takes priority over EventLive. The boss HUD and AutoClick confirm recovery at Home.';
   }
   return 'With the hub collapsed, a fresh World Boss invite recovers a stalled map and restores Auto Fight at Home.';
@@ -693,6 +707,10 @@ const CHECKS = [
     {width: 390, height: 844, controls: {farmMode: 'boss-countdown'}}, samuraiFarmCountdown],
   ['samurai-alert', 'Auto Farm: SamuraiBossAlert, GlobalBossHud and AutoClick', 'samurai',
     {width: 390, height: 844, controls: {farmMode: 'samurai-alert'}}, samuraiFarm],
+  ['samurai-top', 'Auto Farm: Leave in the top inset', 'samurai',
+    {width: 390, height: 844, controls: {farmMode: 'samurai-top'}}, samuraiFarm],
+  ['samurai-late', 'Auto Farm: delayed arena and pending Join callback', 'samurai',
+    {width: 390, height: 844, controls: {farmMode: 'samurai-late'}}, samuraiFarm],
   ['lifecycle', 'Hub: re-execution and full cleanup', 'samurai', {}, lifecycle],
   ['visibility-observer', 'Hub: passive learning while collapsed', 'samurai', {}, visibilityObserver],
   ['missing-capability', 'Capability: getconnections unavailable', 'samurai', { capabilities: { getconnections: false } }, missingCapability],

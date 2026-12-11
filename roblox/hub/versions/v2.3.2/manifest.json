@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 1,
+  "kind": "hub",
+  "name": "Roblox Hub",
+  "version": "v2.3.2",
+  "status": "experimental",
+  "platforms": [
+    "Android",
+    "Desktop"
+  ],
+  "verifiedInGame": false,
+  "games": [
+    {
+      "slug": "one-plus-samurai-adventure",
+      "name": "+1 Samurai Adventure",
+      "version": "v1.6.2",
+      "placeIds": [
+        120076752101491
+      ],
+      "runtime": {
+        "environment": "executor",
+        "key": "__SAMURAI_AFK_REBIRTH_V1",
+        "guiName": "__SAMURAI_AFK_REBIRTH_V1",
+        "stopMethod": "Stop",
+        "runningField": "Running",
+        "hideMethod": "CancelSelection",
+        "logMethod": "ExportLogs",
+        "preserveFields": [
+          "OpenPath",
+          "LearnedProfile"
+        ]
+      },
+      "status": "experimental",
+      "platforms": [
+        "Android"
+      ],
+      "verifiedInGame": false,
+      "sourcePath": "games/one-plus-samurai-adventure/versions/v1.6.2/main.lua",
+      "sha256": "0abeee82b49b2986a6904e3ac8cec21e9fadccf74a45e753402d50b4dc8a6683"
+    },
+    {
+      "slug": "steal-a-superpower",
+      "name": "Steal a Superpower!",
+      "version": "v0.2.0",
+      "placeIds": [
+        74183246285569
+      ],
+      "runtime": {
+        "environment": "global",
+        "key": "SASPHubState",
+        "guiName": "SASPSelfContainedHub",
+        "stopMethod": "Stop",
+        "runningField": "Running",
+        "logMethod": "ExportLogs"
+      },
+      "status": "experimental",
+      "platforms": [
+        "Android"
+      ],
+      "verifiedInGame": false,
+      "sourcePath": "games/steal-a-superpower/versions/v0.2.0/main.lua",
+      "sha256": "d36bc830905101f0fa753e50ed77a3f87a357d824071078126d04128865ff545"
+    }
+  ],
+  "sourcePath": "hub/versions/v2.3.2/main.lua",
+  "registryPath": "hub/versions/v2.3.2/registry.json",
+  "sha256": "39c54cce88de75bbcb75160d2f30507176d8d70aabd7ffdc7471c4352a4cdec2"
+}

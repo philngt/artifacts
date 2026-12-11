@@ -1,9 +1,9 @@
--- +1 Samurai Adventure | Rebirth, Anti-AFK, Open 3 and Auto Farm | v1.6.1
+-- +1 Samurai Adventure | Rebirth, Anti-AFK, Open 3 and Auto Farm | v1.6.2
 -- Game: https://www.roblox.com/games/120076752101491
 -- Standalone module: no downloaded code, HTTP requests, or guessed remotes.
 --
 -- HOW TO USE
--- Run through Roblox Hub v2.3.1 for all shared controls. Automation starts
+-- Run through Roblox Hub v2.3.2 for all shared controls. Automation starts
 -- OFF; Record events starts ON and observes only natural mouse/touch gestures.
 -- The embedded hub offers guided setup and compacts its board while the user
 -- touches the real game icon. Natural learning and explicit manual selection
@@ -83,7 +83,7 @@ local S = {
     OpenInput = nil, OpenNext = "Activated", OpenFailures = 0,
     Learning = false, LearnConnections = {}, LearnEpoch = 0,
     Pick = nil, PickGesture = nil,
-    Epoch = 0, Version = "1.6.1", Embedded = false,
+    Epoch = 0, Version = "1.6.2", Embedded = false,
     RecordEvents = true, ObserverEpoch = 0, ObserverState = "waiting", ObserverReason = "Click the normal Rebirth icon once to learn it.",
     Observation = nil, InteractionEvents = {}, InteractionSequence = 0, EventLimit = 100,
     LearnedProfile = rememberedProfile, ObserverCallbacks = setmetatable({}, {__mode = "k"}),
@@ -344,7 +344,7 @@ S.Collapsed = false
 make("UICorner", panel, {CornerRadius = UDim.new(0, 10)})
 local title = make("TextLabel", panel, {
     Size = UDim2.new(1, -44, 0, 32), Position = UDim2.fromOffset(8, 0),
-    Text = "SAMURAI v1.6.1 | Auto Rebirth", Active = true,
+    Text = "SAMURAI v1.6.2 | Auto Rebirth", Active = true,
     BackgroundTransparency = 1, TextColor3 = Color3.new(1, 1, 1),
     Font = Enum.Font.GothamBold, TextSize = 13,
     TextXAlignment = Enum.TextXAlignment.Left,
@@ -406,7 +406,7 @@ local function refresh()
     openEventButton.Text = "Mo: " .. S.OpenMode
     learnButton.Text = S.Learning and "Huy chon" or "Chon nut mo"
     pickerLayer.Visible = S.Learning and (S.Embedded or not S.Collapsed)
-    title.Text = S.Collapsed and "SAMURAI v1.6.1" or "SAMURAI v1.6.1 | Auto Rebirth"
+    title.Text = S.Collapsed and "SAMURAI v1.6.2" or "SAMURAI v1.6.2 | Auto Rebirth"
     collapseButton.Text = S.Collapsed and "+" or "-"
     saveButton.BackgroundColor3 = S.Learning and S.Pick
         and Color3.fromRGB(45, 110, 77) or Color3.fromRGB(55, 66, 85)
@@ -940,9 +940,18 @@ local function press(buttonObject, mode, input, preferred, epoch, target)
                     logEvent("button.aborted", {id = dispatchId, target = target, event = name, beforeHandler = index})
                     return false, "Da dung/thay doi che do."
                 end
-                S.DispatchDepth = S.DispatchDepth + 1
+                -- FarmBusy already excludes competing features. A game handler
+                -- can remain suspended until the player leaves the arena.
+                if farmAction then
+                    if S.RecordEvents and S.FarmLastInvite then
+                        S.FarmLastInvite[target:sub(6) .. "Event"] = name
+                    end
+                else
+                    S.DispatchDepth = S.DispatchDepth + 1
+                end
                 local called, err = pcall(handler.Function, table.unpack(args))
-                S.DispatchDepth = math.max(0, S.DispatchDepth - 1)
+                if not farmAction then S.DispatchDepth = math.max(0, S.DispatchDepth - 1) end
+                if farmAction and epoch ~= S.FarmEpoch then return false, "Farm step ended." end
                 -- Only a Rebirth dispatch might produce a late Rebirth popup.
                 -- A 3s guard renewed by every 1.5s egg would block all learning.
                 if not farmAction and target ~= "egg-open-three" then S.DispatchUntil = os.clock() + CONFIG.OpenWait end
@@ -1724,7 +1733,7 @@ end
 -- displayed map or a large movement alongside the actual controls.
 -- A timer or a callback return cannot confirm a map change.
 do
-    local STALL, TIMEOUT, POLL = 60, 12, 0.5
+    local STALL, TIMEOUT, JOIN_TIMEOUT, POLL = 60, 12, 30, 0.5
     local HOME_RADIUS, TELEPORT, FIGHT_SPAN = 80, 120, 180
     local INVITE_WINDOW, EARLY = 5, 3
     local session = {}
@@ -1755,6 +1764,20 @@ do
         local pos, size = button.AbsolutePosition, button.AbsoluteSize
         local x, y = pos.X + size.X / 2, pos.Y + size.Y / 2
         return size.X > 0 and size.Y > 0 and x >= 0 and y >= 0 and x < viewport.X and y < viewport.Y
+    end
+
+    -- Leave sits in the top bar. Its reported center can be above the
+    -- inset origin even while the button is visible on the physical screen.
+    -- Confine this adjustment to the recorded boss HUD hit area.
+    local function arenaLayout(button)
+        if onScreen(button) then return "viewport" end
+        local pos, size = button.AbsolutePosition, button.AbsoluteSize
+        local x, y = pos.X + size.X / 2, pos.Y + size.Y / 2
+        local viewport = workspace.CurrentCamera.ViewportSize
+        if size.X <= 0 or size.Y <= 0 or x < 0 or x >= viewport.X or y >= 0 then return end
+        local ok, inset = pcall(function() return game:GetService("GuiService"):GetGuiInset().Y end)
+        if ok and type(inset) == "number" and y + math.min(inset, 128) >= 0 then return "top-inset" end
+        if pos.Y + size.Y > 0 then return "top-edge" end
     end
 
     -- A Boss Fight banner can have separate branches for its heading, timer
@@ -1844,6 +1867,8 @@ do
     local function readControl(owner, scopes, view, binding)
         local action, state, reach, invalid, caption
         local expected = binding and binding.kind
+        local arena = binding and binding.source == "arena"
+        local ambiguous
         local function examine(node)
             local name = key(node.Name)
             local text = isText(node) and key(node.Text) or ""
@@ -1867,10 +1892,15 @@ do
         examine(guard)
         for _, node in ipairs(guard:GetDescendants()) do
             if node:IsA("GuiButton") and visible(node) and node ~= owner then
-                if not hitArea(node) or reach then invalid = true else reach = node end
+                if hitArea(node) then
+                    if reach then ambiguous = true else reach = node end
+                elseif not arena or enabledButton(node) then
+                    ambiguous = true
+                end
             end
             if node:IsA("GuiObject") and visible(node) then examine(node) end
         end
+        if ambiguous then invalid = true end
         if binding then
             -- The two manually recorded Reach buttons can be completely blank.
             -- The HUD shortcut was only observed by its exact Join label.
@@ -1887,7 +1917,16 @@ do
         local accepted, heading
         if binding then accepted = true else accepted, heading = inScope(owner, action, scopes, caption) end
         local target = reach or owner
-        if not target:IsA("GuiButton") or not onScreen(target) then return end
+        if arena then
+            local field = view.leave
+            if ambiguous then field.check = "ambiguous"; return end
+            if not reach then field.check = "missing-reach"; return end
+            field.layout = arenaLayout(target)
+            if not field.layout then field.check = "offscreen"; return end
+            field.check = invalid and "unsafe" or not enabledButton(target) and "disabled" or "ready"
+        elseif not target:IsA("GuiButton") or not onScreen(target) then
+            return
+        end
         if action == "join" and caption and caption:sub(1,4) == "join" then view.joinHint = target end
         if not accepted then return end
         local valid = not invalid and enabledButton(target) and (binding or not owner:IsA("GuiButton") or enabledButton(owner))
@@ -1951,10 +1990,13 @@ do
             end
             return node
         end
+        -- Resolve the arena independently. Duplicate invitation panels can
+        -- overlap while the game is switching from the event to the fight.
+        local leave = branch(playerGui, "SamuraiGlobalBossHud", "Group", "Leave")
+        local duplicateArena = view.duplicate
         local hud = branch(playerGui, "SamuraiHud")
         local alert = branch(playerGui, "SamuraiBossAlert", "Root", "BossCard", "Join")
         local live = branch(hud, "Boss", "EventLive", "Join")
-        local leave = branch(playerGui, "SamuraiGlobalBossHud", "Group", "Leave")
         local function bind(kind, source, owner, guard)
             local field = {count=0, source=source}
             view[kind] = field
@@ -1971,7 +2013,8 @@ do
             bind("join", "live", branch(live, "Button"), live)
         end
         if leave then bind("leave", "arena", leave, leave) end
-        view.arenaVisible = leave ~= nil
+        if duplicateArena then view.leave.check = "ambiguous" end
+        view.arenaVisible = duplicateArena or leave ~= nil and view.leave.check ~= "offscreen"
         return branch(hud, "AutoClick"), hud
     end
     local function scan(diagnostics)
@@ -2103,13 +2146,16 @@ do
         return false
     end
     local function send(action, control, now)
+        -- Retire any handler still yielding from the previous step. Its
+        -- eventual return cannot run a sibling handler or stop a newer step.
+        S.FarmEpoch = S.FarmEpoch + 1
         local epoch = S.FarmEpoch
         local button = control.button
         if control.wrapper and not hasListeners(button) and hasListeners(control.wrapper) then
             button = control.wrapper
         end
         if action == "join" then
-            session.joinSource = control.source
+            session.joinSource, session.joinTime = control.source, now
             outcome("join-dispatched")
             if S.RecordEvents and S.FarmLastInvite then
                 S.FarmLastInvite.path = pathText(objectPath(button))
@@ -2119,7 +2165,8 @@ do
             S.FarmLastInvite[action .. "Path"] = pathText(objectPath(button))
         end
         S.FarmBusy = true
-        session.action, session.deadline, session.stable = action, now + TIMEOUT, nil
+        local timeout = action == "join" and control.source and JOIN_TIMEOUT or TIMEOUT
+        session.action, session.deadline, session.stable = action, now + timeout, nil
         status(steps[action][1], action, steps[action][2])
         event("attempt", {action = action, button = pathText(objectPath(button))})
         -- A game callback may yield. Keep the watchdog independent and
@@ -2128,9 +2175,6 @@ do
             if epoch ~= S.FarmEpoch then return end
             local ok, sent, detail = pcall(press, button, "Auto", S.LastInput, nil, epoch, "farm-" .. action)
             if epoch ~= S.FarmEpoch then return end
-            if ok and sent and S.RecordEvents and S.FarmLastInvite then
-                S.FarmLastInvite[action .. "Event"] = detail
-            end
             if not ok or not sent then
                 S.LastError = safeText(ok and detail or sent)
                 stop(action .. "-blocked")
@@ -2138,6 +2182,7 @@ do
         end)
     end
     local function finish()
+        S.FarmEpoch = S.FarmEpoch + 1
         outcome("recovered")
         S.FarmRecoveries = S.FarmRecoveries + 1
         S.FarmBusy = false
@@ -2147,25 +2192,48 @@ do
         session = {home=session.home, invited=true, hadHint=true, hadAlert=true}
         status("watching", "recovered", "Đã về Home · Auto Fight ON")
     end
+    local function trackLeave(field, now, busy)
+        local check = field.check or "absent"
+        if check == "ready" and busy then check = "busy" end
+        if check == session.leaveCheck then return end
+        session.leaveCheck = check
+        local delay = math.floor((now - session.joinTime) * 10) / 10
+        if S.RecordEvents and S.FarmLastInvite then
+            local last = S.FarmLastInvite
+            last.leaveCheck, last.leaveLayout = check, field.layout
+            if check == "ready" then last.leaveDelaySeconds = delay end
+        end
+        event("leave-check", {check=check, layout=field.layout, seconds=delay})
+        if check == "ready" then
+            status("joining", "leave-ready", "Đã vào World Boss · chờ nút Leave ổn định")
+        else
+            status("joining", "join", "Đã bấm Join · chờ nút Leave")
+        end
+    end
     local function recover(view, now, busy)
         if now >= session.deadline then stop(session.action .. "-timeout"); return end
-        if busy or view.conflict then session.stable = nil; return end
         if session.action == "join" then
+            if session.joinSource then trackLeave(view.leave, now, busy) end
             -- The exact Leave control was absent before Join. Its appearance
             -- is stronger than guessed travel distance, even when the HUD
             -- continues to offer an EventLive Join throughout the fight.
-            local native = session.joinSource and view.leave.source == "arena"
+            local native = view.leave.source == "arena" and view.leave.check == "ready"
             local arrived = native or view.map == "boss" or (not view.map
                 and distance(view.position, session.start) >= TELEPORT)
-            if not arrived or not view.leave.button or not native and view.join.count ~= 0 then
+            if busy or not arrived or not view.leave.button or not native and (view.conflict or view.join.count ~= 0) then
                 session.stable = nil
                 return
+            end
+            if session.leaveTarget ~= view.leave.button then
+                session.leaveTarget, session.stable = view.leave.button, nil
             end
             session.stable = session.stable or now
             if now - session.stable >= 1.5 then
                 session.arena, session.nativeArena = view.position, native
                 send("leave", view.leave, now)
             end
+        elseif busy or view.conflict then
+            session.stable = nil
         elseif session.action == "leave" then
             local exited = session.nativeArena and not view.arenaVisible and view.map ~= "boss"
                 and view.autoPanel and view.auto.button and view.auto.button:IsDescendantOf(view.autoPanel)
@@ -2296,13 +2364,15 @@ do
         poll() -- baseline: an invite already on screen must not be consumed
     end
     function Farm.report()
-        local data = {map = S.FarmMap, auto = S.FarmAuto, stallSeconds = STALL, timeout = TIMEOUT,
+        local data = {map = S.FarmMap, auto = S.FarmAuto, stallSeconds = STALL, timeout = TIMEOUT, joinTimeout = JOIN_TIMEOUT,
             lastInvite = S.FarmLastInvite, lastReset = session.resetReason,
             ageSeconds = session.since and math.floor(os.clock() - session.since) or 0}
         if S.AutoFarm or S.FarmState == "paused" then
             local ok, view = pcall(scan, true)
             if ok then
                 data.visiblePaths = view.hints
+                data.leaveCheck = view.leave.check or "absent"
+                data.leaveLayout = view.leave.layout
                 for _, kind in ipairs({"join", "leave", "auto"}) do
                     local button = view[kind].button
                     data[kind .. "Count"] = view[kind].count
