@@ -87,8 +87,116 @@ async function loaded(session, slug) {
   return state;
 }
 
+const SHARED_IDS = ['anti-afk', 'record-events', 'copy-event-report', 'clear-event-log',
+  'telegram-settings', 'telegram-events'];
+
+function sharedDefaults(state) {
+  const {features, shared} = state.hub;
+  requireThat(new Set(features.map(f => f.id)).size === features.length, 'Duplicate Hub tool');
+  requireThat(features.every(f => f.scope === (SHARED_IDS.includes(f.id) ? 'shared' : 'game')),
+    'A feature has the wrong owner');
+  requireThat(SHARED_IDS.every(id => feature(state, id).group === 'Dùng chung'), 'Shared tools are missing their group');
+  requireThat(!shared.antiAfk && shared.recordEvents && !shared.telegram.enabled,
+    'Only passive recording should start enabled');
+  requireThat(state.hub.passiveCount === 1 && nodeNamed(state, 'AutoHubActiveCount').text.startsWith('0 '),
+    'Passive recording was counted as active automation');
+}
+
+async function sharedTools(session) {
+  let state = await session.command({action: 'execute'});
+  sharedDefaults(state);
+  const sasp = state.scenario === 'sasp';
+  if (sasp) {
+    requireThat(moduleState(state).running && feature(state, 'auto-farm-mobs').scope === 'game',
+      'SASP lost its own controls');
+  } else {
+    requireThat(state.hub.status === 'unsupported' && !moduleState(state).running && state.hub.features.length === SHARED_IDS.length,
+      'Unexpected game controls at an unknown PlaceId');
+  }
+  state = await clickNamed(session, 'AutoHubTab_shared');
+  requireThat(state.hub.tab === 'shared' && visibleFeatures(state).every(id => SHARED_IDS.includes(id)),
+    'The shared tab included a game-specific control');
+  await clickNamed(session, 'AutoHubFavorite_anti-afk');
+  state = await clickNamed(session, 'AutoHubTab_favorites');
+  requireThat(sameData(visibleFeatures(state), ['anti-afk']), 'Cannot save a shared favorite');
+  await clickNamed(session, 'AutoHubFeature_anti-afk');
+  await clickNamed(session, 'AutoHubCollapse');
+  const button = sasp ? 'OpenPack' : 'SampleAction';
+  state = await clickNamed(session, button);
+  requireThat(state.hub.shared.interactionEvents.some(e => e.kind === 'interaction.begin' && e.details.path.endsWith('/' + button)),
+    'Shared recorder missed a game GUI click');
+  await session.command({action: 'advance', seconds: 60});
+  state = await session.command({action: 'advance', seconds: 16});
+  requireThat(state.hub.shared.antiAfkPulses === 1 && metric(state, 'afkDown') === 1 && metric(state, 'afkUp') === 1,
+    'Expected a single balanced shared timer pulse while collapsed');
+  await clickNamed(session, 'AutoHubLauncher');
+  await clickNamed(session, 'AutoHubTab_shared');
+  state = await clickNamed(session, 'AutoHubFeature_record-events');
+  requireThat(!state.hub.shared.recordEvents, 'Recorder did not turn off');
+  const before = state.hub.shared.interactionEvents;
+  await clickNamed(session, 'AutoHubCollapse');
+  await clickNamed(session, button);
+  await clickNamed(session, 'AutoHubLauncher');
+  await session.command({action: 'respawn'});
+  state = await session.command({action: 'advance', seconds: 6});
+  requireThat(sameData(state.hub.shared.interactionEvents, before), 'Recorder captured events while off');
+  await clickNamed(session, 'AutoHubFeature_record-events');
+  state = await clickNamed(session, 'AutoHubFeature_copy-event-report');
+  const report = JSON.parse(state.clipboard);
+  requireThat(report.schemaVersion === 1 && report.placeId === state.placeId && report.hubVersion === state.hub.version,
+    'Report lacks the hub or place identity');
+  requireThat(report.state.recording && report.state.antiAfk && report.state.antiAfkPulses === 1
+    && Array.isArray(report.recentEvents) && report.recentEvents.length > 0 && report.recentEvents.length <= 100,
+    'Report lacks shared state or bounded events');
+  state = await clickNamed(session, 'AutoHubFeature_clear-event-log');
+  requireThat(sameData(state.hub.shared.interactionEvents.map(e => e.kind), ['recorder.cleared']),
+    'Clear event log failed to replace earlier events with a single marker');
+  state = await session.command({action: 'idle'});
+  requireThat(metric(state, 'afkDown') === 2 && metric(state, 'afkUp') === 1, 'Idle did not produce one held input');
+  state = await clickNamed(session, 'AutoHubStopAll');
+  requireThat(!state.hub.shared.antiAfk && !state.hub.shared.recordEvents && metric(state, 'afkUp') === 2
+    && moduleState(state).running === sasp, 'Stop All did not release shared input or changed game routing');
+  await clickNamed(session, 'AutoHubReload');
+  state = await clickNamed(session, 'AutoHubTab_favorites');
+  requireThat(sameData(visibleFeatures(state), ['anti-afk']) && !feature(state, 'anti-afk').enabled,
+    'Reload lost the shared favorite or restored automation');
+  return `Shared favorites, timer, idle, reports, clear and Stop All work on ${state.scenario}.`;
+}
+
+async function sharedTelegram(session) {
+  await loaded(session, 'one-plus-samurai-adventure');
+  await clickNamed(session, 'AutoHubTab_shared');
+  await search(session, 'telegram-settings');
+  let state = await clickNamed(session, 'AutoHubFeature_telegram-settings');
+  requireThat(state.hub.shared.telegram.demo && !state.nodes.some(n => n.isTextBox && n.name.startsWith('AutoHubTelegram')),
+    'Simulator must use demo mode without credential inputs');
+  await clickNamed(session, 'AutoHubTelegramSave');
+  await clickNamed(session, 'AutoHubTelegramTest');
+  state = await session.command({action: 'advance', seconds: .5});
+  const {telegram} = state.hub.shared;
+  requireThat(telegram.configured && telegram.sent === 1 && !telegram.enabled,
+    'Demo test must run once without subscribing to events');
+  await clickNamed(session, 'AutoHubTelegramClose');
+  await search(session, 'telegram-events');
+  state = await clickNamed(session, 'AutoHubFeature_telegram-events');
+  requireThat(state.hub.shared.telegram.enabled, 'Could not enable demo events');
+  await search(session, 'anti-afk');
+  await clickNamed(session, 'AutoHubFeature_anti-afk');
+  state = await session.command({action: 'advance', seconds: 2});
+  requireThat(state.hub.shared.telegram.sent === 2, 'Anti-AFK ON did not send one demo event');
+  state = await clickNamed(session, 'AutoHubFeature_anti-afk');
+  requireThat(state.hub.shared.telegram.pending > 0, 'Anti-AFK OFF was not queued');
+  await clickNamed(session, 'AutoHubStopAll');
+  state = await session.command({action: 'advance', seconds: 3});
+  const stopped = state.hub.shared.telegram;
+  requireThat(!stopped.enabled && stopped.pending === 0 && stopped.sent === 2,
+    'Stop All left demo events enabled or delivered a pending event');
+  return 'Telegram demo runs locally and requires an explicit switch for event notifications.';
+}
+
 async function samuraiDefaults(session) {
   let state = await loaded(session, 'one-plus-samurai-adventure');
+  sharedDefaults(state);
   requireThat(moduleState(state).autoRebirth === false, 'Auto Rebirth must start OFF');
   requireThat(moduleState(state).autoFarm === false && feature(state, 'auto-farm').enabled === false,
     'Auto Farm must start OFF');
@@ -119,7 +227,7 @@ async function saspDefaults(session) {
 
 async function unsupported(session) {
   let state = await session.command({ action: 'execute' });
-  requireThat(state.hub?.status === 'unsupported', 'Unknown place was not rejected');
+  requireThat(state.hub?.status === 'unsupported', 'Unknown place was routed incorrectly');
   requireThat(!moduleState(state).running, 'Unknown place started a game module');
   requireThat(!moduleState(state).slug, 'Unknown place selected a game module');
   requireThat(String(state.logs || '').includes('PlaceId'), 'Diagnostics do not identify the place');
@@ -399,7 +507,7 @@ async function searchFilters(session) {
   let state = await search(session, '  ANTI-AFK  ');
   requireThat(sameData(visibleFeatures(state), ['anti-afk']), 'Case-insensitive search did not isolate Anti-AFK');
   state = await search(session, feature(state, 'record-events').group);
-  requireThat(visibleFeatures(state).includes('record-events'), 'Search does not match the recorder feature group');
+  await reveal(session, 'AutoHubFeature_record-events');
   requireThat(!visibleFeatures(state).includes('auto-rebirth'), 'Group search left an unrelated toggle visible');
   state = await search(session, 'no-such-feature-987');
   requireThat(visibleFeatures(state).length === 0, 'An unmatched query leaves feature controls visible');
@@ -693,6 +801,9 @@ const CHECKS = [
   ['samurai-defaults', 'Samurai: routing and OFF defaults', 'samurai', {}, samuraiDefaults],
   ['sasp-defaults', 'SASP: routing and OFF defaults', 'sasp', {}, saspDefaults],
   ['unsupported', 'Unknown place: no module execution', 'unsupported', {}, unsupported],
+  ['shared-sasp', 'Shared tools in Steal a Superpower!', 'sasp', {}, sharedTools],
+  ['shared-unsupported', 'Shared tools without a game module', 'unsupported', {width: 390, height: 844}, sharedTools],
+  ['shared-telegram', 'Telegram demo in the shared tab', 'samurai', {width: 390, height: 844}, sharedTelegram],
   ['level-gate', 'Samurai: actual GUI and level gate', 'samurai', {}, levelGate],
   ['samurai-layout', 'Samurai: nested Reach and Gauge/Level in a crowded HUD', 'samurai',
     {controls: {level: 1234, requiredLevel: 1235}}, samuraiLayout],

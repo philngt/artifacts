@@ -372,6 +372,9 @@ function M.new(options)
         return hostDate(format,timestamp or (1700000000+math.floor(sim.now)))
     end};E.workspace=workspace
     E.getgenv=function()return executor end
+    -- Keep the Telegram panel in demo mode. No transport or credential
+    -- inputs are provided in either native or WebAssembly sessions.
+    E.__HUB_SIMULATOR=true
     E.typeof=function(v)if type(v)=='table' and rawget(v,'_class')then return 'Instance'end;return type(v)end
     local function logArgs(kind,... )local pieces={};for i=1,select('#',...)do pieces[#pieces+1]=tostring(select(i,...))end;sim:event(kind,table.concat(pieces,' '))end
     E.print=function(...)logArgs('print',...)end;E.warn=function(...)logArgs('warn',...)end
@@ -1031,6 +1034,10 @@ function M.new(options)
         for i,record in ipairs({{'OpenPack','Open Pack'},{'Rebirth','Rebirth'},{'BuyUpgrade','Buy Upgrade'},{'EquipBest','Equip Best'}})do
             fixtureButton(record[1],record[2],menu,0,(i-1)*48,190,40,function()local key='gui.'..record[1];sim.metrics.prompts[key]=(sim.metrics.prompts[key]or 0)+1;sim:event('fixture.gui',record[2]..' accepted (simulated)')end)
         end
+    else
+        fixtureButton('SampleAction','Thử ghi thao tác',gameMain,16,16,160,44,function()
+            sim:event('fixture.gui','Sample action accepted (simulated)')
+        end)
     end
     function sim:execute(source)
         assert(type(source)=='string'and #source>0,'Expected a Lua bundle')
@@ -1042,19 +1049,25 @@ function M.new(options)
         self.lastHub=executor.__ROBLOX_UNIVERSAL_HUB or self.lastHub
         return self:snapshot()
     end
+    -- Custom executor fixtures can exercise the real form. Keep their inputs
+    -- out of the event stream, snapshots and replayable command histories.
+    local function privateInput(node)
+        return node:IsA('TextBox') and (node.Name=='AutoHubTelegramToken' or node.Name=='AutoHubTelegramChatId')
+    end
     function sim:snapshot()
         self:layoutGui()
         local nodes=array()
         for _,item in pairs(self.layout)do local n,p=item.object,item.object._props
             local radius,stroke=0,nil
             -- Keep RichText in the Lua fixture and send plain visible text to the DOM renderer.
-            local displayText=tostring(p.Text or '')
+            local displayText=privateInput(n) and '' or tostring(p.Text or '')
             if p.RichText then displayText=displayText:gsub('<[^>]*>','')end
             for _,child in ipairs(n._children)do
                 if child.ClassName=='UICorner'then local value=child.CornerRadius or {Scale=0,Offset=8};radius=math.min(item.rect.width,item.rect.height)*(value.Scale or 0)+(value.Offset or 0)
                 elseif child.ClassName=='UIStroke'and child.Enabled~=false then stroke={color=hex(child.Color),thickness=child.Thickness or 1,transparency=child.Transparency or 0}end
             end
             nodes[#nodes+1]={id=n._id,parentId=n.Parent and n.Parent._id or '',className=n.ClassName,name=n.Name,text=displayText,rect=item.rect,visible=item.visible,backgroundColor=hex(p.BackgroundColor3),backgroundTransparency=p.BackgroundTransparency or 0,textColor=hex(p.TextColor3),textTransparency=p.TextTransparency or 0,textSize=p.TextSize or 14,font=tostring(p.Font or ''),zIndex=item.z,displayOrder=item.display,clipRect=item.clip,isButton=n:IsA('GuiButton'),active=p.Active~=false,interactable=p.Interactable~=false,autoButtonColor=p.AutoButtonColor~=false,isTextBox=n:IsA('TextBox'),editable=n:IsA('TextBox')and p.TextEditable~=false,placeholderText=tostring(p.PlaceholderText or ''),placeholderColor=hex(p.PlaceholderColor3),focused=self.focusedTextBox==n,scrollable=n:IsA('ScrollingFrame'),scrollY=(p.CanvasPosition or vector()).Y,maxScroll=n._maxScroll or 0,cornerRadius=radius,stroke=stroke,borderSize=p.BorderSizePixel or 0,borderColor=hex(p.BorderColor3),textXAlignment=tostring(p.TextXAlignment or ''),textYAlignment=tostring(p.TextYAlignment or ''),textWrapped=p.TextWrapped==true,order=n._order}
+            if privateInput(n) then nodes[#nodes].privateInput=true end
         end
         table.sort(nodes,function(a,b)if a.displayOrder~=b.displayOrder then return a.displayOrder<b.displayOrder end;if a.zIndex~=b.zIndex then return a.zIndex<b.zIndex end;return a.order<b.order end)
         local h=executor.__ROBLOX_UNIVERSAL_HUB or self.lastHub
@@ -1085,7 +1098,7 @@ function M.new(options)
             if ok and type(features)=='table'then for _,feature in ipairs(features)do
                 if type(feature)=='table'then
                     local safe={}
-                    for _,key in ipairs({'id','label','description','group','kind','enabled','available','reason','passive'})do
+                    for _,key in ipairs({'id','label','description','group','kind','enabled','available','reason','passive','scope'})do
                         local value=feature[key];local kind=type(value)
                         if kind=='string'or kind=='boolean'or (kind=='number'and finite(value))then safe[key]=value end
                     end
@@ -1093,8 +1106,39 @@ function M.new(options)
                 end
             end end
         end
+        local shared=h and h.Shared
+        if type(shared)=='table'then
+            local events=safeRecord(shared.InteractionEvents)
+            if type(events)~='table' or #events==0 then events=array()end
+            result.hub.shared={antiAfk=shared.AntiAFK==true,recordEvents=shared.RecordEvents==true,
+                antiAfkPulses=finite(shared.AfkPulses)and shared.AfkPulses or 0,
+                interactionEvents=events,recentEventCount=#events}
+            if type(shared.Telegram)=='table' and type(shared.Telegram.Status)=='function'then
+                local ok,status=pcall(shared.Telegram.Status)
+                if ok and type(status)=='table' then
+                    result.hub.shared.telegram={configured=status.configured==true,enabled=status.enabled==true,
+                        demo=status.demo==true,sent=finite(status.sent)and status.sent or 0,
+                        pending=finite(status.pending)and status.pending or 0,
+                        status=type(status.status)=='string'and safeRecord(status.status)or ''}
+                end
+            end
+        end
         if type(sm)=='table'then
-            result.module.recordEvents=sm.RecordEvents==true;result.module.recording=sm.RecordEvents==true
+            -- Historical Samurai bundles used module-local counters. Preserve
+            -- their snapshot fields when inspecting a hub with shared services.
+            local common=self.scenario=='samurai' and result.hub.shared
+            if common then
+                result.module.antiAfk=common.antiAfk
+                result.module.recordEvents=common.recordEvents
+                result.module.interactionEvents=common.interactionEvents
+                result.module.recentEventCount=common.recentEventCount
+            else
+                result.module.recordEvents=sm.RecordEvents==true
+                result.module.interactionEvents=type(sm.InteractionEvents)=='table'and safeRecord(sm.InteractionEvents)or array()
+                if #result.module.interactionEvents==0 then result.module.interactionEvents=array()end
+                result.module.recentEventCount=type(sm.InteractionEvents)=='table'and #sm.InteractionEvents or 0
+            end
+            result.module.recording=result.module.recordEvents
             result.module.autoOpen3=sm.AutoOpenThree==true or sm.AutoOpen3==true
             result.module.autoFarm=sm.AutoFarm==true
             result.module.farmState=type(sm.FarmState)=='string'and sm.FarmState or ''
@@ -1107,9 +1151,6 @@ function M.new(options)
             result.module.learnedProfile=safeRecord(sm.LearnedProfile)
             result.module.learnedOpener=type(sm.LearnedProfile)=='table'and safeRecord(sm.LearnedProfile.path)or nil
             result.module.openSource=type(sm.LearnedProfile)=='table'and sm.LearnedProfile.origin or ''
-            result.module.interactionEvents=type(sm.InteractionEvents)=='table'and safeRecord(sm.InteractionEvents)or array()
-            if #result.module.interactionEvents==0 then result.module.interactionEvents=array()end
-            result.module.recentEventCount=type(sm.InteractionEvents)=='table'and #sm.InteractionEvents or 0
         end
         if self.scenario=='samurai'then
             result.controls.popupVisible=self.popup~=nil and self.popup.Visible==true
@@ -1146,7 +1187,10 @@ function M.new(options)
                 assert(item and item.visible and node.TextEditable~=false,'TextBox is not editable or visible')
             end
             if action=='text'then
-                if node.Text~=request.text then node.Text=request.text;self:event('input.text',node:GetFullName()..' | '..request.text)end
+                if node.Text~=request.text then
+                    node.Text=request.text
+                    if not privateInput(node) then self:event('input.text',node:GetFullName()..' | '..request.text) end
+                end
             elseif request.focused then node:CaptureFocus()
             else node:ReleaseFocus(request.enterPressed)end
             self:advance(0)

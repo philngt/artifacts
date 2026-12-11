@@ -1,9 +1,9 @@
 // Shared browser protocol validation; the native CLI uses the same field names.
-export const SIMULATOR_VERSION = "1.5.2";
+export const SIMULATOR_VERSION = "1.6.0";
 export const SCENARIOS = Object.freeze([
   {id: "samurai", name: "+1 Samurai Adventure", placeId: 120076752101491, description: "Auto Farm, World Boss, Rebirth, mở trứng và Anti-AFK."},
   {id: "sasp", name: "Steal a Superpower!", placeId: 74183246285569, description: "NPC, boss, packs, prompts và bộ công cụ hiện có."},
-  {id: "unsupported", name: "Game chưa hỗ trợ", placeId: 999999, description: "Kiểm tra nhận diện và trạng thái unsupported."},
+  {id: "unsupported", name: "Game chưa có module", placeId: 999999, description: "Thử Anti-AFK, ghi sự kiện và xuất báo cáo trong nhóm Dùng chung."},
 ]);
 const CAPABILITIES = new Set(["getconnections", "fireproximityprompt", "firesignal", "virtualUser", "clipboard"]);
 export function clone(value) { return structuredClone(value); }

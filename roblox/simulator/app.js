@@ -13,7 +13,7 @@
   };
   const statusNames = {
     "not-loaded": "Chưa chạy", booting: "Khởi tạo", loading: "Đang nạp",
-    loaded: "Hub đã nạp", stopped: "Đã dừng", unsupported: "Chưa hỗ trợ", error: "Lỗi runtime",
+    loaded: "Hub đã nạp", stopped: "Đã dừng", unsupported: "Chưa có module", error: "Lỗi runtime",
   };
   const moduleNames = {
     "one-plus-samurai-adventure": "+1 Samurai Adventure",
@@ -145,9 +145,10 @@
     const metrics = snapshot.metrics || {};
     const controls = snapshot.controls || {};
     const selected = typeof hub.selected === "object" ? hub.selected?.slug : hub.selected;
-    $("hub-status").textContent = statusNames[hub.status] || hub.status || "Chưa chạy";
+    const sharedOnly = hub.status === "unsupported" && hub.shared;
+    $("hub-status").textContent = sharedOnly ? "Hub đã nạp" : statusNames[hub.status] || hub.status || "Chưa chạy";
     $("status-indicator").className = `status-indicator ${hub.status || ""}`;
-    $("selected-module").textContent = selected ? (moduleNames[selected] || selected) : "Chưa nạp module";
+    $("selected-module").textContent = sharedOnly ? "Chỉ công cụ dùng chung" : selected ? (moduleNames[selected] || selected) : "Chưa nạp module";
     $("place-id").textContent = String(snapshot.placeId ?? "—");
     $("clock-time").textContent = formatClock(snapshot.time);
     $("node-count").textContent = `${(snapshot.nodes || []).filter((node) => node.visible).length} GUI nodes`;
@@ -186,17 +187,27 @@
       const value = snapshot.capabilities?.[input.dataset.capability];
       if (typeof value === "boolean" && document.activeElement !== input) input.checked = value;
     }
-    const sasp = snapshot.scenario === "sasp";
-    $("metric-one-label").textContent = sasp ? "Tool activations" : "Rebirth mô phỏng";
-    $("metric-one").textContent = String(finite(sasp ? metrics.toolActivations : metrics.rebirths));
-    $("metric-one-note").textContent = sasp ? "Tool:Activate() trong fixture" : "Kết quả từ fixture";
-    $("metric-two-label").textContent = sasp ? "Prompt activations" : "Lượt mở popup";
-    const prompts = typeof metrics.prompts === "object" ? Object.values(metrics.prompts || {}).reduce((total, value) => total + finite(value), 0) : finite(metrics.prompts);
-    $("metric-two").textContent = String(sasp ? prompts : finite(metrics.popupOpens));
-    $("metric-two-note").textContent = sasp ? `${finite(metrics.highlights)} highlights trong world` : "Callback đã chạy";
+    if (snapshot.scenario === "unsupported") {
+      $("metric-one-label").textContent = "Công cụ dùng chung";
+      $("metric-one").textContent = String((hub.features || []).filter(item => item.scope === "shared").length);
+      $("metric-one-note").textContent = "Chưa có module riêng";
+      $("metric-two-label").textContent = "Sự kiện đã ghi";
+      $("metric-two").textContent = String(finite(hub.shared?.recentEventCount));
+      $("metric-two-note").textContent = hub.shared?.recordEvents ? "Đang ghi" : "Đã tắt ghi";
+      $("metric-one").title = "";
+    } else {
+      const sasp = snapshot.scenario === "sasp";
+      $("metric-one-label").textContent = sasp ? "Tool activations" : "Rebirth mô phỏng";
+      $("metric-one").textContent = String(finite(sasp ? metrics.toolActivations : metrics.rebirths));
+      $("metric-one-note").textContent = sasp ? "Tool:Activate() trong fixture" : "Kết quả từ fixture";
+      $("metric-two-label").textContent = sasp ? "Prompt activations" : "Lượt mở popup";
+      const prompts = typeof metrics.prompts === "object" ? Object.values(metrics.prompts || {}).reduce((total, value) => total + finite(value), 0) : finite(metrics.prompts);
+      $("metric-two").textContent = String(sasp ? prompts : finite(metrics.popupOpens));
+      $("metric-two-note").textContent = sasp ? `${finite(metrics.highlights)} highlights trong world` : "Callback đã chạy";
+      $("metric-one").title = `Paid actions: ${finite(metrics.paidActions)}`;
+    }
     replaceMetricPair($("metric-afk"), metrics.afkDown, metrics.afkUp);
     replaceMetricPair($("metric-runtime"), metrics.jobs, metrics.connections);
-    $("metric-one").title = `Paid actions: ${finite(metrics.paidActions)}`;
     renderStage(snapshot);
     renderEvents(snapshot.events || []);
     renderInstances(snapshot.nodes || []);
@@ -611,7 +622,7 @@
   $("step-button").addEventListener("click", () => send({action: "advance", seconds: 1}));
   $("farm-advance").addEventListener("click", () => send({action: "advance", seconds: 60}));
   $("idle-button").addEventListener("click", () => send({action: "idle"}));
-  for (const id of ["respawn-button", "sasp-respawn"]) $(id).addEventListener("click", () => send({action: "respawn"}));
+  $("respawn-button").addEventListener("click", () => send({action: "respawn"}));
   for (const id of ["level", "required-level", "readable", "opener-mode", "opener-delay", "opener-event", "egg-mode", "egg-delay", "farm-mode"]) $(id).addEventListener("change", () => {
     $("delay-field").hidden = !["delayed", "lazy"].includes($("opener-mode").value);
     $("egg-delay-field").hidden = $("egg-mode").value === "hidden";

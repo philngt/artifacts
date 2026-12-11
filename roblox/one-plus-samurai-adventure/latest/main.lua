@@ -1,9 +1,513 @@
--- +1 Samurai Adventure | Rebirth, Anti-AFK, Open 3 and Auto Farm | v1.6.2
+-- Hub shared tools v1.0.0. The packager embeds this factory once.
+-- All delivery is opt-in. Only the Telegram transport can read credentials.
+local function createHubTools(player, playerGui, env, options)
+    local opts = options or {}
+    local S = {Running = true, AntiAFK = false, AfkEpoch = 0, AfkPulses = 0, AfkIdleSignals = 0,
+        Held = false, Connections = {}, Capabilities = {}, RecordEvents = true,
+        InteractionEvents = {}, InteractionSequence = 0, EventLimit = 100, LogStarted = os.clock()}
+    local CONFIG = {AfkInterval = 75, AfkMinimumGap = 5}
+    local UIS = game:GetService("UserInputService")
+    local httpService, virtualUser
+    pcall(function() httpService = game:GetService("HttpService") end)
+    pcall(function() virtualUser = game:GetService("VirtualUser") end)
+    S.Capabilities.virtualUser = virtualUser ~= nil
+    local function connect(signal, fn)
+        table.insert(S.Connections, signal:Connect(fn))
+    end
+    local function telegram()
+        local token, chat, enabled, generation = nil, nil, false, 0
+        local queue, last, sent, running, nextAt = {}, {}, 0, false, 0
+        local demo = __HUB_SIMULATOR == true
+        local status = demo and "Mô phỏng · không gửi ra ngoài" or "Chưa cấu hình"
+        local function transport()
+            if type(request) == "function" then return request end
+            if type(http_request) == "function" then return http_request end
+            if type(syn) == "table" and type(syn.request) == "function" then return syn.request end
+        end
+        local function supported()
+            return demo or (transport() ~= nil and httpService ~= nil and type(httpService.JSONEncode) == "function"
+                and type(httpService.JSONDecode) == "function")
+        end
+        local unavailable = "Executor cần hỗ trợ request và JSON để gửi Telegram."
+        local T = {}
+        function T.Status()
+            return {configured = token ~= nil, enabled = enabled, demo = demo, available = supported(),
+                sent = sent, pending = #queue + (running and 1 or 0), status = status}
+        end
+        -- Reconfiguration, Stop All and closing invalidate queued work and
+        -- late responses. An HTTP request already in flight cannot be recalled.
+        function T.Disable()
+            enabled, generation, queue, last, running = false, generation + 1, {}, {}, false
+            status = token and "Đã lưu trong phiên · gửi sự kiện đang tắt" or "Chưa cấu hình"
+        end
+        function T.Clear()
+            token, chat, sent = nil, nil, 0
+            T.Disable()
+        end
+        function T.Save(key, dest)
+            -- A failed replacement must never leave the old recipient active.
+            T.Clear()
+            if not supported() then return false, unavailable end
+            if demo then
+                key, dest = "demo", "local"
+            else
+                key = tostring(key or ""):match("^%s*(.-)%s*$")
+                dest = tostring(dest or ""):match("^%s*(.-)%s*$")
+                local secret = key:match("^%d+:([%w_%-]+)$")
+                if not secret or #secret < 20 or #key > 128 then return false, "Bot Token không hợp lệ." end
+                if not ((dest:match("^%-?[1-9]%d*$") and #dest <= 17)
+                    or (dest:match("^@[%a][%w_]+$") and #dest >= 6 and #dest <= 33)) then
+                    return false, "Nhập Chat ID dạng số hoặc @username của kênh."
+                end
+            end
+            token, chat = key, dest
+            status = demo and "Đã cấu hình mẫu · chỉ mô phỏng" or "Đã lưu trong phiên · bấm Gửi thử để kiểm tra."
+            return true, status
+        end
+        function T.Enable(value)
+            if not value then T.Disable(); return true end
+            if not token then return false, "Mở Cấu hình Telegram và lưu trước khi bật." end
+            if not supported() then return false, unavailable end
+            enabled = true
+            status = demo and "Đang mô phỏng thông báo" or "Đang nhận sự kiện"
+            return true
+        end
+        local function deliver(message)
+            if demo then return true, "Mô phỏng thành công · không gửi ra ngoài" end
+            local call = transport()
+            if not call then return false, unavailable end
+            -- Never surface an HTTP exception, URL or response body. Some
+            -- executors include the entire request in their error messages.
+            local response = call({
+                Url = "https://api.telegram.org/bot" .. token .. "/sendMessage",
+                Method = "POST", Headers = {["Content-Type"] = "application/json"},
+                Body = httpService:JSONEncode({chat_id = chat, text = message}), Timeout = 10,
+            })
+            if type(response) ~= "table" then return false, "Không nhận được phản hồi từ Telegram." end
+            local code = tonumber(response.StatusCode or response.Status)
+            if code == 401 or code == 404 then return false, "Kiểm tra lại Bot Token." end
+            if code == 400 or code == 403 then return false, "Kiểm tra Chat ID, quyền gửi và lệnh /start." end
+            if code == 429 then return false, "Telegram giới hạn tần suất. Thử lại sau." end
+            if code ~= 200 or response.Success == false then return false, "Telegram chưa xác nhận tin nhắn." end
+            local body = httpService:JSONDecode(response.Body)
+            if type(body) ~= "table" or body.ok ~= true then return false, "Telegram từ chối tin nhắn." end
+            return true, "Telegram đã nhận tin nhắn."
+        end
+        local function send(message, test)
+            if not token or (not test and not enabled) then return false, "Hãy lưu cấu hình trước." end
+            if not supported() then return false, unavailable end
+            local now = os.clock()
+            if test and running then return false, "Đang gửi. Hãy đợi kết quả." end
+            for previous, at in pairs(last) do
+                if now - at >= 15 then last[previous] = nil end
+            end
+            if not test and last[message] then return false end
+            if #queue >= 10 then return false end
+            last[message] = now
+            table.insert(queue, message)
+            if running then return true end
+            local ticket = generation
+            running, status = true, "Đang gửi…"
+            task.spawn(function()
+                while ticket == generation and #queue > 0 do
+                    local item = table.remove(queue, 1)
+                    if nextAt > os.clock() then task.wait(nextAt - os.clock()) end
+                    if ticket ~= generation then return end
+                    nextAt = os.clock() + 2
+                    local waiting = true
+                    if not demo then
+                        task.delay(12, function()
+                            if waiting and ticket == generation then
+                                T.Disable()
+                                status = "Telegram phản hồi quá lâu. Đã tắt gửi."
+                            end
+                        end)
+                    end
+                    local ok, success, detail = pcall(deliver, item)
+                    waiting = false
+                    if ticket ~= generation then return end
+                    if not ok or not success then
+                        T.Disable()
+                        status = ok and detail or "Không thể gửi Telegram. Kiểm tra kết nối và quyền HTTP."
+                        return
+                    end
+                    sent, status = sent + 1, detail
+                end
+                if ticket == generation then running = false end
+            end)
+            return true
+        end
+        function T.Test() return send("Roblox Hub · Tin nhắn thử kết nối Telegram.", true) end
+        function T.Notify(message)
+            if enabled then send("Roblox Hub · " .. (opts.gameName or "Place " .. tostring(game.PlaceId)) .. "\n" .. message, false) end
+        end
+        return T
+    end
+    S.Telegram = opts.telegram or telegram()
+    local function safeText(value, limit)
+        local ok, result = pcall(tostring, value)
+        if not ok then return "<unreadable>" end
+        result = result:gsub("[%c]", " ")
+        result = result:gsub("%d+:[%w_%-]+", function(candidate)
+            return #candidate >= 22 and "<redacted>" or candidate
+        end)
+        for _, private in ipairs({player.Name or "", player.DisplayName or "", tostring(player.UserId or "")}) do
+            if #private >= 3 then result = result:gsub(private:gsub("([^%w])", "%%%1"), "<account>") end
+        end
+        result = result:gsub("[%w%.%+_%-]+@[%w%.%-]+%.[%a]+", "<redacted>")
+        limit = limit or 240
+        if #result <= limit then return result end
+        -- Limits are bytes, but a report string must end on a complete UTF-8 codepoint.
+        local cut = math.max(0, limit - 3)
+        local first = cut
+        while first > 0 do
+            local byte = result:byte(first)
+            if byte < 128 or byte >= 192 then break end
+            first = first - 1
+        end
+        if first > 0 then
+            local byte = result:byte(first)
+            local width = byte < 128 and 1 or byte < 224 and 2 or byte < 240 and 3 or 4
+            if first + width - 1 > cut then cut = first - 1 end
+        else
+            cut = 0
+        end
+        return result:sub(1, cut) .. "..."
+    end
+    local function serializable(value, depth)
+        local kind = type(value)
+        if kind == "string" then return safeText(value, 300) end
+        if kind == "number" or kind == "boolean" then return value end
+        if kind ~= "table" or (depth or 0) > 8 then return nil end
+        local result, count = {}, 0
+        for key, child in pairs(value) do
+            count = count + 1
+            if count > 128 then break end
+            if type(key) == "string" or type(key) == "number" then result[key] = serializable(child, (depth or 0) + 1) end
+        end
+        return result
+    end
+
+    S.SafeText, S.Serializable = safeText, serializable
+    local function logEvent(kind, data)
+        if opts.log then
+            local parts = {}
+            for k, v in pairs(data or {}) do table.insert(parts, k .. "=" .. safeText(v, 100)) end
+            table.sort(parts)
+            opts.log(kind, table.concat(parts, " | "))
+        end
+        if S.OnLog then pcall(S.OnLog, kind, data) end
+    end
+    function S.Record(kind, details)
+        if not S.Running or not S.RecordEvents then return end
+        S.InteractionSequence = S.InteractionSequence + 1
+        local event = {seq=S.InteractionSequence, time=math.max(0, os.clock() - S.LogStarted),
+            kind=safeText(kind, 64), details=serializable(details or {})}
+        table.insert(S.InteractionEvents, event)
+        if #S.InteractionEvents > S.EventLimit then table.remove(S.InteractionEvents, 1) end
+    end
+    -- Only observe a pointer over a game button. No textbox contents, button
+    -- captions, key codes, coordinates, chat or arbitrary account data.
+    local function observe(input)
+        if not S.RecordEvents or not S.Running or S.HandlesInput then return end
+        local kind = input.UserInputType
+        if kind ~= Enum.UserInputType.Touch and kind ~= Enum.UserInputType.MouseButton1 then return end
+        if UIS:GetFocusedTextBox() then return end
+        for _, object in ipairs(playerGui:GetGuiObjectsAtPosition(input.Position.X, input.Position.Y)) do
+            local button, path, node = nil, {}, object
+            while node and node ~= playerGui do
+                if node:IsA("TextBox") or node.Name == opts.guiName or node.Name == "TouchGui"
+                    or node.Name == "__ROBLOX_UNIVERSAL_HUB_GUI" then return end
+                local name = tostring(node.Name)
+                if safeText(name, 64) ~= name or not name:match("^[%w_%- ]+$") then return end
+                for _, word in ipairs({"chat","account","login","token","credential","password","secret","email","input"}) do
+                    if name:lower():find(word, 1, true) then return end
+                end
+                if not button and node:IsA("GuiButton") then button = node end
+                if button then table.insert(path, 1, name) end
+                node = node.Parent
+            end
+            if button then
+                S.Record("interaction.begin", {inputType=tostring(kind), buttonClass=button.ClassName,
+                    path="PlayerGui/" .. table.concat(path,"/")})
+                return
+            end
+            if object:IsA("GuiObject") and object.Active then return end
+        end
+    end
+    connect(UIS.InputBegan, function(input) pcall(observe, input) end)
+
+    local function afkAge()
+        return S.AfkLastAt and math.max(0, math.floor(os.clock() - S.AfkLastAt))
+    end
+    local function afkRemaining()
+        return S.AntiAFK and S.AfkNextAt and math.max(0, math.ceil(S.AfkNextAt - os.clock())) or nil
+    end
+    local function afkSummary()
+        local age = afkAge()
+        return "Đã gửi " .. S.AfkPulses .. " lần" .. (age and " · gần nhất " .. age .. "s trước" or "")
+    end
+    local function afkDetail()
+        local remaining = afkRemaining()
+        local nextText = S.AfkBusy and "Đang gửi…" or remaining and ("Lần tới sau " .. remaining .. "s") or "OFF"
+        if S.AfkIdleWarning then nextText = "Roblox vẫn báo AFK. Xem log." end
+        return afkSummary() .. ". " .. nextText
+    end
+    local function releaseInput()
+        if S.Held and virtualUser then
+            local ok, err = pcall(function()
+                local result = virtualUser:Button2Up(Vector2.new(0, 0), S.Camera or CFrame.new())
+                assert(result ~= false, "VirtualUser Button2Up rejected")
+            end)
+            if ok then S.Held = false end
+            if not ok then
+                S.LastError = safeText(err)
+                S.AntiAFK, S.AfkNextAt = false, nil
+                S.Capabilities.virtualUser = false
+                S.AfkUnavailableReason = "Virtual input release was blocked: " .. S.LastError
+            end
+            logEvent("afk.release", {released = ok, error = not ok and safeText(err) or "none"})
+        end
+    end
+
+    local function setAfkEnabled(value)
+        if value ~= S.AntiAFK then
+            S.AfkEpoch = S.AfkEpoch + 1
+            S.AntiAFK = value
+            S.AfkNextAt = value and os.clock() + CONFIG.AfkInterval or nil
+            S.AfkIdleWarning = false
+        end
+        if not value then releaseInput() end
+    end
+
+    -- The timer and Idled use the same lock, deadline and cancellation generation.
+    -- Only a completed local down/up pair counts. A delayed device sends a single
+    -- pulse on resume, never a burst of attempts for missed deadlines.
+    local function pulseAfk(source)
+        if not S.Running or not S.AntiAFK or S.AfkBusy then return end
+        local started, epoch = os.clock(), S.AfkEpoch
+        if S.AfkLastStarted and started - S.AfkLastStarted < CONFIG.AfkMinimumGap then return end
+        S.AfkBusy = true
+        S.AfkLastStarted, S.AfkNextAt = started, started + CONFIG.AfkInterval
+        logEvent("afk.pulse", {phase = "begin", source = source, intervalSeconds = CONFIG.AfkInterval})
+        local ok, err = pcall(function()
+            assert(virtualUser, "VirtualUser unavailable")
+            S.Camera = workspace.CurrentCamera and workspace.CurrentCamera.CFrame or CFrame.new()
+            local captured = virtualUser:CaptureController()
+            assert(captured ~= false, "VirtualUser CaptureController rejected")
+            if not S.Running or not S.AntiAFK or S.AfkEpoch ~= epoch then return end
+            S.Held = true
+            local pressed = virtualUser:Button2Down(Vector2.new(0, 0), S.Camera)
+            assert(pressed ~= false, "VirtualUser Button2Down rejected")
+            task.wait(0.1)
+        end)
+        releaseInput()
+        S.AfkBusy = false
+        if S.AfkEpoch ~= epoch or not S.Running then
+            logEvent("afk.cancelled", {source = source, released = not S.Held})
+            return
+        end
+        if not ok or S.Held then
+            S.AntiAFK, S.AfkNextAt = false, nil
+            S.Capabilities.virtualUser = false
+            S.LastError = not ok and safeText(err) or S.LastError or "Virtual input could not be released."
+            S.AfkUnavailableReason = "Đã tắt Anti-AFK do lỗi VirtualUser. " .. S.LastError
+            logEvent("afk.pulse", {phase = "end", source = source, inputReturned = ok, released = not S.Held, error = S.LastError})
+            logEvent("capability.unavailable", {capability = "virtualUser", reason = S.LastError})
+            S.Telegram.Notify("Anti-AFK đã dừng do lỗi VirtualUser.")
+            if S.OnAfk then S.OnAfk() end
+            return
+        end
+        S.AfkPulses = S.AfkPulses + 1
+        S.AfkLastAt, S.AfkLastSource, S.AfkLastUTC = started, source, os.date("!%Y-%m-%dT%H:%M:%SZ")
+        logEvent("afk.pulse", {phase = "end", source = source, inputReturned = true, released = true,
+            pulses = S.AfkPulses, error = "none", resetConfirmed = false})
+        S.Record("afk.pulse", {source = source, pulses = S.AfkPulses})
+        if S.OnAfk then S.OnAfk() end
+    end
+
+    connect(player.Idled, function(seconds)
+        if not S.Running or not S.AntiAFK then return end
+        S.AfkIdleSignals = S.AfkIdleSignals + 1
+        S.AfkIdleSeconds = type(seconds) == "number" and math.floor(seconds) or nil
+        -- A reported idle period spanning our last input is useful evidence if
+        -- the client silently ignores VirtualUser. It is not proof of a disconnect.
+        S.AfkIdleWarning = S.AfkIdleSeconds ~= nil and S.AfkLastAt ~= nil
+            and S.AfkIdleSeconds > os.clock() - S.AfkLastAt + CONFIG.AfkMinimumGap
+        logEvent("afk.idle", {idleSeconds = S.AfkIdleSeconds, idleAfterInput = S.AfkIdleWarning,
+            busy = S.AfkBusy, secondsSincePulse = afkAge()})
+        pulseAfk("idle")
+    end)
+
+    -- One worker per shared instance, independent of egg/rebirth waits. Repeated toggles
+    -- only move the deadline. Stop works without an executor-specific task.cancel.
+    task.spawn(function()
+        while S.Running do
+            if S.AntiAFK and S.AfkNextAt then
+                if os.clock() >= S.AfkNextAt then pulseAfk("timer") end
+                if S.Running and S.AntiAFK and S.OnAfk then S.OnAfk() end
+            end
+            task.wait(S.AfkNextAt and math.max(0.05, math.min(1, S.AfkNextAt - os.clock())) or 1)
+        end
+    end)
+
+
+    S.AfkDetail, S.AfkSummary = afkDetail, afkSummary
+    function S.AfkLog()
+        return "Anti-AFK interval=" .. CONFIG.AfkInterval .. "s | pulses=" .. S.AfkPulses
+            .. " | last=" .. (S.AfkLastUTC or "none") .. " | source=" .. (S.AfkLastSource or "none")
+            .. " | secondsAgo=" .. tostring(afkAge() or "-") .. " | nextSeconds=" .. tostring(afkRemaining() or "-")
+            .. "\nIdle signals=" .. S.AfkIdleSignals .. " | lastIdleSeconds=" .. tostring(S.AfkIdleSeconds or "-")
+            .. " | idleAfterInput=" .. tostring(S.AfkIdleWarning == true) .. " | Roblox reset unconfirmed"
+    end
+    function S.ExportEventReport()
+        if not httpService or type(httpService.JSONEncode) ~= "function" then return nil, "Thiếu JSONEncode." end
+        local state, profile
+        if S.ReportData then state, profile = S.ReportData() end
+        state = state or {}
+        state.recording, state.antiAfk = S.RecordEvents, S.AntiAFK
+        state.antiAfkIntervalSeconds, state.antiAfkPulses = CONFIG.AfkInterval, S.AfkPulses
+        state.antiAfkLastUTC, state.antiAfkLastSource = S.AfkLastUTC, S.AfkLastSource
+        state.antiAfkLastSecondsAgo, state.antiAfkNextSeconds = afkAge(), afkRemaining()
+        state.antiAfkIdleSignals, state.antiAfkLastIdleSeconds = S.AfkIdleSignals, S.AfkIdleSeconds
+        state.antiAfkIdleAfterInput, state.antiAfkError = S.AfkIdleWarning == true, S.AfkUnavailableReason
+        state.telegram = S.Telegram.Status()
+        local data = {schemaVersion=1, placeId=game.PlaceId, hubVersion=opts.hubVersion,
+            moduleVersion=opts.moduleVersion or S.ModuleVersion, module=opts.slug, state=serializable(state),
+            profile=serializable(profile), recentEvents=serializable(S.InteractionEvents)}
+        local ok, result = pcall(httpService.JSONEncode, httpService, data)
+        if not ok then return nil, "Không thể tạo báo cáo JSON." end
+        return result
+    end
+
+    local function copyReport()
+        local output, reason = S.ExportEventReport()
+        if not output then return false, reason end
+        env.__ROBLOX_HUB_LAST_EVENT_REPORT = output
+        if S.OnExport then S.OnExport(output) end
+        local tried = {}
+        for _, candidate in ipairs({setclipboard or false, toclipboard or false}) do
+            if type(candidate) == "function" and not tried[candidate] then
+                tried[candidate] = true
+                local ok, result = pcall(candidate, output)
+                if ok and result ~= false then return true, "Đã sao chép báo cáo sự kiện." end
+            end
+        end
+        pcall(print, output)
+        return false, "Clipboard không khả dụng. Báo cáo đã in ra console."
+    end
+    local definitions = {
+        {"anti-afk", "Anti-AFK", "toggle", "Gửi thao tác mỗi 75 giây và khi Roblox báo AFK."},
+        {"telegram-settings", "Cấu hình Telegram", "action", "Lưu Bot Token, Chat ID và gửi thử trong phiên này."},
+        {"telegram-events", "Gửi sự kiện Telegram", "toggle", "Thông báo trạng thái tự động và lỗi. Không gửi log thô."},
+        {"record-events", "Record events", "toggle", "Ghi thao tác nút và sự kiện cục bộ. Không ghi nội dung nhập."},
+        {"copy-event-report", "Copy event report", "action", "Sao chép báo cáo JSON của phiên hiện tại."},
+        {"clear-event-log", "Clear event log", "action", "Xóa lịch sử ghi nhận. Giữ cấu hình và nút đã học."},
+    }
+    local ids = {}
+    for _, row in ipairs(definitions) do
+        if opts.settings or not row[1]:match("^telegram") then ids[row[1]] = row[3] end
+    end
+    function S.Owns(id) return ids[id] ~= nil end
+    local function availability(id)
+        if not S.Running then return false, "Công cụ đã dừng." end
+        if id == "anti-afk" and not S.Capabilities.virtualUser then
+            return false, S.AfkUnavailableReason or "Executor không hỗ trợ VirtualUser."
+        elseif id == "copy-event-report" and (not httpService or type(httpService.JSONEncode) ~= "function") then
+            return false, "Executor không hỗ trợ JSONEncode."
+        elseif id == "telegram-events" then
+            local t = S.Telegram.Status()
+            if not t.available then return false, "Executor cần hỗ trợ request và JSON." end
+            if not t.configured then return false, "Mở Cấu hình Telegram để lưu thông tin trước." end
+        end
+        return true
+    end
+    function S.GetFeatures()
+        local list, t = {}, S.Telegram.Status()
+        for _, row in ipairs(definitions) do
+            local id = row[1]
+            if ids[id] then
+                local available, reason = availability(id)
+                local active = id == "anti-afk" and S.AntiAFK or id == "record-events" and S.RecordEvents
+                    or id == "telegram-events" and t.enabled or false
+                local detail = row[4]
+                if id == "anti-afk" and active then detail = afkDetail() end
+                if id == "telegram-settings" and (t.demo or t.configured) then detail = t.status end
+                if id == "telegram-events" and active then
+                    detail = (t.demo and "Mô phỏng · " or "") .. "Đã gửi " .. t.sent .. " · đang chờ " .. t.pending
+                end
+                table.insert(list, {id=id, label=row[2], kind=row[3], group="Dùng chung", scope="shared",
+                    description=detail, available=available, reason=reason or "", enabled=active, passive=id=="record-events"})
+            end
+        end
+        return list
+    end
+    function S.SetFeature(id, value)
+        if not S.Running or ids[id] ~= "toggle" or type(value) ~= "boolean" then return false end
+        if value then
+            local available, reason = availability(id)
+            if not available then return false, reason end
+        end
+        if id == "anti-afk" then
+            setAfkEnabled(value)
+            if S.Held and not value then return false, "Không thể nhả thao tác VirtualUser." end
+            S.Record("toggle.afk", {enabled=value})
+            S.Telegram.Notify("Anti-AFK " .. (value and "ON" or "OFF"))
+            if S.OnAfk then S.OnAfk() end
+        elseif id == "record-events" then
+            S.RecordEvents = value
+            if S.OnRecording then S.OnRecording(value) end
+            if value then S.Record("recorder.enabled", {reason="explicit-toggle"}) end
+        elseif id == "telegram-events" then
+            return S.Telegram.Enable(value)
+        end
+        return true
+    end
+    function S.RunAction(id)
+        if not S.Running or ids[id] ~= "action" then return false end
+        if id == "copy-event-report" then return copyReport() end
+        if id == "telegram-settings" then return opts.settings() end
+        if id == "clear-event-log" then
+            if S.OnClear then S.OnClear() end
+            if opts.clear then opts.clear() end
+            S.InteractionEvents = {}
+            env.__ROBLOX_HUB_LAST_EVENT_REPORT = nil
+            S.Record("recorder.cleared", {reason="explicit-clear"})
+            return true, "Đã xóa lịch sử sự kiện."
+        end
+    end
+    function S.StopAll()
+        S.Telegram.Disable()
+        setAfkEnabled(false)
+        S.RecordEvents = false
+        if S.OnRecording then pcall(S.OnRecording, false) end
+        if S.OnAfk then pcall(S.OnAfk) end
+        if S.Held then return false, "Không thể nhả thao tác VirtualUser." end
+        return true
+    end
+    function S.Stop(keepConfig)
+        local ok, reason = S.StopAll()
+        if not keepConfig then S.Telegram.Clear() end
+        if not ok then return false, reason end
+        S.Running = false
+        for _, conn in ipairs(S.Connections) do conn:Disconnect() end
+        S.Connections = {}
+        S.OnLog, S.OnAfk, S.OnRecording, S.OnClear, S.ReportData, S.OnExport = nil,nil,nil,nil,nil,nil
+        return true
+    end
+    return S
+end
+
+-- Standalone builds use a private instance. A hub wrapper shadows this local.
+local HUB_TOOLS
+
+-- +1 Samurai Adventure | Rebirth, Anti-AFK, Open 3 and Auto Farm | v1.7.0
 -- Game: https://www.roblox.com/games/120076752101491
--- Standalone module: no downloaded code, HTTP requests, or guessed remotes.
+-- Build the standalone module with tools/release.py to include the shared factory.
+-- The hub passes its own instance. Telegram delivery requires explicit opt-in.
 --
 -- HOW TO USE
--- Run through Roblox Hub v2.3.2 for all shared controls. Automation starts
+-- Run through Roblox Hub v2.4.0 for all shared controls. Automation starts
 -- OFF; Record events starts ON and observes only natural mouse/touch gestures.
 -- The embedded hub offers guided setup and compacts its board while the user
 -- touches the real game icon. Natural learning and explicit manual selection
@@ -24,7 +528,7 @@
 -- including recording. Reload starts action automation OFF and preserves only
 -- the saved opener path/profile. Stop removes owned UI and disconnects listeners.
 -- Copy log includes bounded local evidence. Copy event report exports JSON;
--- neither log records text input nor sends telemetry or writes files.
+-- The local report excludes text inputs. Telegram never receives raw logs.
 -- English UI and executor getconnections support are required for automation.
 -- Anti-AFK sends a short VirtualUser input every 75s and on Player.Idled.
 -- A completed input pair does not prove Roblox reset its inactivity timer.
@@ -34,8 +538,6 @@
 
 local CONFIG = {
     Interval = 3, -- seconds between attempts; minimum 2 seconds
-    AntiAFK = false,
-    AfkInterval = 75, AfkMinimumGap = 5,
     AutoRebirth = false,
     OpenWait = 3, -- bounded popup observation window
     EggInterval = 1.5, EggBackoff = 6,
@@ -74,18 +576,16 @@ local oldGui = playerGui:FindFirstChild(KEY)
 if oldGui then oldGui:Destroy() end
 
 local S = {
-    Running = true, AntiAFK = CONFIG.AntiAFK, AutoRebirth = CONFIG.AutoRebirth,
+    Running = true, AutoRebirth = CONFIG.AutoRebirth,
     Connections = {}, Mode = "Auto", Attempts = 0, LastInput = nil,
-    Target = nil, Bar = nil, AfkBusy = false, Held = false,
-    AfkEpoch = 0, AfkPulses = 0, AfkIdleSignals = 0,
-    AfkNextAt = CONFIG.AntiAFK and os.clock() + CONFIG.AfkInterval or nil,
+    Target = nil, Bar = nil,
     OpenMode = "Auto", OpenPath = rememberedPath, OpenButton = nil,
     OpenInput = nil, OpenNext = "Activated", OpenFailures = 0,
     Learning = false, LearnConnections = {}, LearnEpoch = 0,
     Pick = nil, PickGesture = nil,
-    Epoch = 0, Version = "1.6.2", Embedded = false,
-    RecordEvents = true, ObserverEpoch = 0, ObserverState = "waiting", ObserverReason = "Click the normal Rebirth icon once to learn it.",
-    Observation = nil, InteractionEvents = {}, InteractionSequence = 0, EventLimit = 100,
+    Epoch = 0, Version = "1.7.0", Embedded = false,
+    ObserverEpoch = 0, ObserverState = "waiting", ObserverReason = "Click the normal Rebirth icon once to learn it.",
+    Observation = nil,
     LearnedProfile = rememberedProfile, ObserverCallbacks = setmetatable({}, {__mode = "k"}),
     Guidance = nil, GuidanceSequence = 0,
     DispatchDepth = 0, DispatchUntil = 0,
@@ -95,6 +595,9 @@ local S = {
 }
 env[KEY] = S
 local Farm = {}
+local tools = HUB_TOOLS or createHubTools(player, playerGui, env, {moduleVersion=S.Version})
+tools.HandlesInput = true -- Samurai correlates the gesture with its Rebirth popup.
+local safeText, serializable = tools.SafeText, tools.Serializable
 
 -- Bounded, local-only diagnostics. No account data, network calls, or file writes.
 S.Logs, S.LogLimit, S.LogSequence = {}, 200, 0
@@ -106,46 +609,6 @@ S.Capabilities = {
     toclipboard = type(toclipboard) == "function",
 }
 local logDedup = {}
-local function safeText(value, limit)
-    local ok, result = pcall(tostring, value)
-    if not ok then return "<unreadable>" end
-    result = result:gsub("[%c]", " ")
-    for _, private in ipairs({player.Name or "", player.DisplayName or "", tostring(player.UserId or "")}) do
-        if #private >= 3 then result = result:gsub(private:gsub("([^%w])", "%%%1"), "<account>") end
-    end
-    result = result:gsub("[%w%.%+_%-]+@[%w%.%-]+%.[%a]+", "<redacted>")
-    limit = limit or 240
-    if #result <= limit then return result end
-    -- Limits are bytes, but a report string must end on a complete UTF-8 codepoint.
-    local cut = math.max(0, limit - 3)
-    local first = cut
-    while first > 0 do
-        local byte = result:byte(first)
-        if byte < 128 or byte >= 192 then break end
-        first = first - 1
-    end
-    if first > 0 then
-        local byte = result:byte(first)
-        local width = byte < 128 and 1 or byte < 224 and 2 or byte < 240 and 3 or 4
-        if first + width - 1 > cut then cut = first - 1 end
-    else
-        cut = 0
-    end
-    return result:sub(1, cut) .. "..."
-end
-local function serializable(value, depth)
-    local kind = type(value)
-    if kind == "string" then return safeText(value, 300) end
-    if kind == "number" or kind == "boolean" then return value end
-    if kind ~= "table" or (depth or 0) > 8 then return nil end
-    local result, count = {}, 0
-    for key, child in pairs(value) do
-        count = count + 1
-        if count > 128 then break end
-        if type(key) == "string" or type(key) == "number" then result[key] = serializable(child, (depth or 0) + 1) end
-    end
-    return result
-end
 local function pathText(path)
     if type(path) ~= "table" or #path == 0 then return "<unset>" end
     local names = {"PlayerGui"}
@@ -188,40 +651,21 @@ local function logEvent(kind, details, dedupKey)
     end)
 end
 S.LogEvent = logEvent
-local function afkAge()
-    return S.AfkLastAt and math.max(0, math.floor(os.clock() - S.AfkLastAt))
-end
-local function afkRemaining()
-    return S.AntiAFK and S.AfkNextAt and math.max(0, math.ceil(S.AfkNextAt - os.clock())) or nil
-end
-local function afkSummary()
-    local age = afkAge()
-    return "Đã gửi " .. S.AfkPulses .. " lần" .. (age and " · gần nhất " .. age .. "s trước" or "")
-end
-local function afkDetail()
-    local remaining = afkRemaining()
-    local nextText = S.AfkBusy and "Đang gửi…" or remaining and ("Lần tới sau " .. remaining .. "s") or "OFF"
-    if S.AfkIdleWarning then nextText = "Roblox vẫn báo AFK. Xem log." end
-    return afkSummary() .. ". " .. nextText
-end
+tools.OnLog = logEvent
 S.ExportLogs = function()
     local ok, result = pcall(function()
         local lines = {
             "SAMURAI diagnostics v" .. S.Version,
             "Session UTC: " .. S.LogStartedAt,
             "PlaceId: " .. game.PlaceId .. " | elapsed=" .. string.format("%.1fs", os.clock() - S.LogStarted),
-            "Running=" .. tostring(S.Running) .. " | AFK=" .. tostring(S.AntiAFK)
+            "Running=" .. tostring(S.Running) .. " | AFK=" .. tostring(tools.AntiAFK)
                 .. " | Rebirth=" .. tostring(S.AutoRebirth) .. " | collapsed=" .. tostring(S.Collapsed or false)
                 .. " | selecting=" .. tostring(S.Learning),
-            "Anti-AFK interval=" .. CONFIG.AfkInterval .. "s | pulses=" .. S.AfkPulses
-                .. " | last=" .. (S.AfkLastUTC or "none") .. " | source=" .. (S.AfkLastSource or "none")
-                .. " | secondsAgo=" .. tostring(afkAge() or "-") .. " | nextSeconds=" .. tostring(afkRemaining() or "-"),
-            "Idle signals=" .. S.AfkIdleSignals .. " | lastIdleSeconds=" .. tostring(S.AfkIdleSeconds or "-")
-                .. " | idleAfterInput=" .. tostring(S.AfkIdleWarning == true) .. " | Roblox reset unconfirmed",
+            tools.AfkLog(),
             "Auto Farm=" .. S.FarmState .. " | reason=" .. S.FarmReason .. " | recoveries=" .. S.FarmRecoveries
                 .. " | map=" .. safeText(S.FarmMap or "-") .. " | Auto Fight=" .. (S.FarmAuto or "-"),
             "Last boss invite=" .. (S.FarmLastInvite and renderDetails(S.FarmLastInvite) or "none"),
-            "Observer=" .. S.ObserverState .. " | recording=" .. tostring(S.RecordEvents) .. " | pending=" .. tostring(S.Observation ~= nil),
+            "Observer=" .. S.ObserverState .. " | recording=" .. tostring(tools.RecordEvents) .. " | pending=" .. tostring(S.Observation ~= nil),
             "Observer reason: " .. safeText(S.ObserverReason),
             "Onboarding: " .. (S.Guidance and safeText(S.Guidance.Step or "starting") or "inactive"),
             "Profile origin: " .. (S.LearnedProfile and safeText(S.LearnedProfile.origin) or "none"),
@@ -243,7 +687,7 @@ S.ExportLogs = function()
                 entry.Kind, renderDetails(entry.Details)))
         end
         table.insert(lines, "Interaction evidence (local UI observations; no server success claim):")
-        for _, entry in ipairs(S.InteractionEvents) do
+        for _, entry in ipairs(tools.InteractionEvents) do
             table.insert(lines, string.format("#%d +%.2fs [%s] %s", entry.seq, entry.time, entry.kind, renderDetails(entry.details)))
         end
         return table.concat(lines, "\n")
@@ -251,9 +695,7 @@ S.ExportLogs = function()
     return ok and result or ("SAMURAI v" .. S.Version .. " | log export failed: " .. safeText(result))
 end
 local gui, status, afkStatus, afkButton, rebirthButton, eventButton, openEventButton, learnButton, saveButton
-local virtualUser
-pcall(function() virtualUser = game:GetService("VirtualUser") end)
-S.Capabilities.virtualUser = virtualUser ~= nil
+S.Capabilities.virtualUser = tools.Capabilities.virtualUser
 logEvent("session.start", {version = S.Version, placeId = game.PlaceId})
 
 local function connect(signal, callback)
@@ -262,38 +704,11 @@ local function connect(signal, callback)
     return connection
 end
 
-local function releaseInput()
-    if S.Held and virtualUser then
-        local ok, err = pcall(function()
-            local result = virtualUser:Button2Up(Vector2.new(0, 0), S.Camera or CFrame.new())
-            assert(result ~= false, "VirtualUser Button2Up rejected")
-        end)
-        if ok then S.Held = false end
-        if not ok then
-            S.LastError = safeText(err)
-            S.AntiAFK, S.AfkNextAt = false, nil
-            S.Capabilities.virtualUser = false
-            S.AfkUnavailableReason = "Virtual input release was blocked: " .. S.LastError
-        end
-        logEvent("afk.release", {released = ok, error = not ok and safeText(err) or "none"})
-    end
-end
-
-local function setAfkEnabled(value)
-    if value ~= S.AntiAFK then
-        S.AfkEpoch = S.AfkEpoch + 1
-        S.AntiAFK = value
-        S.AfkNextAt = value and os.clock() + CONFIG.AfkInterval or nil
-        S.AfkIdleWarning = false
-    end
-    if not value then releaseInput() end
-end
-
 S.Stop = function(reason)
     if not S.Running then return true end
     if S.CancelGuidance then S.CancelGuidance("module-stop") end
     if S.CancelObservation then S.CancelObservation("module-stop") end
-    S.RecordEvents, S.AutoOpenThree, S.AutoOpen3 = false, false, false
+    S.AutoOpenThree, S.AutoOpen3 = false, false
     if Farm.set then Farm.set(false) end
     S.ObserverState = "stopped"
     S.EggEpoch = S.EggEpoch + 1
@@ -304,7 +719,7 @@ S.Stop = function(reason)
     S.Learning = false
     S.Pick, S.PickGesture = nil, nil
     S.AutoRebirth = false
-    setAfkEnabled(false)
+    if not HUB_TOOLS then tools.Stop() end
     for _, connection in ipairs(S.Connections) do connection:Disconnect() end
     for _, connection in ipairs(S.LearnConnections) do connection:Disconnect() end
     env.__SAMURAI_LAST_LOG = S.ExportLogs()
@@ -344,7 +759,7 @@ S.Collapsed = false
 make("UICorner", panel, {CornerRadius = UDim.new(0, 10)})
 local title = make("TextLabel", panel, {
     Size = UDim2.new(1, -44, 0, 32), Position = UDim2.fromOffset(8, 0),
-    Text = "SAMURAI v1.6.2 | Auto Rebirth", Active = true,
+    Text = "SAMURAI v1.7.0 | Auto Rebirth", Active = true,
     BackgroundTransparency = 1, TextColor3 = Color3.new(1, 1, 1),
     Font = Enum.Font.GothamBold, TextSize = 13,
     TextXAlignment = Enum.TextXAlignment.Left,
@@ -400,13 +815,13 @@ local function clampPanelPosition(x, y)
         math.max(0, math.min(maxX, x)), math.max(0, math.min(maxY, y)))
 end
 local function refresh()
-    afkButton.Text = "Anti-AFK: " .. (S.AntiAFK and "ON" or "OFF")
+    afkButton.Text = "Anti-AFK: " .. (tools.AntiAFK and "ON" or "OFF")
     rebirthButton.Text = "Rebirth: " .. (S.AutoRebirth and "ON" or "OFF")
     eventButton.Text = "Bam: " .. S.Mode
     openEventButton.Text = "Mo: " .. S.OpenMode
     learnButton.Text = S.Learning and "Huy chon" or "Chon nut mo"
     pickerLayer.Visible = S.Learning and (S.Embedded or not S.Collapsed)
-    title.Text = S.Collapsed and "SAMURAI v1.6.2" or "SAMURAI v1.6.2 | Auto Rebirth"
+    title.Text = S.Collapsed and "SAMURAI v1.7.0" or "SAMURAI v1.7.0 | Auto Rebirth"
     collapseButton.Text = S.Collapsed and "+" or "-"
     saveButton.BackgroundColor3 = S.Learning and S.Pick
         and Color3.fromRGB(45, 110, 77) or Color3.fromRGB(55, 66, 85)
@@ -470,7 +885,7 @@ refresh()
 S.RefreshLogCount(#S.Logs)
 report(S.AutoRebirth and "Dang tim popup/nut mo Rebirth. Bam icon binh thuong neu can hoc."
     or "Rebirth: OFF. Recorder: ON. Bam icon Rebirth binh thuong mot lan de tu hoc.")
-afkStatus.Text = S.AntiAFK and afkDetail() or "AFK: OFF"
+afkStatus.Text = tools.AntiAFK and tools.AfkDetail() or "AFK: OFF"
 
 connect(stopButton.Activated, S.Stop)
 connect(collapseButton.Activated, function() S.SetCollapsed(not S.Collapsed) end)
@@ -479,7 +894,7 @@ connect(copyLogButton.Activated, function()
 end)
 connect(gui.Destroying, S.Stop)
 connect(afkButton.Activated, function()
-    local ok, reason = S.SetFeature("anti-afk", not S.AntiAFK)
+    local ok, reason = S.SetFeature("anti-afk", not tools.AntiAFK)
     if not ok then report(reason) end
 end)
 connect(rebirthButton.Activated, function()
@@ -808,7 +1223,7 @@ local function findOpener()
         if #records > 1 or #candidates > 1 then
             return nil, "Nhieu popup/nut Rebirth co the phu hop; cho thao tac that hoac Choose/Save nang cao."
         end
-        return nil, S.RecordEvents and "Bam icon Rebirth binh thuong mot lan; script se tu hoc khi popup mo."
+        return nil, tools.RecordEvents and "Bam icon Rebirth binh thuong mot lan; script se tu hoc khi popup mo."
             or "Recorder dang OFF. Bat Record events va bam icon Rebirth, hoac dung Choose/Save nang cao."
     end
     -- Re-resolve every time: a cached live Instance must not bypass unique path checks.
@@ -943,7 +1358,7 @@ local function press(buttonObject, mode, input, preferred, epoch, target)
                 -- FarmBusy already excludes competing features. A game handler
                 -- can remain suspended until the player leaves the arena.
                 if farmAction then
-                    if S.RecordEvents and S.FarmLastInvite then
+                    if tools.RecordEvents and S.FarmLastInvite then
                         S.FarmLastInvite[target:sub(6) .. "Event"] = name
                     end
                 else
@@ -1277,12 +1692,8 @@ local function captureVisibleButtons()
     return baseline
 end
 local function interaction(kind, details)
-    local fields = serializable(details or {})
-    S.InteractionSequence = S.InteractionSequence + 1
-    local event = {seq = S.InteractionSequence, time = math.max(0, os.clock() - S.LogStarted), kind = kind, details = fields}
-    table.insert(S.InteractionEvents, event)
-    while #S.InteractionEvents > S.EventLimit do table.remove(S.InteractionEvents, 1) end
-    logEvent(kind, fields)
+    tools.Record(kind, details)
+    logEvent(kind, details or {})
 end
 S.RecordInteraction = interaction
 local function finishObservation(reason, accepted, evidence)
@@ -1293,7 +1704,7 @@ local function finishObservation(reason, accepted, evidence)
     observation.Cancelled = true
     for _, connection in ipairs(observation.Connections) do pcall(function() connection:Disconnect() end) end
     observation.Connections = {}
-    S.ObserverState = not S.Running and "stopped" or not S.RecordEvents and "disabled" or accepted and "learned" or "rejected"
+    S.ObserverState = not S.Running and "stopped" or not tools.RecordEvents and "disabled" or accepted and "learned" or "rejected"
     S.ObserverReason = reason
     local snapshot = observation.LastSnapshot or observation.Before
     local trigger = snapshot.evidence and snapshot.evidence[1]
@@ -1330,7 +1741,7 @@ local function replayFamily(observation)
 end
 local function evaluateObservation(observation)
     if S.Observation ~= observation or observation.Cancelled then return end
-    if not S.Running or not S.RecordEvents or S.Learning then finishObservation("observer-disabled-or-manual", false); return end
+    if not S.Running or not tools.RecordEvents or S.Learning then finishObservation("observer-disabled-or-manual", false); return end
     local snapshot = popupSnapshot(observation.Button)
     observation.LastCount, observation.LastSnapshot = snapshot.count, snapshot
     if snapshot.count > 1 then finishObservation("ambiguous-popup", false); return end
@@ -1398,7 +1809,7 @@ end
 connect(UIS.InputBegan, function(input)
     local pointer = input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch
     if S.Observation then finishObservation("intervening-input", false); return end
-    if not pointer or not S.Running or not S.RecordEvents or S.Learning then return end
+    if not pointer or not S.Running or not tools.RecordEvents or S.Learning then return end
     if S.FarmBusy or S.DispatchDepth > 0 or os.clock() < S.DispatchUntil then return end
     local buttonObject, reason, metadata, path = passiveCandidate(input)
     if not buttonObject then
@@ -1440,7 +1851,7 @@ connect(UIS.InputBegan, function(input)
         beforePopupEvidence = before.evidence, phase = "input-began"})
     for _, name in ipairs({"MouseButton1Click", "Activated"}) do
         local callback = function(eventInput)
-            if S.Observation ~= observation or observation.Cancelled or not S.RecordEvents or not S.Running then return end
+            if S.Observation ~= observation or observation.Cancelled or not tools.RecordEvents or not S.Running then return end
             if S.DispatchDepth > 0 then finishObservation("automation-self-correlation", false); return end
             if name == "Activated" and eventInput and not sameGesture(eventInput, observation) then
                 finishObservation("different-activation-input", false); return
@@ -1494,118 +1905,41 @@ connect(UIS.InputEnded, function(input)
     local observation = S.Observation
     if observation and sameGesture(input, observation) then observation.Released = true end
 end)
-local httpService
-pcall(function() httpService = game:GetService("HttpService") end)
-S.ExportEventReport = function()
-    if not httpService or type(httpService.JSONEncode) ~= "function" then return nil, "JSONEncode is unavailable." end
-    local reportData = {
-        schemaVersion = 1, placeId = game.PlaceId, moduleVersion = S.Version,
-        state = {recording = S.RecordEvents, observerState = S.ObserverState, observerReason = S.ObserverReason,
-            autoRebirth = S.AutoRebirth, antiAfk = S.AntiAFK, autoOpenThree = S.AutoOpenThree, pending = S.Observation ~= nil,
-            autoFarm = S.AutoFarm, farmState = S.FarmState, farmReason = S.FarmReason,
-            farmRecoveries = S.FarmRecoveries, farm = Farm.report(),
-            antiAfkIntervalSeconds = CONFIG.AfkInterval, antiAfkPulses = S.AfkPulses,
-            antiAfkLastUTC = S.AfkLastUTC, antiAfkLastSecondsAgo = afkAge(), antiAfkLastSource = S.AfkLastSource,
-            antiAfkNextSeconds = afkRemaining(), antiAfkIdleSignals = S.AfkIdleSignals,
-            antiAfkLastIdleSeconds = S.AfkIdleSeconds, antiAfkIdleAfterInput = S.AfkIdleWarning == true,
-            antiAfkError = S.AfkUnavailableReason,
-            lastCurrentLevel = S.LastLevel and S.LastLevel.Current, lastRequiredLevel = S.LastLevel and S.LastLevel.Required,
-            rebirthAttempts = S.Attempts, openThreeAttempts = S.EggAttempts, lastPopup = S.LastPopup,
-            guidanceStep = S.Guidance and S.Guidance.Step or nil},
-        profile = serializable(S.LearnedProfile), recentEvents = serializable(S.InteractionEvents),
-    }
-    local ok, result = pcall(httpService.JSONEncode, httpService, reportData)
-    if not ok then return nil, safeText(result) end
-    return result
+-- The common recorder owns the buffer, opt-in state and JSON envelope.
+-- Only the game knows what counts as a Rebirth or a farm transition.
+tools.ReportData = function()
+    return {
+        observerState = S.ObserverState, observerReason = S.ObserverReason,
+        autoRebirth = S.AutoRebirth, autoOpenThree = S.AutoOpenThree, pending = S.Observation ~= nil,
+        autoFarm = S.AutoFarm, farmState = S.FarmState, farmReason = S.FarmReason,
+        farmRecoveries = S.FarmRecoveries, farm = Farm.report(),
+        lastCurrentLevel = S.LastLevel and S.LastLevel.Current, lastRequiredLevel = S.LastLevel and S.LastLevel.Required,
+        rebirthAttempts = S.Attempts, openThreeAttempts = S.EggAttempts, lastPopup = S.LastPopup,
+        guidanceStep = S.Guidance and S.Guidance.Step or nil,
+    }, S.LearnedProfile
 end
-local function copyEventReport()
-    local output, reason = S.ExportEventReport()
-    if not output then return false, reason end
-    env.__SAMURAI_LAST_EVENT_REPORT = output
-    local tried = {}
-    for _, candidate in ipairs({setclipboard or false, toclipboard or false}) do
-        if type(candidate) == "function" and not tried[candidate] then
-            tried[candidate] = true
-            local ok, result = pcall(candidate, output)
-            if ok and result ~= false then return true, "Copied the local interaction report." end
-        end
-    end
-    pcall(print, output)
-    return false, "Clipboard unavailable. Report saved locally and printed to the executor console."
+S.ExportEventReport = tools.ExportEventReport
+tools.OnExport = function(output) env.__SAMURAI_LAST_EVENT_REPORT = output end
+tools.OnAfk = function()
+    if not S.Running or S.Embedded then return end
+    afkStatus.Text = tools.AntiAFK and tools.AfkDetail() or "AFK: OFF"
+    if tools.AfkUnavailableReason then report(tools.AfkUnavailableReason) end
+    refresh()
 end
-
--- The timer and Idled use the same lock, deadline and cancellation generation.
--- Only a completed local down/up pair counts. A delayed device sends a single
--- pulse on resume, never a burst of attempts for missed deadlines.
-local function pulseAfk(source)
-    if not S.Running or not S.AntiAFK or S.AfkBusy then return end
-    local started, epoch = os.clock(), S.AfkEpoch
-    if S.AfkLastStarted and started - S.AfkLastStarted < CONFIG.AfkMinimumGap then return end
-    S.AfkBusy = true
-    S.AfkLastStarted, S.AfkNextAt = started, started + CONFIG.AfkInterval
-    logEvent("afk.pulse", {phase = "begin", source = source, intervalSeconds = CONFIG.AfkInterval})
-    local ok, err = pcall(function()
-        assert(virtualUser, "VirtualUser unavailable")
-        S.Camera = workspace.CurrentCamera and workspace.CurrentCamera.CFrame or CFrame.new()
-        local captured = virtualUser:CaptureController()
-        assert(captured ~= false, "VirtualUser CaptureController rejected")
-        if not S.Running or not S.AntiAFK or S.AfkEpoch ~= epoch then return end
-        S.Held = true
-        local pressed = virtualUser:Button2Down(Vector2.new(0, 0), S.Camera)
-        assert(pressed ~= false, "VirtualUser Button2Down rejected")
-        task.wait(0.1)
-    end)
-    releaseInput()
-    S.AfkBusy = false
-    if S.AfkEpoch ~= epoch or not S.Running then
-        logEvent("afk.cancelled", {source = source, released = not S.Held})
-        return
-    end
-    if not ok or S.Held then
-        S.AntiAFK, S.AfkNextAt = false, nil
-        S.Capabilities.virtualUser = false
-        S.LastError = not ok and safeText(err) or S.LastError or "Virtual input could not be released."
-        S.AfkUnavailableReason = "Đã tắt Anti-AFK do lỗi VirtualUser. " .. S.LastError
-        logEvent("afk.pulse", {phase = "end", source = source, inputReturned = ok, released = not S.Held, error = S.LastError})
-        logEvent("capability.unavailable", {capability = "virtualUser", reason = S.LastError})
-        if S.Running then
-            afkStatus.Text = "AFK: input bi chan; da tat tinh nang."
-            report(S.AfkUnavailableReason)
-            refresh()
-        end
-        return
-    end
-    S.AfkPulses = S.AfkPulses + 1
-    S.AfkLastAt, S.AfkLastSource, S.AfkLastUTC = started, source, os.date("!%Y-%m-%dT%H:%M:%SZ")
-    logEvent("afk.pulse", {phase = "end", source = source, inputReturned = true, released = true,
-        pulses = S.AfkPulses, error = "none", resetConfirmed = false})
-    afkStatus.Text = afkDetail()
+tools.OnRecording = function(value)
+    if not S.Running then return end
+    if not value then S.CancelObservation("recorder-disabled") end
+    S.ObserverState = value and (S.LearnedProfile and "learned" or "waiting") or "disabled"
+    S.ObserverReason = value and "Waiting for a normal game click." or "Passive recording is OFF."
 end
-
-connect(player.Idled, function(seconds)
-    if not S.Running or not S.AntiAFK then return end
-    S.AfkIdleSignals = S.AfkIdleSignals + 1
-    S.AfkIdleSeconds = type(seconds) == "number" and math.floor(seconds) or nil
-    -- A reported idle period spanning our last input is useful evidence if
-    -- the client silently ignores VirtualUser. It is not proof of a disconnect.
-    S.AfkIdleWarning = S.AfkIdleSeconds ~= nil and S.AfkLastAt ~= nil
-        and S.AfkIdleSeconds > os.clock() - S.AfkLastAt + CONFIG.AfkMinimumGap
-    logEvent("afk.idle", {idleSeconds = S.AfkIdleSeconds, idleAfterInput = S.AfkIdleWarning,
-        busy = S.AfkBusy, secondsSincePulse = afkAge()})
-    pulseAfk("idle")
-end)
-
--- One worker per module, independent of egg/rebirth waits. Repeated toggles
--- only move the deadline. Stop works without an executor-specific task.cancel.
-task.spawn(function()
-    while S.Running do
-        if S.AntiAFK and S.AfkNextAt then
-            if os.clock() >= S.AfkNextAt then pulseAfk("timer") end
-            if S.Running and S.AntiAFK and not S.Embedded and not S.Collapsed then afkStatus.Text = afkDetail() end
-        end
-        task.wait(S.AfkNextAt and math.max(0.05, math.min(1, S.AfkNextAt - os.clock())) or 1)
-    end
-end)
+tools.OnClear = function()
+    S.CancelObservation("event-log-cleared")
+    S.Logs, logDedup, S.FarmLastInvite = {}, {}, nil
+    env.__SAMURAI_LAST_EVENT_REPORT, env.__SAMURAI_LAST_LOG = nil, nil
+    S.ObserverState = tools.RecordEvents and (S.LearnedProfile and "learned" or "waiting") or "disabled"
+    S.ObserverReason = "Local event history cleared. Saved profile kept."
+    S.RefreshLogCount(0)
+end
 
 local function tickRebirth()
     local epoch = S.Epoch
@@ -1627,6 +1961,7 @@ local function tickRebirth()
     local sent, detail = press(r.Button, S.Mode, S.LastInput, nil, epoch, "rebirth")
     if sent then
         S.Attempts = S.Attempts + 1
+        tools.Telegram.Notify("Đã bấm Rebirth ở Level " .. current .. ". Chưa xác nhận kết quả.")
         logEvent("rebirth.attempt", {attempt = S.Attempts, dispatchId = S.DispatchSerial, event = detail, current = current, required = required})
         report("Da goi nut lan " .. S.Attempts .. " (" .. detail .. ").\nKiem tra rebirth trong game.")
     else
@@ -2095,7 +2430,16 @@ do
         return (a - b).Magnitude
     end
     local function event(kind, data)
-        if S.RecordEvents then interaction("farm." .. kind, data) else logEvent("farm." .. kind, data) end
+        if kind == "attempt" and data.action == "join" then
+            tools.Telegram.Notify("Auto Farm · đã bấm Join World Boss.")
+        elseif kind == "attempt" and data.action == "leave" then
+            tools.Telegram.Notify("Auto Farm · đã bấm Leave.")
+        elseif kind == "recovered" then
+            tools.Telegram.Notify("Auto Farm · đã về Home, Auto Fight ON.")
+        elseif kind == "paused" then
+            tools.Telegram.Notify("Auto Farm · đã dừng (" .. data.reason .. ").")
+        end
+        if tools.RecordEvents then interaction("farm." .. kind, data) else logEvent("farm." .. kind, data) end
     end
     local function status(state, reason, detail)
         if state ~= S.FarmState or reason ~= S.FarmReason then
@@ -2112,11 +2456,11 @@ do
             source = view.join.source or "banner", auto = S.FarmAuto, map = S.FarmMap, ageSeconds = age, reason = reason,
             joins = view.join.count, active = view.join.button ~= nil,
             lastReset = session.resetReason, time = math.floor(os.clock() - S.LogStarted)}
-        if S.RecordEvents then S.FarmLastInvite = snapshot end
+        if tools.RecordEvents then S.FarmLastInvite = snapshot end
         event("invite", snapshot)
     end
     local function outcome(reason)
-        if S.RecordEvents and S.FarmLastInvite then S.FarmLastInvite.reason = reason end
+        if tools.RecordEvents and S.FarmLastInvite then S.FarmLastInvite.reason = reason end
     end
     local function stop(reason)
         if S.FarmBusy or session.pending then outcome(reason or "cancelled") end
@@ -2157,11 +2501,11 @@ do
         if action == "join" then
             session.joinSource, session.joinTime = control.source, now
             outcome("join-dispatched")
-            if S.RecordEvents and S.FarmLastInvite then
+            if tools.RecordEvents and S.FarmLastInvite then
                 S.FarmLastInvite.path = pathText(objectPath(button))
                 S.FarmLastInvite.dispatchAgeSeconds = math.floor(now - session.since)
             end
-        elseif S.RecordEvents and S.FarmLastInvite then
+        elseif tools.RecordEvents and S.FarmLastInvite then
             S.FarmLastInvite[action .. "Path"] = pathText(objectPath(button))
         end
         S.FarmBusy = true
@@ -2198,7 +2542,7 @@ do
         if check == session.leaveCheck then return end
         session.leaveCheck = check
         local delay = math.floor((now - session.joinTime) * 10) / 10
-        if S.RecordEvents and S.FarmLastInvite then
+        if tools.RecordEvents and S.FarmLastInvite then
             local last = S.FarmLastInvite
             last.leaveCheck, last.leaveLayout = check, field.layout
             if check == "ready" then last.leaveDelaySeconds = delay end
@@ -2400,12 +2744,6 @@ local function featureAvailability(id)
     if (id == "auto-rebirth" or id == "auto-open-three" or id == "auto-farm") and type(getconnections) ~= "function" then
         return false, "Executor does not provide getconnections."
     end
-    if id == "anti-afk" and not S.Capabilities.virtualUser then
-        return false, S.AfkUnavailableReason or "VirtualUser is unavailable in this executor."
-    end
-    if id == "copy-event-report" and (not httpService or type(httpService.JSONEncode) ~= "function") then
-        return false, "JSONEncode is unavailable in this environment."
-    end
     if (id == "learn-opener" or id == "record-events") and type(playerGui.GetGuiObjectsAtPosition) ~= "function" then
         return false, "GUI hit testing is unavailable."
     end
@@ -2448,7 +2786,7 @@ local function beginGuidance(reason, manual)
     S.AutoRebirth = false
     S.Epoch, S.EggEpoch, S.OpenFailures = S.Epoch + 1, S.EggEpoch + 1, 0
     S.GuidanceSequence = S.GuidanceSequence + 1
-    S.Guidance = {Token = S.GuidanceSequence, Reason = reason, StartSequence = S.InteractionSequence,
+    S.Guidance = {Token = S.GuidanceSequence, Reason = reason, StartSequence = tools.InteractionSequence,
         Manual = manual == true, Enabled = false}
     logEvent("guide.start", {reason = reason, manual = manual == true, token = S.GuidanceSequence})
     if manual then startLearning() end
@@ -2506,7 +2844,7 @@ S.GetGuidance = function()
         return guideView(guide, "ready", "Sẵn sàng bật Auto Rebirth", message, "3/3",
             {guideAction("enable", "Bật Auto Rebirth"), guideAction("manual", "Chọn icon khác")})
     end
-    if not S.RecordEvents then
+    if not tools.RecordEvents then
         return guideView(guide, "recorder", "Bật ghi nhận thao tác",
             "Ghi nhận đang OFF. Bật để học từ một lần chạm icon Rebirth bình thường, hoặc chọn icon thủ công.", "1/3",
             {guideAction("enable-recording", "Bật ghi nhận"), guideAction("manual", "Chọn thủ công")})
@@ -2529,7 +2867,7 @@ S.GetGuidance = function()
             {guideAction("manual", "Chọn thủ công"), guideAction("retry", "Kiểm tra lại")})
     end
     local message = "Chạm icon Rebirth ở menu một lần rồi thả tay. Đợi popup và thanh Level xuất hiện; không cần Choose/Save."
-    local latest = S.InteractionEvents[#S.InteractionEvents]
+    local latest = tools.InteractionEvents[#tools.InteractionEvents]
     if latest and latest.seq > guide.StartSequence and latest.kind == "interaction.rejected" then
         local reason = latest.details and latest.details.reason
         if reason == "dragged-gesture" or reason == "no-click-signal" then
@@ -2570,7 +2908,7 @@ S.RunGuidanceAction = function(id)
     elseif id == "enable-recording" then
         local ok, reason = S.SetFeature("record-events", true)
         if not ok then return false, reason end
-        guide.StartSequence = S.InteractionSequence
+        guide.StartSequence = tools.InteractionSequence
     elseif id == "manual" or id == "retake" then
         local ok, reason = featureAvailability("learn-opener")
         if not ok then return false, reason end
@@ -2584,7 +2922,7 @@ S.RunGuidanceAction = function(id)
     elseif id == "natural" or id == "retry" then
         if S.Learning then cancelLearning("guided-natural") end
         if S.Observation then S.CancelObservation("guided-retry") end
-        guide.Manual, guide.Enabled, guide.StartSequence = false, false, S.InteractionSequence
+        guide.Manual, guide.Enabled, guide.StartSequence = false, false, tools.InteractionSequence
     elseif id == "enable" then
         local opener = findOpener()
         if not opener then return false, "Icon đã thay đổi. Hãy học hoặc chọn lại icon." end
@@ -2601,11 +2939,7 @@ local FEATURES = {
     {id = "auto-rebirth", label = "Auto Rebirth", description = "Tự mở popup và kiểm tra Level. Hướng dẫn tự hiện nếu cần nhận diện icon.", group = "Automation", kind = "toggle", field = "AutoRebirth"},
     {id = "setup-rebirth", label = "Thiết lập Auto Rebirth", description = "Hướng dẫn từng bước; hub thu nhỏ để chạm icon, học nút mở rồi bật Auto Rebirth.", group = "Bắt đầu", kind = "action"},
     {id = "auto-open-three", label = "Auto Open 3", description = "Attempt only one exact enabled Open 3 control in a visible egg popup; at least 1.5 seconds apart.", group = "Automation", kind = "toggle", field = "AutoOpenThree"},
-    {id = "anti-afk", label = "Anti-AFK", description = "Tự gửi thao tác mỗi 75 giây và khi Roblox báo AFK.", group = "Automation", kind = "toggle", field = "AntiAFK"},
     {id = "auto-farm", label = "Auto Farm", description = "Bật Auto Fight trong game. Kẹt 60s sẽ chờ lời mời World Boss để về Home.", group = "Automation", kind = "toggle", field = "AutoFarm"},
-    {id = "record-events", label = "Record events", description = "Passively learn a Rebirth opener from one normal game click. No clicks are generated.", group = "Observation", kind = "toggle", field = "RecordEvents", passive = true},
-    {id = "copy-event-report", label = "Copy event report", description = "Copy bounded local UI evidence as JSON, without text input or account information.", group = "Observation", kind = "action"},
-    {id = "clear-event-log", label = "Clear event log", description = "Clear local interaction evidence and diagnostic events; keep the saved opener profile.", group = "Observation", kind = "action"},
     {id = "learn-opener", label = "Choose opener", description = "Select the game's menu icon without activating it.", group = "Advanced opener setup", kind = "action"},
     {id = "save-opener", label = "Save selection", description = "Keep the selected menu button as the opener.", group = "Advanced opener setup", kind = "action"},
     {id = "cancel-picker", label = "Cancel selection", description = "Exit selection and keep the previous saved opener.", group = "Advanced opener setup", kind = "action"},
@@ -2621,32 +2955,29 @@ S.GetFeatures = function()
         for key, value in pairs(definition) do if key ~= "field" then feature[key] = value end end
         if definition.field then feature.enabled = S[definition.field] == true end
         feature.available, feature.reason = featureAvailability(definition.id)
-        if definition.id == "anti-afk" and S.AntiAFK then feature.description = afkDetail() end
         if definition.id == "auto-farm" and S.FarmDetail then feature.description = S.FarmDetail end
         if definition.id == "cycle-open-mode" then feature.label = "Opener event: " .. S.OpenMode end
         if definition.id == "cycle-click-mode" then feature.label = "Action event: " .. S.Mode end
         table.insert(result, feature)
     end
+    if not HUB_TOOLS then
+        for _, feature in ipairs(tools.GetFeatures()) do table.insert(result, feature) end
+    end
     return result
 end
 
 S.SetFeature = function(id, value)
+    if not S.Running then return false, "Module has stopped." end
+    if tools.Owns(id) then return tools.SetFeature(id, value) end
     if type(value) ~= "boolean" then return false, "Feature value must be a boolean." end
-    if id ~= "anti-afk" and id ~= "auto-rebirth" and id ~= "record-events" and id ~= "auto-open-three" and id ~= "auto-farm" then
+    if id ~= "auto-rebirth" and id ~= "auto-open-three" and id ~= "auto-farm" then
         return false, "Unknown toggle: " .. safeText(id)
     end
-    if not S.Running then return false, "Module has stopped. Reload it first." end
     if value then
         local available, reason = featureAvailability(id)
         if not available then return false, reason end
     end
-    if id == "record-events" then
-        S.RecordEvents = value
-        if not value then S.CancelObservation("recorder-disabled") end
-        S.ObserverState = value and (S.LearnedProfile and "learned" or "waiting") or "disabled"
-        S.ObserverReason = value and "Waiting for a normal game click." or "Passive recording is OFF."
-        interaction(value and "recorder.enabled" or "recorder.disabled", {reason = "explicit-toggle"})
-    elseif id == "auto-farm" then
+    if id == "auto-farm" then
         Farm.set(value)
         logEvent("toggle.farm", {enabled = S.AutoFarm})
     elseif id == "auto-open-three" then
@@ -2655,10 +2986,6 @@ S.SetFeature = function(id, value)
         -- Keep the current cooldown/backoff across rapid OFF and ON taps.
         S.EggStatus = value and "Waiting for a visible, enabled egg Open 3 control." or "OFF"
         logEvent("toggle.open_three", {enabled = value})
-    elseif id == "anti-afk" then
-        setAfkEnabled(value)
-        logEvent("toggle.afk", {enabled = value, source = "feature-api", intervalSeconds = CONFIG.AfkInterval})
-        afkStatus.Text = value and afkDetail() or "AFK: OFF"
     else
         if value and S.Embedded and not findOpener() and not awaitingKnownStructure() then
             return beginGuidance("auto-rebirth-requested", false)
@@ -2676,6 +3003,8 @@ S.SetFeature = function(id, value)
 end
 
 S.RunAction = function(id)
+    if not S.Running then return false, "Module has stopped." end
+    if not HUB_TOOLS and tools.Owns(id) then return tools.RunAction(id) end
     local known = false
     for _, feature in ipairs(FEATURES) do
         if feature.id == id and feature.kind == "action" then known = true; break end
@@ -2685,16 +3014,6 @@ S.RunAction = function(id)
     if not available then return false, reason end
     if id == "setup-rebirth" then
         return beginGuidance("setup-action", false)
-    elseif id == "clear-event-log" then
-        S.CancelObservation("event-log-cleared")
-        S.InteractionEvents, S.Logs, logDedup = {}, {}, {}
-        S.FarmLastInvite = nil
-        S.ObserverState = S.RecordEvents and (S.LearnedProfile and "learned" or "waiting") or "disabled"
-        S.ObserverReason = "Local event history cleared; saved profile kept."
-        interaction("recorder.cleared", {reason = "explicit-clear", profileKept = S.LearnedProfile ~= nil})
-        return true, "Event history cleared. Saved opener kept."
-    elseif id == "copy-event-report" then
-        return copyEventReport()
     elseif id == "learn-opener" then
         if S.Embedded then return beginGuidance("advanced-picker", true) end
         if not S.Learning then startLearning() end
@@ -2709,7 +3028,7 @@ S.RunAction = function(id)
         S.CancelObservation("binding-cleared")
         S.LearnedProfile = nil
         S.Target, S.Bar, S.PopupScope, S.ValidatedActionPath = nil, nil, nil, nil
-        S.ObserverState = S.RecordEvents and "waiting" or "disabled"
+        S.ObserverState = tools.RecordEvents and "waiting" or "disabled"
         S.ObserverReason = "Binding cleared. A normal Rebirth click can teach a new one."
         if S.Learning then cancelLearning("clear-binding") end
         S.OpenPath, S.OpenButton, S.OpenInput = nil, nil, nil
@@ -2735,8 +3054,8 @@ end
 
 S.StopAll = function()
     if not S.Running then return false, "Module has stopped." end
-    S.AutoRebirth, S.AutoOpenThree, S.AutoOpen3, S.RecordEvents = false, false, false, false
-    setAfkEnabled(false)
+    S.AutoRebirth, S.AutoOpenThree, S.AutoOpen3 = false, false, false
+    if not HUB_TOOLS then tools.StopAll() end
     Farm.set(false)
     S.CancelGuidance("stop-all")
     S.CancelObservation("stop-all")
@@ -2747,8 +3066,8 @@ S.StopAll = function()
     afkStatus.Text = "AFK: OFF"
     report("Da dung tat ca tinh nang. Co the bat lai trong bang dieu khien.")
     refresh()
-    logEvent("automation.stop_all", {heldInput = S.Held})
-    if S.Held then return false, "Automation stopped, but the executor did not release held input." end
+    logEvent("automation.stop_all", {heldInput = tools.Held})
+    if tools.Held then return false, "Automation stopped, but the executor did not release held input." end
     return true
 end
 
@@ -2764,13 +3083,12 @@ end
 
 S.GetDiagnostics = function()
     local state = not S.Running and "stopped" or S.Learning and "selecting" or S.Observation and "observing"
-        or (S.AutoRebirth or S.AntiAFK or S.AutoOpenThree or S.AutoFarm) and "active" or S.LearnedProfile and "learned"
-        or S.RecordEvents and "waiting" or "disabled"
+        or (S.AutoRebirth or tools.AntiAFK or S.AutoOpenThree or S.AutoFarm) and "active" or S.LearnedProfile and "learned"
+        or tools.RecordEvents and "waiting" or "disabled"
     return {
         status = state,
         detail = (S.ObserverReason or "") .. "\n" .. (S.StatusText or "") .. "\nEgg: " .. S.EggStatus,
         metrics = {
-            {label = "Anti-AFK", value = afkSummary()},
             {label = "Auto Farm", value = S.FarmState .. " · " .. S.FarmRecoveries .. " lần về Home"},
             {label = "Observer", value = S.ObserverState},
             {label = "Onboarding", value = S.Guidance and S.Guidance.Step or "Inactive"},
@@ -2778,7 +3096,7 @@ S.GetDiagnostics = function()
             {label = "Rebirth attempts", value = S.Attempts},
             {label = "Open 3 attempts / UI cycles", value = S.EggAttempts .. " / " .. S.EggCycles},
             {label = "Level", value = S.LastLevel and (S.LastLevel.Current .. "/" .. S.LastLevel.Required) or "Unread"},
-            {label = "Interaction events", value = #S.InteractionEvents},
+            {label = "Interaction events", value = #tools.InteractionEvents},
             {label = "Saved opener", value = S.OpenPath and pathText(S.OpenPath) or "Not learned yet"},
         },
         warning = "Experimental local UI evidence. A learned transition or callback return does not confirm server rebirth, hatch or rewards.",

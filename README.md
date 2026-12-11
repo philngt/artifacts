@@ -14,27 +14,59 @@ Vào game, mở trình soạn thảo script của Delta, dán dòng này rồi *
 loadstring(game:HttpGet("https://raw.githubusercontent.com/philngt/artifacts/main/roblox/loader.lua"))()
 ```
 
-Lưu thành **Roblox Hub** để dùng chung cho các game được hỗ trợ. Hub tự đọc PlaceId và mở đúng bộ công cụ; các chế độ tự động bắt đầu **OFF** để bạn bật khi cần. Nếu game chưa có trong registry, hub hiển thị ID để chẩn đoán.
+Lưu thành **Roblox Hub** để dùng lại khi đổi game. Hub tự đọc `PlaceId` và chỉ nạp module khớp với game hiện tại. Các chế độ tự động bắt đầu **OFF**.
 
-| Game | Module trong hub v2.3.2 |
+| Game | Module trong hub v2.4.0 |
 | --- | --- |
-| +1 Samurai Adventure | v1.6.2 |
+| +1 Samurai Adventure | v1.7.0 |
 | Steal a Superpower! | v0.2.0 |
 
 - [Hub mới nhất / toàn bộ Lua để copy](https://raw.githubusercontent.com/philngt/artifacts/main/roblox/loader.lua)
-- [Hub v2.3.2 cố định](https://raw.githubusercontent.com/philngt/artifacts/main/roblox/hub/versions/v2.3.2/main.lua)
+- [Hub v2.4.0 cố định](https://raw.githubusercontent.com/philngt/artifacts/main/roblox/hub/versions/v2.4.0/main.lua)
+- [Hub v2.3.2 với Samurai v1.6.2](https://raw.githubusercontent.com/philngt/artifacts/main/roblox/hub/versions/v2.3.2/main.lua)
 - [Hub v2.3.1 với Samurai v1.6.1](https://raw.githubusercontent.com/philngt/artifacts/main/roblox/hub/versions/v2.3.1/main.lua)
 - [Hub v2.3.0 với Samurai v1.6.0](https://raw.githubusercontent.com/philngt/artifacts/main/roblox/hub/versions/v2.3.0/main.lua)
-- [Hub v2.2.2 với Samurai v1.5.2](https://raw.githubusercontent.com/philngt/artifacts/main/roblox/hub/versions/v2.2.2/main.lua)
+- [Hub v2.2.2 với Samurai v1.6.0](https://raw.githubusercontent.com/philngt/artifacts/main/roblox/hub/versions/v2.2.2/main.lua)
 - [Hub v2.2.1 với Samurai v1.5.1](https://raw.githubusercontent.com/philngt/artifacts/main/roblox/hub/versions/v2.2.1/main.lua)
 - [Hub v2.2.0 với Samurai v1.5.0](https://raw.githubusercontent.com/philngt/artifacts/main/roblox/hub/versions/v2.2.0/main.lua)
 - [Hub v2.1.1 với Samurai v1.4.1](https://raw.githubusercontent.com/philngt/artifacts/main/roblox/hub/versions/v2.1.1/main.lua)
 - [Hub v2.1.0 với Samurai v1.4.0](https://raw.githubusercontent.com/philngt/artifacts/main/roblox/hub/versions/v2.1.0/main.lua)
 - [Danh sách version](roblox/hub/versions.json)
 
-`loader.lua` là bundle đầy đủ, chứa các module đã pin version; không tải thêm script riêng cho từng game. **Tải lại** nạp lại module trong bundle hiện tại. Chạy lại dòng loader để lấy hub mới nhất đã phát hành.
+`loader.lua` chứa sẵn các module và mã dùng chung. Chạy lại loader khi muốn nhận bản mới hoặc khi vào phiên Roblox mới. Bạn cũng có thể dùng Auto Execute nếu executor hỗ trợ.
 
-Tự nhận diện diễn ra khi script chạy. Mỗi phiên Roblox mới cần chạy lại cùng loader, hoặc dùng Auto Execute nếu executor của bạn hỗ trợ. Hub v2 có một giao diện chung, tìm kiếm theo tên/nhóm, Yêu thích riêng từng game, mô tả và trạng thái tính năng. **Dừng tất cả** tắt automation, ghi log thao tác và nhả input/effect nhưng giữ module. **Tải lại** khởi tạo module mới với automation OFF; Samurai bật lại ghi log thụ động theo mặc định. **−** thu gọn thành icon tròn **◈** 52 px: kéo để di chuyển, chạm để mở lại, chấm xanh khi có automation đang bật. **×** dừng module và đóng hub. Tab **Trạng thái** có capability, số liệu và Copy log. Yêu thích và hồ sơ nút mở popup đã học được giữ trong cùng phiên executor; không giữ automation ON. Các bản hiện tại được kiểm tra bằng fixture native và Lua/WASM, chưa được kiểm chứng trực tiếp trong Roblox/Delta.
+### Công cụ dùng chung cho mọi game
+
+Mở tab **Dùng chung** để xem nhanh sáu công cụ. Bạn cũng có thể cuộn xuống cuối tab **Công cụ**. Nếu chưa có module cho `PlaceId` hiện tại, hub vẫn hiển thị sáu công cụ này và thông tin nhận diện trong **Trạng thái**.
+
+| Công cụ | Cách dùng |
+| --- | --- |
+| **Anti-AFK** | Mặc định **OFF**. Khi bật, hub thử gửi thao tác ảo mỗi **75 giây** và khi Roblox phát `Player.Idled`. Thu gọn hub vẫn giữ lịch chạy. |
+| **Cấu hình Telegram** | Lưu bot và nơi nhận cho phiên đang chạy. Bấm **Gửi thử** để kiểm tra nơi nhận. |
+| **Gửi sự kiện Telegram** | Mặc định **OFF**. Bật riêng để gửi thông báo về các sự kiện được hỗ trợ. |
+| **Record events** | Mặc định **ON**. Lưu các thao tác trên hub và sự kiện bấm nút được hỗ trợ trong bộ nhớ phiên. Trong Samurai, dữ liệu này còn giúp nhận diện nút mở Rebirth. |
+| **Copy event report** | Sao chép JSON gồm Place ID, trạng thái công cụ và tối đa 100 sự kiện gần nhất. Khi cần báo lỗi, lấy báo cáo trước khi tải lại hub. |
+| **Clear event log** | Xóa lịch sử sự kiện và giữ nút mở Rebirth đã học. Muốn xóa nút đã lưu trong Samurai, chọn **Clear binding**. |
+
+Hub không ghi nội dung ô nhập hay chat vào báo cáo và không tự gửi báo cáo qua mạng. **Dừng tất cả** tắt các chế độ của game, Anti-AFK, ghi sự kiện và gửi Telegram. **Tải lại** dùng bản đang chạy, đưa các chế độ tự động về **OFF** và bật lại ghi sự kiện theo mặc định.
+
+Bấm **☆** để ghim công cụ. Trong cùng phiên executor, các mục ghim từ **Dùng chung** hiện ở mọi game. Các mục riêng như **Auto Rebirth** chỉ hiện trong **Yêu thích** của game tương ứng.
+
+Bấm **−** để thu gọn thành icon tròn 52 px. Kéo icon để di chuyển, chạm để mở lại. Chấm xanh báo có chế độ tự động đang bật. Bấm **×** để dừng và đóng hub. Các bản hiện tại đã được thử trong simulator, chưa kiểm chứng trực tiếp trên Roblox/Delta.
+
+### Nhận thông báo Telegram
+
+1. Trong game, mở **Dùng chung → Cấu hình Telegram**. Chỉ nhập thông tin khi bạn tin cậy executor đang dùng. Executor cần hỗ trợ một trong các API `request`, `http_request`, `syn.request` và xử lý JSON.
+2. Nhập **Bot Token** từ BotFather và **Chat ID** của nơi nhận. Dùng ID dạng số dương hoặc âm, hoặc `@username` của kênh công khai mà bot có thể gửi tin.
+3. Bấm **Lưu**, sau đó **Gửi thử**. Kiểm tra tin thử trong đúng cuộc trò chuyện. Bấm **Đóng** rồi bật **Gửi sự kiện Telegram** để nhận thông báo tiếp theo.
+
+Hub gửi tên game hoặc Place ID kèm tóm tắt sự kiện qua HTTPS đến Telegram. Bạn có thể nhận tin khi đổi chế độ tự động, bật hoặc tắt Anti-AFK và khi Anti-AFK gặp lỗi. Trong Samurai, hub còn báo khi thử bấm Rebirth kèm Level, bấm Join hoặc Leave, khôi phục Auto Fight hoặc dừng Auto Farm. Tin đã bấm nút chỉ xác nhận thao tác trên giao diện. Hub loại trừ báo cáo JSON, log thô, nội dung ô nhập và thông tin tài khoản Roblox khỏi tin nhắn.
+
+Mỗi lần bấm **Lưu**, hub tắt gửi và xóa cấu hình cũ, kể cả khi thông tin mới chưa hợp lệ. Nếu gửi lỗi hoặc quá thời gian chờ, hub tắt gửi. Xem trạng thái trong **Cấu hình Telegram**, kiểm tra lại quyền của bot và **Gửi thử** trước khi bật lại. Nếu nhắn riêng, hãy mở cuộc trò chuyện với bot và gửi `/start` trước.
+
+**Dừng tất cả** tắt gửi tin và hủy hàng chờ. Tin đang gửi vẫn có thể đến nơi. **Tải lại** giữ cấu hình trong bộ nhớ nhưng bạn cần bật lại gửi sự kiện. Bấm **Xóa cấu hình**, đóng hub hoặc chạy lại loader để bỏ cấu hình. Tránh chia sẻ token qua ảnh chụp, mã nguồn hoặc báo cáo lỗi.
+
+**Simulator chỉ mô phỏng Telegram.** Không nhập token thật trên GitHub Pages. Tin thử trong simulator không được chuyển tới Telegram.
 
 ### Auto Farm khi Samurai kẹt ở một map
 
@@ -47,9 +79,9 @@ Nếu game ẩn tên map, hub theo dõi vùng di chuyển của nhân vật. Ch�
 
 Nếu đã vào trận nhưng Auto Farm báo `join-timeout`, hub chưa xác nhận được nút Leave để rời trận. Nếu thấy `leave-timeout`, hub đã thử bấm Leave và đang thiếu dấu hiệu về Home. Giữ **Record events** bật rồi chọn **Copy event report** trước khi tải lại hub. Trong `state.farm.lastInvite`, xem `reason` để biết kết quả xử lý lời mời và `leaveCheck` để kiểm tra bước nhận diện Leave. Báo cáo không ghi tọa độ.
 
-### Anti-AFK trong Samurai
+### Kiểm tra Anti-AFK
 
-Bật **Anti-AFK** trong **Công cụ**. Hub thử gửi thao tác ảo mỗi **75 giây** và dùng sự kiện `Player.Idled` làm dự phòng. Thu gọn hub vẫn giữ lịch chạy. Kiểm tra số lần gửi và thời gian từ lần gần nhất trong **Trạng thái**, **Copy log** hoặc **Copy event report**.
+Xem số lần gửi và thời gian từ lần gần nhất trên thẻ **Anti-AFK** hoặc trong **Copy event report**. Nếu executor thiếu `VirtualUser`, hub sẽ báo lý do.
 
 Trên UGPhone, giữ Roblox chạy trong máy ảo. Roblox có thể vẫn ngắt phiên dù số lần gửi tăng. Hub không tự kết nối lại.
 
@@ -61,7 +93,7 @@ Trên UGPhone, giữ Roblox chạy trong máy ảo. Roblox có thể vẫn ngắ
 - **Record events (ghi log thao tác)** bật mặc định. Nếu popup Rebirth đang mở, đóng nó theo hướng dẫn rồi bấm icon Rebirth của game bình thường một lần. Recorder chỉ học khi có click thật và popup duy nhất với Level đọc được. Recorder đã OFF thì cần chọn **Bật ghi nhận** hoặc **Chọn thủ công**; hub không tự bật lại.
 - Nếu cần thủ công, chọn **Chọn thủ công**, chạm icon menu và **Lưu icon này** ngay trên bảng nhỏ. Có thể chọn lại/hủy; thao tác chọn không chủ ý kích hoạt nút game. Một binding lưu thủ công chưa xác nhận callback hoạt động.
 - Khi đã có nút mở, chọn **Bật Auto Rebirth**, rồi **Xong** để giữ hub thành icon. Hủy luồng dang dở dọn bước chọn/theo dõi và trở về hub. Nút đã nhận diện rõ hoặc binding hợp lệ vẫn có thể bật trực tiếp bằng công tắc.
-- **Copy event report** xuất JSON gồm sự kiện và bằng chứng nhận diện. **Clear event log** xóa log; **Clear binding** (`clear-opener`) xóa hồ sơ. Log giữ tối đa 100 sự kiện trên thiết bị, không ghi nội dung ô nhập/chat và không gửi ra mạng.
+- **Copy event report** xuất JSON gồm sự kiện và bằng chứng nhận diện. **Clear event log** xóa log. **Clear binding** (`clear-opener`) xóa hồ sơ.
 - Sau **Dừng tất cả**, bật lại ghi log nếu muốn tiếp tục học. Các nút chọn/lưu thủ công vẫn có như phương án nâng cao.
 
 **Bản vá v2.1.1 / Samurai v1.4.1** sửa lỗi nhãn Rebirth ở menu bị coi là popup đã mở. Recorder ghi trạng thái nút trước click để không học nhầm popup có sẵn, kể cả khi level của popup chỉ đọc được sau thao tác. Auto Rebirth ghi nhớ đường dẫn nút xác nhận đã kiểm tra để phân biệt popup đang chờ level với nhãn menu. Báo cáo từ chối học có ngữ cảnh nút được bấm, thời điểm kiểm tra và bằng chứng popup cụ thể; `popup-already-open` và `confirmation-already-visible` cho biết hai trường hợp khác nhau. Nếu popup Rebirth đang mở, đóng rồi mở lại bình thường để recorder quan sát đầy đủ thao tác.
@@ -72,11 +104,11 @@ Một callback chạy xong không chứng minh game server đã mở trứng ho�
 
 [Mở simulator](https://philngt.github.io/artifacts/roblox/simulator/)
 
-Simulator chạy bundle hub thật trong Lua 5.4 WebAssembly trên trình duyệt. Chọn Samurai, Steal a Superpower hoặc game chưa hỗ trợ, bấm Run Hub, rồi thao tác trực tiếp trên GUI, chỉnh dữ kiện game và tiến thời gian. Không cần cài Python, Lua hay Docker.
+Simulator chạy bundle hub thật trong Lua 5.4 WebAssembly trên trình duyệt. Chọn **Game chưa có module** và bấm **Run Hub** để thử sáu công cụ chung. Chuyển sang **Samurai** hoặc **Steal a Superpower** để thử thêm tính năng riêng của game. Không cần cài Python, Lua hay Docker.
 
 Nút Run tests chạy các kịch bản trong worker độc lập, gồm Auto Farm khi kẹt map và khi map vẫn thay đổi, Anti-AFK, hướng dẫn thiết lập, tự học Rebirth, ghi log và Auto Open 3. Xuất báo cáo JSON để lưu phiên; Replay kiểm tra đúng hash bundle và trạng thái cuối trước khi thay phiên hiện tại. Các file runtime được phục vụ cùng trang, không dùng CDN hoặc API Python.
 
-Simulator v1.5.2 đi kèm Hub v2.3.2 và Samurai v1.6.2. Để thử nút Leave trên di động, chọn **Samurai · Leave sát mép trên màn hình** hoặc **Samurai · Leave hiện sau 14 giây** trong **Auto Farm · World Boss**, bấm **Run Hub**, bật **Auto Farm**, bấm **+60 giây** ba lần, **Tạo lời mời** rồi **+60 giây**. Kết quả mong đợi là `Home · Auto Fight On` với `Join 1 · Leave 1 · Bật lại 1`. Với **Đồng hồ boss và nút Join khác** hoặc **Đổi map mỗi 30 giây**, cả ba bộ đếm phải giữ ở 0.
+Simulator v1.6.0 đi kèm Hub v2.4.0 và Samurai v1.7.0. Để thử nút Leave trên di động, chọn **Samurai · Leave sát mép trên màn hình** hoặc **Samurai · Leave hiện sau 14 giây** trong **Auto Farm · World Boss**, bấm **Run Hub**, bật **Auto Farm**, bấm **+60 giây** ba lần, **Tạo lời mời** rồi **+60 giây**. Kết quả mong đợi là `Home · Auto Fight On` với `Join 1 · Leave 1 · Bật lại 1`. Với **Đồng hồ boss và nút Join khác** hoặc **Đổi map mỗi 30 giây**, cả ba bộ đếm phải giữ ở 0.
 
 Các fixture khác có icon không rõ tên, popup tạo trễ, hai mục tiêu, popup không liên quan và popup trứng với trạng thái sẵn sàng/bận/vô hiệu hóa. Simulator hỗ trợ nhập tìm kiếm, focus/bàn phím, kéo/cuộn/cảm ứng và replay thao tác trên GUI Lua thật. Có viewport dọc 390px và viewport ngang cao 320px để kiểm tra bảng hướng dẫn, thao tác chạm và phần game còn truy cập được.
 

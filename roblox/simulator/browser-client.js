@@ -102,6 +102,8 @@ class BrowserSession {
     try { request = validateCommand(value); } catch (error) { return Promise.reject(error); }
     const run = this.queue.catch(() => {}).then(async () => {
       if (this.closed) throw new Error("Session is closed");
+      const privateInput = request.action === "text" &&
+        this.last?.nodes?.some(node => node.id === request.id && node.privateInput);
       if (request.action === "reset") {
         this.stopWorker();
         const options = {...request}; delete options.action;
@@ -111,7 +113,9 @@ class BrowserSession {
         if (this.fault) throw this.fault;
         this.last = await this.rpc({op: "command", command: request});
       }
-      if (request.action !== "snapshot") {
+      if (privateInput) {
+        this.historyTruncated = true;
+      } else if (request.action !== "snapshot") {
         this.history.push(request);
         if (this.history.length > HISTORY_LIMIT) { this.history.shift(); this.historyTruncated = true; }
       }

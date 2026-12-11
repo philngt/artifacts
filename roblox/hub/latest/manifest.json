@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "kind": "hub",
   "name": "Roblox Hub",
-  "version": "v2.3.2",
+  "version": "v2.4.0",
   "status": "experimental",
   "platforms": [
     "Android",
@@ -13,7 +13,7 @@
     {
       "slug": "one-plus-samurai-adventure",
       "name": "+1 Samurai Adventure",
-      "version": "v1.6.2",
+      "version": "v1.7.0",
       "placeIds": [
         120076752101491
       ],
@@ -30,13 +30,14 @@
           "LearnedProfile"
         ]
       },
+      "sharedVersion": "v1.0.0",
       "status": "experimental",
       "platforms": [
         "Android"
       ],
       "verifiedInGame": false,
-      "sourcePath": "games/one-plus-samurai-adventure/versions/v1.6.2/main.lua",
-      "sha256": "0abeee82b49b2986a6904e3ac8cec21e9fadccf74a45e753402d50b4dc8a6683"
+      "sourcePath": "games/one-plus-samurai-adventure/versions/v1.7.0/main.lua",
+      "sha256": "7380bbe30cab66a169338f0f4b974be6b5d1b9dc42e80a0a03b7b5c9b352050e"
     },
     {
       "slug": "steal-a-superpower",
@@ -62,7 +63,8 @@
       "sha256": "d36bc830905101f0fa753e50ed77a3f87a357d824071078126d04128865ff545"
     }
   ],
-  "sourcePath": "hub/versions/v2.3.2/main.lua",
-  "registryPath": "hub/versions/v2.3.2/registry.json",
-  "sha256": "39c54cce88de75bbcb75160d2f30507176d8d70aabd7ffdc7471c4352a4cdec2"
+  "sourcePath": "hub/versions/v2.4.0/main.lua",
+  "registryPath": "hub/versions/v2.4.0/registry.json",
+  "sha256": "d8e7642e6bb3f4fd78341d2c923bc75984a607d8f595557a2fe7c2a05ad451af",
+  "sharedVersion": "v1.0.0"
 }
