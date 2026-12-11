@@ -90,6 +90,8 @@ async function loaded(session, slug) {
 async function samuraiDefaults(session) {
   let state = await loaded(session, 'one-plus-samurai-adventure');
   requireThat(moduleState(state).autoRebirth === false, 'Auto Rebirth must start OFF');
+  requireThat(moduleState(state).autoFarm === false && feature(state, 'auto-farm').enabled === false,
+    'Auto Farm must start OFF');
   requireThat(moduleState(state).antiAfk === false, 'Anti-AFK must start OFF');
   requireThat(moduleState(state).recordEvents === true, 'Passive recording must start enabled');
   requireThat(feature(state, 'record-events').passive === true, 'The recorder is not marked passive');
@@ -216,6 +218,40 @@ async function proactiveAfk(session) {
   return 'With the hub collapsed, two balanced input pulses occur 75 seconds apart without an idle event. Turning Anti-AFK off stops further pulses.';
 }
 
+async function farmInvite(session) {
+  await loaded(session, 'one-plus-samurai-adventure');
+  await clickNamed(session, 'AutoHubFeature_auto-farm');
+  await clickNamed(session, 'AutoHubCollapse');
+  await session.command({action: 'advance', seconds: 60});
+  let state = await session.command({action: 'advance', seconds: 5});
+  requireThat(metric(state, 'farmJoins') === 0, 'Auto Farm joined without an invitation');
+  state = await session.command({action: 'fixture', operation: 'boss-invite'});
+  requireThat(state.controls.bossInvite === true, 'Fixture did not show the World Boss invitation');
+  state = await session.command({action: 'advance', seconds: 12});
+  requireThat(state.hub.collapsed && moduleState(state).autoFarm === true && !state.lastError,
+    'Auto Farm did not stay active while collapsed');
+  requireThat(metric(state, 'paidActions') === 0, 'Auto Farm touched a paid control');
+  return state;
+}
+
+async function samuraiFarm(session) {
+  const state = await farmInvite(session);
+  requireThat(metric(state, 'farmJoins') === 1 && metric(state, 'farmLeaves') === 1 && metric(state, 'farmToggles') === 1,
+    'Expected one Join, one Leave and one Auto Fight activation');
+  requireThat(state.controls.farmMap === 'Home' && state.controls.farmAuto === true,
+    'Auto Fight did not restart at Home');
+  return 'With the hub collapsed, a fresh World Boss invite recovers a stalled map and restores Auto Fight at Home.';
+}
+
+async function samuraiFarmMoving(session) {
+  const state = await farmInvite(session);
+  requireThat(state.controls.farmAuto === true && state.controls.bossInvite === true,
+    'Auto Farm switched off Auto Fight or dismissed the invitation');
+  requireThat(metric(state, 'farmJoins') === 0 && metric(state, 'farmLeaves') === 0 && metric(state, 'farmToggles') === 0,
+    'Auto Farm interrupted normal map progression');
+  return 'Auto Farm leaves the invitation and Auto Fight untouched while maps keep changing.';
+}
+
 async function lifecycle(session) {
   const baseline = await session.snapshot();
   await loaded(session, 'one-plus-samurai-adventure');
@@ -260,8 +296,11 @@ async function missingCapability(session) {
   await session.command({ action: 'configure', values: { level: 100, requiredLevel: 100 } });
   await loaded(session, 'one-plus-samurai-adventure');
   await clickNamed(session, 'AutoHubFeature_auto-rebirth');
+  await clickNamed(session, 'AutoHubFeature_auto-farm');
   const state = await session.command({ action: 'advance', seconds: 8 });
   requireThat(moduleState(state).autoRebirth === false, 'A missing capability must keep Auto Rebirth OFF');
+  requireThat(moduleState(state).autoFarm === false && feature(state, 'auto-farm').available === false,
+    'Auto Farm must remain unavailable without getconnections');
   requireThat(metric(state, 'rebirths') === 0, 'Missing getconnections still dispatched a fixture rebirth');
   requireThat(String(state.logs || '').toLowerCase().includes('getconnections'), 'Missing capability is absent from diagnostics');
   requireThat(state.hub?.running === true, 'Capability loss destroyed the hub');
@@ -623,6 +662,8 @@ const CHECKS = [
   ['unreadable-level', 'Samurai: unreadable level pause/resume', 'samurai', {}, unreadableLevel],
   ['idle-balance', 'Anti-AFK: balanced idle input and Stop', 'samurai', {}, idleBalance],
   ['proactive-afk', 'Anti-AFK: 75-second timer while collapsed', 'samurai', {}, proactiveAfk],
+  ['samurai-farm', 'Auto Farm: World Boss recovery at Home', 'samurai', {controls: {farmMode: 'stuck'}}, samuraiFarm],
+  ['samurai-farm-moving', 'Auto Farm: respect map changes', 'samurai', {controls: {farmMode: 'moving'}}, samuraiFarmMoving],
   ['lifecycle', 'Hub: re-execution and full cleanup', 'samurai', {}, lifecycle],
   ['visibility-observer', 'Hub: passive learning while collapsed', 'samurai', {}, visibilityObserver],
   ['missing-capability', 'Capability: getconnections unavailable', 'samurai', { capabilities: { getconnections: false } }, missingCapability],

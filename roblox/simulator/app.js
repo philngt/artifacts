@@ -109,6 +109,7 @@
       openerDelay: clamp(finite($("opener-delay").value, 1), 0, 10),
       openerEvent: $("opener-event").value, eggMode: $("egg-mode").value,
       eggDelay: clamp(finite($("egg-delay").value, 1), 0, 10),
+      farmMode: $("farm-mode").value,
     };
   }
   function reset() {
@@ -171,6 +172,14 @@
     updateControl("opener-event", controls.openerEvent);
     updateControl("egg-mode", controls.eggMode);
     updateControl("egg-delay", controls.eggDelay);
+    updateControl("farm-mode", controls.farmMode);
+    $("farm-controls").hidden = snapshot.scenario !== "samurai" || !controls.farmMode || controls.farmMode === "hidden";
+    if (!$("farm-controls").hidden) {
+      $("fixture-boss-invite").hidden = controls.bossInvite;
+      $("fixture-dismiss-invite").hidden = !controls.bossInvite;
+      $("farm-status").textContent = `${controls.farmMap} · Auto Fight ${controls.farmAuto ? "On" : "Off"}`;
+      $("farm-metrics").textContent = `Join ${finite(metrics.farmJoins)} · Leave ${finite(metrics.farmLeaves)} · Bật lại ${finite(metrics.farmToggles)}`;
+    }
     $("egg-delay-field").hidden = $("egg-mode").value === "hidden";
     $("delay-field").hidden = !["delayed", "lazy"].includes($("opener-mode").value);
     for (const input of document.querySelectorAll("[data-capability]")) {
@@ -600,14 +609,15 @@
   $("viewport").addEventListener("change", () => reset().catch(() => {}));
   $("play-button").addEventListener("click", toggleClock);
   $("step-button").addEventListener("click", () => send({action: "advance", seconds: 1}));
+  $("farm-advance").addEventListener("click", () => send({action: "advance", seconds: 60}));
   $("idle-button").addEventListener("click", () => send({action: "idle"}));
   for (const id of ["respawn-button", "sasp-respawn"]) $(id).addEventListener("click", () => send({action: "respawn"}));
-  for (const id of ["level", "required-level", "readable", "opener-mode", "opener-delay", "opener-event", "egg-mode", "egg-delay"]) $(id).addEventListener("change", () => {
+  for (const id of ["level", "required-level", "readable", "opener-mode", "opener-delay", "opener-event", "egg-mode", "egg-delay", "farm-mode"]) $(id).addEventListener("change", () => {
     $("delay-field").hidden = !["delayed", "lazy"].includes($("opener-mode").value);
     $("egg-delay-field").hidden = $("egg-mode").value === "hidden";
     send({action: "configure", values: controlValues()});
   });
-  for (const operation of ["close-popup", "recreate-opener", "recreate-popup"]) $("fixture-" + operation).addEventListener("click", () => send({action: "fixture", operation}));
+  for (const operation of ["close-popup", "recreate-opener", "recreate-popup", "boss-invite", "dismiss-invite"]) $("fixture-" + operation).addEventListener("click", () => send({action: "fixture", operation}));
   for (const input of document.querySelectorAll("[data-capability]")) input.addEventListener("change", () => send({action: "capabilities", values: {[input.dataset.capability]: input.checked}}));
   for (const tab of document.querySelectorAll("[data-tab]")) tab.addEventListener("click", () => selectTab(tab.dataset.tab));
   $("run-tests").addEventListener("click", runTests);

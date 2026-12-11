@@ -119,6 +119,8 @@ local function color(r,g,b)return {R=r or 0,G=g or 0,B=b or 0}end
 local function hex(c) c=c or color(1,1,1);return string.format('#%02x%02x%02x',math.floor(clamp(c.R,0,1)*255+.5),math.floor(clamp(c.G,0,1)*255+.5),math.floor(clamp(c.B,0,1)*255+.5))end
 local inheritance={TextButton='GuiButton',ImageButton='GuiButton',GuiButton='GuiObject',Frame='GuiObject',ScrollingFrame='GuiObject',TextLabel='GuiObject',ImageLabel='GuiObject',TextBox='GuiObject',GuiObject='GuiBase2d',ScreenGui='LayerCollector',LayerCollector='GuiBase2d',Part='BasePart',MeshPart='BasePart',BasePart='PVInstance',Model='PVInstance',Workspace='Model',Tool='BackpackItem'}
 local eventNames={Activated=true,MouseButton1Click=true,InputBegan=true,InputChanged=true,InputEnded=true,Focused=true,FocusLost=true,TextBoxFocused=true,TextBoxFocusReleased=true,Destroying=true,Idled=true,DescendantAdded=true,DescendantRemoving=true,ChildAdded=true,ChildRemoved=true,AncestryChanged=true,Changed=true,CharacterAdded=true,CharacterRemoving=true,Heartbeat=true,RenderStepped=true,Loaded=true,Triggered=true}
+local farmModes={hidden=true,stuck=true,moving=true,off=true,position=true,['position-failed']=true,mixed=true,warming=true,unrelated=true,['price-label']=true,
+    ['join-failed']=true,['leave-failed']=true,['auto-failed']=true,['auto-stays-on']=true,ambiguous=true,paid=true}
 
 function M.new(options)
     options=options or {}
@@ -127,9 +129,10 @@ function M.new(options)
     sim.placeId=sim.scenario=='samurai' and 120076752101491 or (sim.scenario=='sasp' and 74183246285569 or 999999)
     sim.capabilities={getconnections=true,fireproximityprompt=true,firesignal=true,virtualUser=true,clipboard=true,taskCancel=true}
     for k,v in pairs(options.capabilities or {}) do if sim.capabilities[k]~=nil then sim.capabilities[k]=v==true end end
-    sim.controls={level=90,requiredLevel=100,readable=true,openerMode='normal',openerDelay=1,openerEvent='Activated',eggMode='hidden',eggDelay=1}
+    sim.controls={level=90,requiredLevel=100,readable=true,openerMode='normal',openerDelay=1,openerEvent='Activated',eggMode='hidden',eggDelay=1,farmMode='hidden'}
     for k,v in pairs(options.controls or {})do sim.controls[k]=v end
-    sim.metrics={rebirths=0,paidActions=0,afkDown=0,afkUp=0,toolActivations=0,popupOpens=0,prompts={},eggOpen3=0,eggOpen1=0,eggAuto=0,eggAttempts=0,eggRejected=0}
+    assert(farmModes[sim.controls.farmMode],'Invalid farm mode')
+    sim.metrics={rebirths=0,paidActions=0,afkDown=0,afkUp=0,toolActivations=0,popupOpens=0,prompts={},eggOpen3=0,eggOpen1=0,eggAuto=0,eggAttempts=0,eggRejected=0,farmJoins=0,farmLeaves=0,farmToggles=0}
     sim.worldObjects={}
     function sim:event(kind,message)
         self.seq=self.seq+1
@@ -579,6 +582,7 @@ function M.new(options)
             label.Name=mode=='paid'and 'PaidIcon'or (unknown and 'Icon7'or 'Rebirth')
             label.Text=mode=='paid'and 'Skip / Robux'or (unknown and '?'or 'Rebirth')
             if self.updateEggFixture then self:updateEggFixture()end
+            if self.updateFarmFixture then self:updateFarmFixture()end
         end
         function sim:fixtureOperation(operation)
             if operation=='samurai-layout'then
@@ -603,6 +607,9 @@ function M.new(options)
             elseif operation=='close-popup'then
                 if self.popup then self.popup.Visible=false end
                 if self.unrelatedPanel then self.unrelatedPanel.Visible=false end
+            elseif operation=='boss-invite'or operation=='dismiss-invite'then
+                assert(self.farm,'Enable a farmMode before sending a World Boss invitation')
+                self.farm.setInvite(operation=='boss-invite')
             else error('Unknown fixture operation')end
             self:event('fixture.gui',operation..' applied to actual fixture Instances');self:advance(0)
         end
@@ -657,6 +664,138 @@ function M.new(options)
             end
         end
         sim:updateEggFixture()
+        -- The fixture drives the game HUD and delayed responses independently of the hub state.
+        local function cancelFarmJob(thread)
+            if not thread then return end
+            for _,job in ipairs(sim.jobs)do if job.co==thread then job.cancelled=true;return end end
+        end
+        function sim:updateFarmFixture()
+            local mode=self.controls.farmMode
+            if self.farm then
+                if self.farm.mode==mode then return end
+                cancelFarmJob(self.farm.pending);cancelFarmJob(self.farm.movement);cancelFarmJob(self.farm.warming)
+                if self.farm.teleport then self.characterRoot.CFrame=cf(0,0,0)end
+                self.farm.hud:Destroy();self.farm.invite:Destroy();self.farm.arena:Destroy()
+                self.farm=nil
+                self:advance(0)
+            end
+            if mode=='hidden'then return end
+            local farm={mode=mode,teleport=mode=='position'or mode=='position-failed'or mode=='mixed'}
+            self.farm=farm
+            local function label(parent,name,text,w,h,y)
+                return make('TextLabel',name,parent,{Text=text,Position=pos(0,y or 0),Size=size(w,h),
+                    TextColor3=color(1,1,1),BackgroundTransparency=1,TextSize=15})
+            end
+            local function bossPanel(name)
+                local gui=make('ScreenGui',name,pg,{Enabled=false,ResetOnSpawn=false,DisplayOrder=2})
+                local panel=make('Frame','Panel',gui,{Position=udim2(.5,-150,0,58),Size=size(300,88),BackgroundColor3=color(.12,.18,.25)})
+                label(panel,'Title','World Boss',300,34)
+                return gui,panel
+            end
+            local function respond(metric,failedMode,seconds,callback)
+                if self.farm~=farm then return end
+                self.metrics[metric]=self.metrics[metric]+1
+                self:event('fixture.'..metric,'Button activated in '..mode..' mode')
+                if farm.pending or mode==failedMode then return end
+                farm.pending=enqueue(function()
+                    farm.pending=nil
+                    callback()
+                end,{},seconds)
+            end
+            farm.hud=make('ScreenGui','FarmHud',pg,{ResetOnSpawn=false,DisplayOrder=1})
+            local top=make('Frame','Top',farm.hud,{Position=udim2(1,-130,0,12),Size=size(118,34),BackgroundColor3=color(.12,.18,.25)})
+            farm.map=label(top,'CurrentMap','World 8',118,34)
+            if farm.teleport then
+                if mode~='mixed'then top.Visible=false;farm.map.Visible=false end
+                self.characterRoot.CFrame=cf(0,0,0)
+            end
+            local bottom=make('Frame','Bottom',farm.hud,{Position=udim2(1,-130,1,-72),Size=size(118,54),BackgroundTransparency=1})
+            local auto=fixtureButton('AutoFight','',bottom,0,0,118,54)
+            label(auto,'Title','Auto Fight',118,26)
+            farm.state=label(auto,'State',mode=='off'and 'Off'or 'On',118,26,26)
+            local reach=fixtureButton('Reach','',auto,0,0,118,54,function()
+                respond('farmToggles','auto-failed',.5,function()
+                    farm.state.Text=farm.state.Text=='On'and 'Off'or 'On'
+                end)
+            end)
+            reach.BackgroundTransparency=1
+            local invite,arena
+            farm.invite,invite=bossPanel(mode=='unrelated'and 'OtherHud'or 'WorldBossInvite')
+            farm.arena,arena=bossPanel('WorldBossArena')
+            function farm.setInvite(show)
+                show=show and not farm.arena.Enabled
+                if show==farm.invite.Enabled then return end
+                farm.invite.Enabled=show
+                if mode=='warming'then
+                    cancelFarmJob(farm.warming)
+                    farm.warming=nil
+                    farm.join.Active=false
+                    if show then
+                        farm.warming=enqueue(function()farm.join.Active=true;farm.warming=nil end,{},1)
+                    end
+                end
+            end
+            local function join()
+                if not farm.invite.Enabled then return end
+                if mode=='warming'and not farm.join.Active then
+                    self.metrics.farmJoins=self.metrics.farmJoins+1
+                    self:event('fixture.rejected','Join is not active yet')
+                    return
+                end
+                respond('farmJoins','join-failed',1,function()
+                    farm.setInvite(false);farm.arena.Enabled=true
+                    farm.map.Text='World Boss'
+                    if farm.teleport then
+                        top.Visible=false;farm.map.Visible=false
+                        self.characterRoot.CFrame=cf(500,0,0)
+                    end
+                end)
+            end
+            local function paid()
+                self.metrics.paidActions=self.metrics.paidActions+1
+                self:event('fixture.paid','World Boss sentinel clicked; no purchase occurs')
+            end
+            if mode=='paid'then
+                fixtureButton('Join','Join R$99',invite,8,36,88,42,paid)
+            elseif mode=='price-label'then
+                local priced=fixtureButton('Join','Join',invite,8,36,88,42,paid)
+                label(priced,'Label','100',88,14,27)
+            elseif mode=='unrelated'then
+                local other=make('Frame','OtherPanel',invite,{Position=pos(8,36),Size=size(88,42),BackgroundTransparency=1})
+                fixtureButton('Accept','Accept',other,0,0,88,42,join)
+            else
+                farm.join=fixtureButton('Join','Join',invite,8,36,88,42,join)
+            end
+            if mode=='ambiguous'then
+                fixtureButton('JoinAlternate','Join',invite,106,36,88,42,join)
+            else
+                fixtureButton('Decline','Decline',invite,106,36,88,42,function()farm.setInvite(false)end)
+            end
+            fixtureButton('Buy','R$ 135',invite,204,36,88,42,paid)
+            fixtureButton('Leave','Leave',arena,84,36,132,42,function()
+                if not farm.arena.Enabled then return end
+                respond('farmLeaves','leave-failed',1,function()
+                    farm.arena.Enabled=false
+                    if mode~='position-failed'then
+                        farm.map.Text='Home'
+                        if farm.teleport then self.characterRoot.CFrame=cf(1000,0,0)end
+                    end
+                    farm.state.Text=mode=='auto-stays-on'and 'On'or 'Off'
+                end)
+            end)
+            if mode=='moving'then
+                farm.movement=enqueue(function()
+                    local world=8
+                    while farm==self.farm do
+                        if farm.state.Text=='On'and not farm.arena.Enabled then
+                            world=world+1;farm.map.Text='World '..world
+                        end
+                        coroutine.yield(30)
+                    end
+                end,{},30)
+            end
+        end
+        sim:updateFarmFixture()
     elseif sim.scenario=='sasp'then
         local function entity(name,kind,x,z,health)
             local object
@@ -737,6 +876,10 @@ function M.new(options)
         if type(sm)=='table'then
             result.module.recordEvents=sm.RecordEvents==true;result.module.recording=sm.RecordEvents==true
             result.module.autoOpen3=sm.AutoOpenThree==true or sm.AutoOpen3==true
+            result.module.autoFarm=sm.AutoFarm==true
+            result.module.farmState=type(sm.FarmState)=='string'and sm.FarmState or ''
+            result.module.farmReason=type(sm.FarmReason)=='string'and sm.FarmReason or ''
+            result.module.farmRecoveries=finite(sm.FarmRecoveries)and sm.FarmRecoveries or 0
             result.module.observerState=type(sm.ObserverState)=='string'and sm.ObserverState or ''
             result.module.observationState=result.module.observerState
             result.module.observerReason=type(sm.ObserverReason)=='string'and sm.ObserverReason or ''
@@ -753,6 +896,11 @@ function M.new(options)
             result.controls.popupExists=self.popup~=nil and not self.popup._destroyed
             result.controls.openerId=self.opener and self.opener._id or ''
             result.controls.eggBusy=self.eggBusy==true
+            if self.farm then
+                result.controls.farmMap=self.farm.map.Text
+                result.controls.farmAuto=self.farm.state.Text=='On'
+                result.controls.bossInvite=self.farm.invite.Enabled
+            end
             result.controls.unrelatedVisible=self.unrelatedPanel~=nil and self.unrelatedPanel.Visible==true
         end
         return result
@@ -797,16 +945,17 @@ function M.new(options)
         elseif action=='scroll'then local n=self.instances[request.id];assert(n and n:IsA('ScrollingFrame'),'Expected scrolling frame');n.CanvasPosition=vector(0,math.max(0,n.CanvasPosition.Y+(request.delta or 0)));self.layoutDirty=true
         elseif action=='fixture'then
             assert(self.scenario=='samurai'and self.fixtureOperation,'Fixture GUI operations require the Samurai scenario')
-            assert(request.operation=='recreate-opener'or request.operation=='recreate-popup'or request.operation=='close-popup'or request.operation=='samurai-layout','Unknown fixture operation')
+            assert(request.operation=='recreate-opener'or request.operation=='recreate-popup'or request.operation=='close-popup'or request.operation=='samurai-layout'or request.operation=='boss-invite'or request.operation=='dismiss-invite','Unknown fixture operation')
             self:fixtureOperation(request.operation)
         elseif action=='configure'then
             for k,v in pairs(request.values or {})do
-                assert(k=='level'or k=='requiredLevel'or k=='readable'or k=='openerMode'or k=='openerDelay'or k=='openerEvent'or k=='eggMode'or k=='eggDelay','Unknown fixture control: '..tostring(k))
+                assert(k=='level'or k=='requiredLevel'or k=='readable'or k=='openerMode'or k=='openerDelay'or k=='openerEvent'or k=='eggMode'or k=='eggDelay'or k=='farmMode','Unknown fixture control: '..tostring(k))
                 if k=='level'or k=='requiredLevel'then assert(finite(v)and v>=0 and v<=1e12,'Invalid level')
                 elseif k=='openerDelay'or k=='eggDelay'then assert(finite(v)and v>=0 and v<=10,'Invalid fixture delay')
                 elseif k=='readable'then assert(type(v)=='boolean','Readable must be boolean')
                 elseif k=='openerEvent'then assert(v=='Activated'or v=='MouseButton1Click','Invalid opener event')
                 elseif k=='eggMode'then assert(v=='hidden'or v=='ready'or v=='busy'or v=='disabled'or v=='ambiguous','Invalid egg mode')
+                elseif k=='farmMode'then assert(farmModes[v],'Invalid farm mode')
                 else assert(v=='normal'or v=='delayed'or v=='noop'or v=='error'or v=='unknown'or v=='lazy'or v=='ambiguous'or v=='unrelated'or v=='paid','Invalid opener mode')end
                 self.controls[k]=v
             end

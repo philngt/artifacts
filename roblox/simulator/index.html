@@ -67,6 +67,37 @@
         <label class="field-label spaced" for="egg-mode">Popup trứng</label>
         <select id="egg-mode"><option value="hidden">Ẩn popup</option><option value="ready">Sẵn sàng · Open 3</option><option value="busy">Đang mở · nút bận</option><option value="disabled">Nút bị vô hiệu hóa</option><option value="ambiguous">Hai nút Open 3</option></select>
         <div class="delay-field" id="egg-delay-field" hidden><label class="field-label" for="egg-delay">Thời gian nút bận (giây)</label><input id="egg-delay" type="number" min="0" max="10" step="0.1" value="1"></div>
+        <label class="field-label spaced" for="farm-mode">Auto Farm · World Boss</label>
+        <select id="farm-mode" aria-controls="farm-controls">
+          <option value="hidden">Tắt mô phỏng</option>
+          <option value="stuck">Kẹt ở map cuối</option>
+          <option value="moving">Đổi map mỗi 30 giây</option>
+          <option value="off">Auto Fight đang tắt</option>
+          <option value="position">Ẩn tên map</option>
+          <option value="mixed">Ẩn tên map khi vào boss</option>
+          <option value="warming">Nút Join bật trễ 1 giây</option>
+          <option value="unrelated">Lời mời khác trên HUD</option>
+          <option value="position-failed">Ẩn tên map · lỗi về Home</option>
+          <option value="auto-stays-on">Về Home vẫn bật Auto</option>
+          <option value="join-failed">Lỗi vào World Boss</option>
+          <option value="leave-failed">Lỗi rời World Boss</option>
+          <option value="auto-failed">Lỗi bật lại Auto Fight</option>
+          <option value="ambiguous">Hai nút Join</option>
+          <option value="paid">Join cần Robux</option>
+          <option value="price-label">Join có giá trên nhãn phụ</option>
+        </select>
+        <div id="farm-controls" hidden>
+          <p class="field-help">Bật Auto Farm trong hub. Bấm +60 giây ba lần để mô phỏng 3 phút, tạo lời mời rồi bấm +60 giây để xem kết quả.</p>
+          <div class="button-pair">
+            <button class="button secondary small" id="farm-advance">+60 giây</button>
+            <button class="button secondary small" id="fixture-boss-invite">Tạo lời mời</button>
+            <button class="button secondary small" id="fixture-dismiss-invite" hidden>Ẩn lời mời</button>
+          </div>
+          <div class="field-help" role="status">
+            <p id="farm-status"></p>
+            <p id="farm-metrics"></p>
+          </div>
+        </div>
         <div class="button-pair"><button class="button secondary small" id="idle-button"><span aria-hidden="true">◷</span> Giả lập Idle</button><button class="button secondary small" id="respawn-button"><span aria-hidden="true">↻</span> Respawn</button></div>
       </section>
 

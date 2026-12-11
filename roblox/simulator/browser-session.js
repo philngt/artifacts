@@ -1,7 +1,7 @@
 // Shared browser protocol validation; the native CLI uses the same field names.
-export const SIMULATOR_VERSION = "1.4.2";
+export const SIMULATOR_VERSION = "1.5.0";
 export const SCENARIOS = Object.freeze([
-  {id: "samurai", name: "+1 Samurai Adventure", placeId: 120076752101491, description: "Level, popup Rebirth, chọn nút và Anti-AFK."},
+  {id: "samurai", name: "+1 Samurai Adventure", placeId: 120076752101491, description: "Auto Farm, World Boss, Rebirth, mở trứng và Anti-AFK."},
   {id: "sasp", name: "Steal a Superpower!", placeId: 74183246285569, description: "NPC, boss, packs, prompts và bộ công cụ hiện có."},
   {id: "unsupported", name: "Game chưa hỗ trợ", placeId: 999999, description: "Kiểm tra nhận diện và trạng thái unsupported."},
 ]);
@@ -27,7 +27,7 @@ function capabilities(values) {
   return clone(values);
 }
 function controls(values) {
-  keys(values, new Set(["level", "requiredLevel", "readable", "openerMode", "openerDelay", "openerEvent", "eggMode", "eggDelay"]), "fixture control");
+  keys(values, new Set(["level", "requiredLevel", "readable", "openerMode", "openerDelay", "openerEvent", "eggMode", "eggDelay", "farmMode"]), "fixture control");
   const result = clone(values);
   for (const name of ["level", "requiredLevel"]) if (name in values) number(values[name], name, name === "level" ? 0 : 1, 1000000000, true);
   if ("readable" in values && typeof values.readable !== "boolean") throw new Error("readable must be boolean");
@@ -35,6 +35,10 @@ function controls(values) {
   if ("openerEvent" in values && !["Activated", "MouseButton1Click"].includes(values.openerEvent)) throw new Error("Invalid openerEvent");
   if ("openerDelay" in values) number(values.openerDelay, "openerDelay", 0, 10);
   if ("eggMode" in values && !["hidden", "ready", "busy", "disabled", "ambiguous"].includes(values.eggMode)) throw new Error("Invalid eggMode");
+  if ("farmMode" in values && ![
+    "hidden", "stuck", "moving", "off", "position", "position-failed", "mixed", "warming", "unrelated",
+    "join-failed", "leave-failed", "auto-failed", "auto-stays-on", "ambiguous", "paid", "price-label",
+  ].includes(values.farmMode)) throw new Error("Invalid farmMode");
   if ("eggDelay" in values) number(values.eggDelay, "eggDelay", 0, 10);
   return result;
 }
@@ -83,7 +87,7 @@ export function validateCommand(value) {
     }
   }
   if (action === "key" && (request.key !== "RightShift" || !["down", "up"].includes(request.phase))) throw new Error("Unsupported keyboard key or phase");
-  if (action === "fixture" && !["recreate-opener", "recreate-popup", "close-popup", "samurai-layout"].includes(request.operation)) throw new Error("Unknown fixture operation");
+  if (action === "fixture" && !["recreate-opener", "recreate-popup", "close-popup", "samurai-layout", "boss-invite", "dismiss-invite"].includes(request.operation)) throw new Error("Unknown fixture operation");
   if (action === "click" || action === "pointer") {
     if (action === "pointer" || !("id" in request)) for (const name of ["x", "y"]) number(request[name], name, -4096, 4096);
     if ("id" in request && (typeof request.id !== "string" || request.id.length > 100)) throw new Error("Invalid node id");
