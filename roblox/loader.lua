@@ -1,8 +1,8 @@
 -- Generated Roblox Hub; modules are pinned and bundled locally.
-local HUB_VERSION = "v2.4.0"
-local HUB_CATALOG = {{["name"] = "+1 Samurai Adventure", ["placeIds"] = {120076752101491}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "executor", ["guiName"] = "__SAMURAI_AFK_REBIRTH_V1", ["hideMethod"] = "CancelSelection", ["key"] = "__SAMURAI_AFK_REBIRTH_V1", ["logMethod"] = "ExportLogs", ["preserveFields"] = {"OpenPath", "LearnedProfile"}, ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "7380bbe30cab66a169338f0f4b974be6b5d1b9dc42e80a0a03b7b5c9b352050e", ["sharedVersion"] = "v1.0.0", ["slug"] = "one-plus-samurai-adventure", ["sourcePath"] = "games/one-plus-samurai-adventure/versions/v1.7.0/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v1.7.0"}, {["name"] = "Steal a Superpower!", ["placeIds"] = {74183246285569}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "global", ["guiName"] = "SASPSelfContainedHub", ["key"] = "SASPHubState", ["logMethod"] = "ExportLogs", ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "d36bc830905101f0fa753e50ed77a3f87a357d824071078126d04128865ff545", ["slug"] = "steal-a-superpower", ["sourcePath"] = "games/steal-a-superpower/versions/v0.2.0/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v0.2.0"}}
+local HUB_VERSION = "v2.5.2"
+local HUB_CATALOG = {{["name"] = "+1 Samurai Adventure", ["placeIds"] = {120076752101491}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "executor", ["guiName"] = "__SAMURAI_AFK_REBIRTH_V1", ["hideMethod"] = "CancelSelection", ["key"] = "__SAMURAI_AFK_REBIRTH_V1", ["logMethod"] = "ExportLogs", ["preserveFields"] = {"OpenPath", "LearnedProfile"}, ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "587b4010fb039047d712febfa8fe30eb52621d2acec7749dda68469dd07f5f99", ["sharedVersion"] = "v1.1.0", ["slug"] = "one-plus-samurai-adventure", ["sourcePath"] = "games/one-plus-samurai-adventure/versions/v1.7.4/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v1.7.4"}, {["name"] = "Steal a Superpower!", ["placeIds"] = {74183246285569}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "global", ["guiName"] = "SASPSelfContainedHub", ["key"] = "SASPHubState", ["logMethod"] = "ExportLogs", ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "d36bc830905101f0fa753e50ed77a3f87a357d824071078126d04128865ff545", ["slug"] = "steal-a-superpower", ["sourcePath"] = "games/steal-a-superpower/versions/v0.2.0/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v0.2.0"}}
 local HUB_MODULES = {}
--- Hub shared tools v1.0.0. The packager embeds this factory once.
+-- Hub shared tools v1.1.0. The packager embeds this factory once.
 -- All delivery is opt-in. Only the Telegram transport can read credentials.
 local function createHubTools(player, playerGui, env, options)
     local opts = options or {}
@@ -21,6 +21,7 @@ local function createHubTools(player, playerGui, env, options)
     local function telegram()
         local token, chat, enabled, generation = nil, nil, false, 0
         local queue, last, sent, running, nextAt = {}, {}, 0, false, 0
+        local reportPending, reportStatus, reportNext = false, nil, 0
         local demo = __HUB_SIMULATOR == true
         local status = demo and "Mô phỏng · không gửi ra ngoài" or "Chưa cấu hình"
         local function transport()
@@ -36,12 +37,14 @@ local function createHubTools(player, playerGui, env, options)
         local T = {}
         function T.Status()
             return {configured = token ~= nil, enabled = enabled, demo = demo, available = supported(),
+                reportPending = reportPending, reportStatus = reportStatus,
                 sent = sent, pending = #queue + (running and 1 or 0), status = status}
         end
         -- Reconfiguration, Stop All and closing invalidate queued work and
         -- late responses. An HTTP request already in flight cannot be recalled.
         function T.Disable()
             enabled, generation, queue, last, running = false, generation + 1, {}, {}, false
+            reportPending, reportStatus, reportNext = false, nil, 0
             status = token and "Đã lưu trong phiên · gửi sự kiện đang tắt" or "Chưa cấu hình"
         end
         function T.Clear()
@@ -76,16 +79,42 @@ local function createHubTools(player, playerGui, env, options)
             status = demo and "Đang mô phỏng thông báo" or "Đang nhận sự kiện"
             return true
         end
-        local function deliver(message)
-            if demo then return true, "Mô phỏng thành công · không gửi ra ngoài" end
+        local function documentBody(item)
+            -- In-memory upload. The filename and caption contain no player or chat identifiers.
+            local boundary = "RobloxHubForm_" .. item.stamp .. "_" .. tostring(sent + 1)
+            while item.json:find(boundary, 1, true) do boundary = boundary .. "x" end
+            local filename = "hub-events-" .. tostring(game.PlaceId) .. "-" .. item.stamp .. ".json"
+            local caption = (opts.gameName or "Place " .. tostring(game.PlaceId))
+                .. " · " .. item.count .. " sự kiện · " .. (opts.hubVersion or "Roblox Hub")
+            local separator = "--" .. boundary
+            local body = table.concat({
+                separator, 'Content-Disposition: form-data; name="chat_id"', "", chat,
+                separator, 'Content-Disposition: form-data; name="caption"', "", caption,
+                separator, 'Content-Disposition: form-data; name="document"; filename="' .. filename .. '"',
+                "Content-Type: application/json", "", item.json, separator .. "--", "",
+            }, "\r\n")
+            return "multipart/form-data; boundary=" .. boundary, body
+        end
+        local function deliver(item)
+            if demo then
+                return true, item.json and "Mô phỏng gửi JSON · không gửi ra ngoài" or "Mô phỏng thành công · không gửi ra ngoài"
+            end
             local call = transport()
             if not call then return false, unavailable end
+            local method, contentType, payload
+            if item.json then
+                method = "sendDocument"
+                contentType, payload = documentBody(item)
+            else
+                method = "sendMessage"
+                contentType, payload = "application/json", httpService:JSONEncode({chat_id = chat, text = item.text})
+            end
             -- Never surface an HTTP exception, URL or response body. Some
             -- executors include the entire request in their error messages.
             local response = call({
-                Url = "https://api.telegram.org/bot" .. token .. "/sendMessage",
-                Method = "POST", Headers = {["Content-Type"] = "application/json"},
-                Body = httpService:JSONEncode({chat_id = chat, text = message}), Timeout = 10,
+                Url = "https://api.telegram.org/bot" .. token .. "/" .. method,
+                Method = "POST", Headers = {["Content-Type"] = contentType},
+                Body = payload, Timeout = 10,
             })
             if type(response) ~= "table" then return false, "Không nhận được phản hồi từ Telegram." end
             local code = tonumber(response.StatusCode or response.Status)
@@ -95,20 +124,31 @@ local function createHubTools(player, playerGui, env, options)
             if code ~= 200 or response.Success == false then return false, "Telegram chưa xác nhận tin nhắn." end
             local body = httpService:JSONDecode(response.Body)
             if type(body) ~= "table" or body.ok ~= true then return false, "Telegram từ chối tin nhắn." end
-            return true, "Telegram đã nhận tin nhắn."
+            return true, item.json and ("Telegram đã nhận JSON · " .. item.count .. " sự kiện.") or "Telegram đã nhận tin nhắn."
         end
-        local function send(message, test)
-            if not token or (not test and not enabled) then return false, "Hãy lưu cấu hình trước." end
+        local function failed(reason)
+            local hadReport = reportPending
+            T.Disable()
+            status = reason
+            if hadReport then reportStatus = "Chưa xác nhận gửi JSON. " .. reason end
+        end
+        local function send(item)
+            if not token or (not item.json and not item.test and not enabled) then return false, "Hãy lưu cấu hình trước." end
             if not supported() then return false, unavailable end
             local now = os.clock()
-            if test and running then return false, "Đang gửi. Hãy đợi kết quả." end
+            if item.test and running then return false, "Đang gửi. Hãy đợi kết quả." end
+            if #queue >= 10 then return false, "Hàng chờ Telegram đã đầy. Thử lại sau." end
             for previous, at in pairs(last) do
                 if now - at >= 15 then last[previous] = nil end
             end
-            if not test and last[message] then return false end
-            if #queue >= 10 then return false end
-            last[message] = now
-            table.insert(queue, message)
+            if item.json then
+                if reportPending or now < reportNext then return false, "Vui lòng đợi trước khi gửi lại JSON." end
+                reportPending, reportStatus, reportNext = true, "Đang chờ gửi báo cáo JSON…", now + 2
+            elseif not item.test then
+                if last[item.text] then return false end
+                last[item.text] = now
+            end
+            table.insert(queue, item)
             if running then return true end
             local ticket = generation
             running, status = true, "Đang gửi…"
@@ -118,12 +158,12 @@ local function createHubTools(player, playerGui, env, options)
                     if nextAt > os.clock() then task.wait(nextAt - os.clock()) end
                     if ticket ~= generation then return end
                     nextAt = os.clock() + 2
+                    if item.json then reportStatus = "Đang gửi báo cáo JSON…" end
                     local waiting = true
                     if not demo then
                         task.delay(12, function()
                             if waiting and ticket == generation then
-                                T.Disable()
-                                status = "Telegram phản hồi quá lâu. Đã tắt gửi."
+                                failed("Telegram phản hồi quá lâu. Đã tắt gửi.")
                             end
                         end)
                     end
@@ -131,19 +171,23 @@ local function createHubTools(player, playerGui, env, options)
                     waiting = false
                     if ticket ~= generation then return end
                     if not ok or not success then
-                        T.Disable()
-                        status = ok and detail or "Không thể gửi Telegram. Kiểm tra kết nối và quyền HTTP."
+                        failed(ok and detail or "Không thể gửi Telegram. Kiểm tra kết nối và quyền HTTP.")
                         return
                     end
                     sent, status = sent + 1, detail
+                    if item.json then reportPending, reportStatus = false, detail end
                 end
                 if ticket == generation then running = false end
             end)
             return true
         end
-        function T.Test() return send("Roblox Hub · Tin nhắn thử kết nối Telegram.", true) end
+        function T.Test() return send({text="Roblox Hub · Tin nhắn thử kết nối Telegram.", test=true}) end
+        function T.Report(json, count)
+            local ok, reason = send({json=json, count=count, stamp=os.date("!%Y%m%d-%H%M%SZ")})
+            return ok, reason or reportStatus
+        end
         function T.Notify(message)
-            if enabled then send("Roblox Hub · " .. (opts.gameName or "Place " .. tostring(game.PlaceId)) .. "\n" .. message, false) end
+            if enabled then send({text="Roblox Hub · " .. (opts.gameName or "Place " .. tostring(game.PlaceId)) .. "\n" .. message}) end
         end
         return T
     end
@@ -406,6 +450,7 @@ local function createHubTools(player, playerGui, env, options)
         {"telegram-events", "Gửi sự kiện Telegram", "toggle", "Thông báo trạng thái tự động và lỗi. Không gửi log thô."},
         {"record-events", "Record events", "toggle", "Ghi thao tác nút và sự kiện cục bộ. Không ghi nội dung nhập."},
         {"copy-event-report", "Copy event report", "action", "Sao chép báo cáo JSON của phiên hiện tại."},
+        {"telegram-report", "Gửi báo cáo Telegram", "action", "Gửi một file JSON của phiên tới chat đã lưu."},
         {"clear-event-log", "Clear event log", "action", "Xóa lịch sử ghi nhận. Giữ cấu hình và nút đã học."},
     }
     local ids = {}
@@ -417,12 +462,13 @@ local function createHubTools(player, playerGui, env, options)
         if not S.Running then return false, "Công cụ đã dừng." end
         if id == "anti-afk" and not S.Capabilities.virtualUser then
             return false, S.AfkUnavailableReason or "Executor không hỗ trợ VirtualUser."
-        elseif id == "copy-event-report" and (not httpService or type(httpService.JSONEncode) ~= "function") then
+        elseif (id == "copy-event-report" or id == "telegram-report") and (not httpService or type(httpService.JSONEncode) ~= "function") then
             return false, "Executor không hỗ trợ JSONEncode."
-        elseif id == "telegram-events" then
+        elseif id == "telegram-events" or id == "telegram-report" then
             local t = S.Telegram.Status()
             if not t.available then return false, "Executor cần hỗ trợ request và JSON." end
             if not t.configured then return false, "Mở Cấu hình Telegram để lưu thông tin trước." end
+            if id == "telegram-report" and t.reportPending then return false, t.reportStatus end
         end
         return true
     end
@@ -437,6 +483,10 @@ local function createHubTools(player, playerGui, env, options)
                 local detail = row[4]
                 if id == "anti-afk" and active then detail = afkDetail() end
                 if id == "telegram-settings" and (t.demo or t.configured) then detail = t.status end
+                if id == "telegram-report" then
+                    detail = t.reportStatus or ((t.demo and "Mô phỏng gửi" or "Gửi") .. " file JSON tới chat đã lưu · "
+                        .. #S.InteractionEvents .. " sự kiện và trạng thái phiên.")
+                end
                 if id == "telegram-events" and active then
                     detail = (t.demo and "Mô phỏng · " or "") .. "Đã gửi " .. t.sent .. " · đang chờ " .. t.pending
                 end
@@ -470,6 +520,15 @@ local function createHubTools(player, playerGui, env, options)
     function S.RunAction(id)
         if not S.Running or ids[id] ~= "action" then return false end
         if id == "copy-event-report" then return copyReport() end
+        if id == "telegram-report" then
+            local ready, reason = availability(id)
+            if not ready then return false, reason end
+            -- Freeze the same filtered data as Copy at click time. Do not
+            -- invoke clipboard, console or the module's local export hook.
+            local ok, json = pcall(S.ExportEventReport)
+            if not ok or type(json) ~= "string" or json == "" then return false, "Không thể tạo báo cáo JSON." end
+            return S.Telegram.Report(json, #S.InteractionEvents)
+        end
         if id == "telegram-settings" then return opts.settings() end
         if id == "clear-event-log" then
             if S.OnClear then S.OnClear() end
@@ -506,18 +565,20 @@ end
 local HUB_TOOLS
 
 HUB_MODULES["one-plus-samurai-adventure"] = function(HUB_TOOLS)
--- +1 Samurai Adventure | Rebirth, Anti-AFK, Open 3 and Auto Farm | v1.7.0
+-- +1 Samurai Adventure | Rebirth, Anti-AFK, Open 3 and Auto Farm | v1.7.4
 -- Game: https://www.roblox.com/games/120076752101491
 -- Build the standalone module with tools/release.py to include the shared factory.
 -- The hub passes its own instance. Telegram delivery requires explicit opt-in.
 --
 -- HOW TO USE
--- Run through Roblox Hub v2.4.0 for all shared controls. Automation starts
+-- Run through Roblox Hub v2.5.2 for all shared controls. Automation starts
 -- OFF; Record events starts ON and observes only natural mouse/touch gestures.
 -- The embedded hub offers guided setup and compacts its board while the user
 -- touches the real game icon. Natural learning and explicit manual selection
 -- both finish with a separate Enable action; saving an icon never enables auto.
 -- Known Rebirth controls can be recognized from the existing popup structure.
+-- Read its own gauge before opening, then validate the visible level again.
+-- Remember Auto Fight for this cycle only; restore it after a level reset.
 -- For an unknown icon, click the game's real Rebirth menu normally once while
 -- its popup is closed. A unique visible popup with a readable Level bar teaches
 -- that opener automatically. No Choose/Save step is required for this workflow.
@@ -533,7 +594,7 @@ HUB_MODULES["one-plus-samurai-adventure"] = function(HUB_TOOLS)
 -- including recording. Reload starts action automation OFF and preserves only
 -- the saved opener path/profile. Stop removes owned UI and disconnects listeners.
 -- Copy log includes bounded local evidence. Copy event report exports JSON;
--- The local report excludes text inputs. Telegram never receives raw logs.
+-- A manual Hub action can send the filtered session report as a JSON file.
 -- English UI and executor getconnections support are required for automation.
 -- Anti-AFK sends a short VirtualUser input every 75s and on Player.Idled.
 -- A completed input pair does not prove Roblox reset its inactivity timer.
@@ -542,9 +603,10 @@ HUB_MODULES["one-plus-samurai-adventure"] = function(HUB_TOOLS)
 -- cannot be kept running by this script. Live Roblox/Delta validation is pending.
 
 local CONFIG = {
-    Interval = 3, -- seconds between attempts; minimum 2 seconds
+    RebirthRescan = 3, RebirthMinGap = 2,
     AutoRebirth = false,
     OpenWait = 3, -- bounded popup observation window
+    RebirthWait = 24, FightWait = 12, FightSettle = 1.5,
     EggInterval = 1.5, EggBackoff = 6,
     MaxVisibleButtons = 4096,
 }
@@ -583,12 +645,13 @@ if oldGui then oldGui:Destroy() end
 local S = {
     Running = true, AutoRebirth = CONFIG.AutoRebirth,
     Connections = {}, Mode = "Auto", Attempts = 0, LastInput = nil,
+    RebirthPace = {resets = 0}, NextRebirthAt = 0,
     Target = nil, Bar = nil,
     OpenMode = "Auto", OpenPath = rememberedPath, OpenButton = nil,
     OpenInput = nil, OpenNext = "Activated", OpenFailures = 0,
     Learning = false, LearnConnections = {}, LearnEpoch = 0,
     Pick = nil, PickGesture = nil,
-    Epoch = 0, Version = "1.7.0", Embedded = false,
+    Epoch = 0, Version = "1.7.4", Embedded = false,
     ObserverEpoch = 0, ObserverState = "waiting", ObserverReason = "Click the normal Rebirth icon once to learn it.",
     Observation = nil,
     LearnedProfile = rememberedProfile, ObserverCallbacks = setmetatable({}, {__mode = "k"}),
@@ -709,8 +772,17 @@ local function connect(signal, callback)
     return connection
 end
 
+-- At most one temporary listener per Rebirth. It must not accumulate in
+-- S.Connections or survive Stop, even if the game callback is still yielding.
+local function disconnectReset()
+    local connection = S.ResetListener
+    S.ResetListener = nil
+    if connection then connection:Disconnect() end
+end
+
 S.Stop = function(reason)
     if not S.Running then return true end
+    disconnectReset()
     if S.CancelGuidance then S.CancelGuidance("module-stop") end
     if S.CancelObservation then S.CancelObservation("module-stop") end
     S.AutoOpenThree, S.AutoOpen3 = false, false
@@ -764,7 +836,7 @@ S.Collapsed = false
 make("UICorner", panel, {CornerRadius = UDim.new(0, 10)})
 local title = make("TextLabel", panel, {
     Size = UDim2.new(1, -44, 0, 32), Position = UDim2.fromOffset(8, 0),
-    Text = "SAMURAI v1.7.0 | Auto Rebirth", Active = true,
+    Text = "SAMURAI v1.7.4 | Auto Rebirth", Active = true,
     BackgroundTransparency = 1, TextColor3 = Color3.new(1, 1, 1),
     Font = Enum.Font.GothamBold, TextSize = 13,
     TextXAlignment = Enum.TextXAlignment.Left,
@@ -826,7 +898,7 @@ local function refresh()
     openEventButton.Text = "Mo: " .. S.OpenMode
     learnButton.Text = S.Learning and "Huy chon" or "Chon nut mo"
     pickerLayer.Visible = S.Learning and (S.Embedded or not S.Collapsed)
-    title.Text = S.Collapsed and "SAMURAI v1.7.0" or "SAMURAI v1.7.0 | Auto Rebirth"
+    title.Text = S.Collapsed and "SAMURAI v1.7.4" or "SAMURAI v1.7.4 | Auto Rebirth"
     collapseButton.Text = S.Collapsed and "+" or "-"
     saveButton.BackgroundColor3 = S.Learning and S.Pick
         and Color3.fromRGB(45, 110, 77) or Color3.fromRGB(55, 66, 85)
@@ -1006,9 +1078,14 @@ local function nearbyBar(buttonObject, requireVisible)
     local parent = buttonObject.Parent
     for _ = 1, 3 do
         if not parent or parent == playerGui or parent:IsA("ScreenGui") then break end
+        local found
         for _, node in ipairs(parent:GetDescendants()) do
-            if (not requireVisible or visible(node)) and levels(node) then return node, parent end
+            if (not requireVisible or visible(node)) and levels(node) then
+                if found then return nil end
+                found = node
+            end
         end
+        if found then return found, parent end
         parent = parent.Parent
     end
     return nil
@@ -1197,7 +1274,7 @@ local function findOpener()
     if type(path) ~= "table" then
         -- This HUD nests an empty touch target inside another TextButton.
         -- Never send a fallback click to its parent or to a random "Reach".
-        -- The popup may be constructed by the very first click.
+        -- Recognition alone does not authorize opening a lazy popup.
         if playerGui:FindFirstChild("SamuraiHud") then
             local reach = resolvePath(HUD_REACH)
             if enabledButton(reach) and not blockedOpener(reach)
@@ -1531,7 +1608,7 @@ connect(saveButton.Activated, function()
     if not ok then report(reason) end
 end)
 
-local function ensureOpen(epoch)
+local function ensureOpen(epoch, snapshot)
     local r, count = visibleAction()
     if r then S.LastPopup = "visible_readable"; return r end
     if count > 1 then S.LastPopup = "ambiguous"; report("Nhieu popup Rebirth. Chi de mot popup."); return nil end
@@ -1548,6 +1625,10 @@ local function ensureOpen(epoch)
     report("Dang mo popup Rebirth...")
     local sent, used = press(opener, S.OpenMode, S.OpenInput, S.OpenNext, epoch, "opener")
     if not sent then report(used); return nil end
+    -- A delayed popup may arrive after this poll's open timeout. Preserve
+    -- the pre-open state only for that gauge, epoch and next retry window.
+    snapshot.expires = os.clock() + CONFIG.OpenWait + CONFIG.RebirthRescan + 1
+    S.OpenSnapshot = snapshot
     for _ = 0, math.ceil(CONFIG.OpenWait / 0.15) do
         if not S.Running or not S.AutoRebirth or S.Learning or S.Observation or S.Epoch ~= epoch then return nil end
         r, count = visibleAction()
@@ -1815,7 +1896,7 @@ connect(UIS.InputBegan, function(input)
     local pointer = input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch
     if S.Observation then finishObservation("intervening-input", false); return end
     if not pointer or not S.Running or not tools.RecordEvents or S.Learning then return end
-    if S.FarmBusy or S.DispatchDepth > 0 or os.clock() < S.DispatchUntil then return end
+    if S.FarmBusy or S.RebirthBusy or S.DispatchDepth > 0 or os.clock() < S.DispatchUntil then return end
     local buttonObject, reason, metadata, path = passiveCandidate(input)
     if not buttonObject then
         -- Excluded UI is not recorded: no chat text, native/hub actions or account input.
@@ -1920,6 +2001,7 @@ tools.ReportData = function()
         farmRecoveries = S.FarmRecoveries, farm = Farm.report(),
         lastCurrentLevel = S.LastLevel and S.LastLevel.Current, lastRequiredLevel = S.LastLevel and S.LastLevel.Required,
         rebirthAttempts = S.Attempts, openThreeAttempts = S.EggAttempts, lastPopup = S.LastPopup,
+        rebirthFight = S.RebirthFight, rebirthPace = S.RebirthPace, rebirthAttempt = S.RebirthAttempt,
         guidanceStep = S.Guidance and S.Guidance.Step or nil,
     }, S.LearnedProfile
 end
@@ -1938,39 +2020,291 @@ tools.OnRecording = function(value)
     S.ObserverReason = value and "Waiting for a normal game click." or "Passive recording is OFF."
 end
 tools.OnClear = function()
+    S.RebirthPace = {resets = 0}
+    S.RebirthAttempt = nil
     S.CancelObservation("event-log-cleared")
-    S.Logs, logDedup, S.FarmLastInvite = {}, {}, nil
+    S.Logs, logDedup, S.FarmLastInvite, S.RebirthFight = {}, {}, nil, nil
     env.__SAMURAI_LAST_EVENT_REPORT, env.__SAMURAI_LAST_LOG = nil, nil
     S.ObserverState = tools.RecordEvents and (S.LearnedProfile and "learned" or "waiting") or "disabled"
     S.ObserverReason = "Local event history cleared. Saved profile kept."
     S.RefreshLogCount(0)
 end
 
-local function tickRebirth()
-    local epoch = S.Epoch
-    local r = ensureOpen(epoch)
-    if not r or not S.Running or S.Learning or S.Observation or S.Epoch ~= epoch then return end
-    if not visible(r.Button) or not visible(r.Bar) then return end
+-- The gauge can update while the panel is closed. Only a fresh, unique
+-- Rebirth record can authorize an open. LastLevel is diagnostic only.
+local function eligibleLevel(r)
     local current, required = levels(r.Bar)
     if not current then report("Cho doc duoc Level hien tai/yeu cau."); return end
+    local source = visible(r.Bar) and "visible" or "hidden"
     if S.LastLevel and S.LastLevel.Current ~= current then
-        logEvent("level.change", {before = S.LastLevel.Current, after = current, required = required, evidence = "visible-ui-only"})
+        logEvent("level.change", {before = S.LastLevel.Current, after = current, required = required, source = source})
     end
     S.LastLevel = {Current = current, Required = required, At = os.clock() - S.LogStarted}
     S.LastTargetPath = pathText(objectPath(r.Button))
-    logEvent("level.read", {current = current, required = required, button = S.LastTargetPath}, "level.read")
+    logEvent("level.read", {current = current, required = required, button = S.LastTargetPath, source = source}, "level.read")
     if current < required then
         report("Cho du level: " .. current .. "/" .. required)
         return
     end
-    local sent, detail = press(r.Button, S.Mode, S.LastInput, nil, epoch, "rebirth")
-    if sent then
-        S.Attempts = S.Attempts + 1
-        tools.Telegram.Notify("Đã bấm Rebirth ở Level " .. current .. ". Chưa xác nhận kết quả.")
-        logEvent("rebirth.attempt", {attempt = S.Attempts, dispatchId = S.DispatchSerial, event = detail, current = current, required = required})
-        report("Da goi nut lan " .. S.Attempts .. " (" .. detail .. ").\nKiem tra rebirth trong game.")
-    else
-        report(detail)
+    return current, required
+end
+
+local function rebirthActive(epoch)
+    return S.Running and S.AutoRebirth and S.Epoch == epoch and not S.Learning
+        and not S.Observation and not S.FarmBusy and not (S.Guidance and not S.Guidance.Enabled)
+end
+
+-- Estimate the next sample from recent gains on one gauge. A full, fresh
+-- lookup must still authorize every popup and confirmation.
+local function waitForLevel(epoch, bar)
+    local started = os.clock()
+    local at, previous, delay = started, levels(bar), 0.25
+    while rebirthActive(epoch) and os.clock() - started < CONFIG.RebirthRescan do
+        task.wait(delay)
+        if not rebirthActive(epoch) then return 0.25 end
+        local now = os.clock()
+        local level, required = levels(bar)
+        if not level or level >= required then break end
+        if previous and level > previous then
+            local secondsLeft = (required - level) * (now - at) / (level - previous)
+            delay = math.max(0.05, math.min(0.25, secondsLeft))
+        else
+            delay = 0.25
+        end
+        previous, at = level, now
+    end
+    return 0.05
+end
+
+local function recordReset(reset)
+    local pace, at = S.RebirthPace, reset.observedAt
+    pace.resets = pace.resets + 1
+    pace.firstAt = pace.firstAt or at
+    if pace.lastAt and at > pace.lastAt then
+        pace.lastCycleSeconds = at - pace.lastAt
+        pace.perMinute = 60 * (pace.resets - 1) / (at - pace.firstAt)
+    end
+    pace.lastAt = at
+    interaction("rebirth.level_reset", reset)
+end
+
+local function fightResult(before, after, reason)
+    if S.RebirthAttempt then S.RebirthAttempt.result = reason end
+    S.RebirthFight = {before = before or "unknown", after = after or "unknown", reason = reason}
+    interaction("rebirth.fight", S.RebirthFight)
+end
+
+-- The gauge can reset and level up again between two polls, even while the
+-- confirmation handler is yielding. Latch the first qualifying reading only.
+-- A callback return, a closed panel or a level increase is not a reset.
+local function watchReset(epoch, path, initialBar, current, previousRequired)
+    local watched, hit, candidate
+    local function sample(bar, source)
+        local level, required = levels(bar)
+        if not level then candidate = nil; return end
+        local now = os.clock()
+        S.LastLevel = {Current = level, Required = required, At = now - S.LogStarted}
+        if level < current and level < required and level < previousRequired then
+            hit = {before = current, after = level, required = required, source = source,
+                observedAt = now - S.LogStarted}
+        elseif level < current and required > previousRequired then
+            -- The first rendered sample may already exceed the *next*
+            -- requirement. Never infer a reset from growth or a changed
+            -- target alone. Reject transient or ambiguous replacements.
+            if not candidate or candidate.required ~= required then
+                candidate = {at = now, required = required}
+            elseif source == "poll" and now - candidate.at >= 0.5 then
+                local records = actionRecords(false)
+                if #records == 1 and records[1].Bar == bar then
+                    hit = {before = current, after = level, required = required,
+                        previousRequired = previousRequired, source = "level-drop-next-requirement",
+                        observedAt = candidate.at - S.LogStarted}
+                else
+                    candidate = nil
+                end
+            end
+        else
+            candidate = nil
+        end
+    end
+    local function bind(bar)
+        disconnectReset()
+        watched, candidate = bar, nil
+        if not bar then return end
+        -- Polling remains available in environments without property signals.
+        local ok, signal = pcall(function() return bar:GetPropertyChangedSignal("Text") end)
+        if not ok or not signal then return end
+        local connection
+        connection = signal:Connect(function()
+            if not hit and S.ResetListener == connection and rebirthActive(epoch) then
+                if resolvePath(path) == bar then sample(bar, "text") else candidate = nil end
+            end
+        end)
+        S.ResetListener = connection
+    end
+    bind(initialBar)
+    return function()
+        if not hit then
+            local bar = resolvePath(path)
+            if bar ~= watched then bind(bar) end
+            S.LastPopup = not bar and "waiting_level" or visible(bar) and "visible_readable" or "hidden_readable"
+            sample(bar, "poll")
+        end
+        return hit
+    end
+end
+
+local function afterRebirth(epoch, readReset, before)
+    local deadline = os.clock() + CONFIG.RebirthWait
+    local resetAt, stableAt, lastState, lastButton, tried
+    while rebirthActive(epoch) do
+        local now = os.clock()
+        if not resetAt then
+            local reset = readReset()
+            if reset then
+                disconnectReset()
+                -- A late level reset must not consume the Auto Fight budget.
+                resetAt, deadline = now, now + CONFIG.FightWait
+                S.LastLevel = {Current = reset.after, Required = reset.required, At = reset.observedAt}
+                if S.RebirthAttempt then
+                    S.RebirthAttempt.result, S.RebirthAttempt.resetSource = "waiting-auto", reset.source
+                end
+                recordReset(reset)
+                if not before then
+                    fightResult(nil, nil, "unknown-before")
+                    return true
+                end
+                report("Da thay Level dat lai. Cho Auto Fight on dinh...")
+            end
+        end
+        if now >= deadline then break end
+        -- Only the last half second of the settle window can count toward
+        -- stability. Avoid scanning the whole HUD during the initial rebuild.
+        if resetAt and now + 1e-6 >= resetAt + CONFIG.FightSettle - 0.5 then
+            local state, button = Farm.readFight()
+            if not state or state ~= lastState or button ~= lastButton then
+                stableAt, lastState, lastButton = now, state, button
+            end
+            if state and now + 1e-6 >= math.max(resetAt + CONFIG.FightSettle, stableAt + 0.5) then
+                if state == before then
+                    fightResult(before, state, tried and "restored" or "unchanged")
+                    report("Auto Fight " .. string.upper(state) .. " sau Rebirth.")
+                    return true
+                end
+                -- This is a toggle, never retry on a delayed acknowledgement.
+                if not tried and button then
+                    tried = true
+                    fightResult(before, state, "restoring")
+                    local sent, detail = press(button, "Auto", S.LastInput, nil, epoch, "rebirth-auto")
+                    if not rebirthActive(epoch) then return end
+                    if not sent then
+                        fightResult(before, state, "blocked")
+                        report(detail)
+                        return
+                    end
+                end
+            end
+        end
+        task.wait(resetAt and 0.1 or 0.25)
+    end
+    if not rebirthActive(epoch) then return end
+    fightResult(before, lastState, resetAt and "auto-timeout" or "reset-timeout")
+    -- Do not re-submit an unacknowledged action on the next poll.
+    S.AutoRebirth = false
+    logEvent("toggle.rebirth", {enabled = false, reason = S.RebirthFight.reason})
+    local warning = resetAt and "Chưa xác nhận Auto Fight. Auto Rebirth đã tạm dừng."
+        or "Chưa thấy Level reset sau 24 giây. Auto Rebirth đã tạm dừng."
+    report(warning)
+    tools.Telegram.Notify(warning)
+    refresh()
+end
+
+-- A transparent touch target can own the input instead of the free button.
+-- Never search siblings such as Skip. A wrapper with listeners stays the
+-- sole target, even if an overlay is also present.
+local function confirmationTarget(r)
+    local wrapper = r.Button
+    if r.Scope ~= resolvePath(POPUP_CONTENT) or wrapper ~= resolvePath(POPUP_BUTTON, r.Scope) then
+        return wrapper
+    end
+    local reach
+    for _, child in ipairs(wrapper:GetChildren()) do
+        if child.Name == "Reach" then
+            if reach or not child:IsA("GuiButton") or blockedButton(child) then return end
+            reach = child
+        end
+    end
+    if not reach then return wrapper end
+    for _, name in ipairs({"Activated", "MouseButton1Click"}) do
+        local handlers, counts = callbacks(wrapper[name])
+        if #handlers > 0 or counts.foreign > 0 or counts.unreadable > 0 then return wrapper end
+    end
+    if not enabledButton(reach) then return end
+    local nodes = reach:GetDescendants()
+    table.insert(nodes, reach)
+    for _, node in ipairs(nodes) do
+        if (node ~= reach and node:IsA("GuiButton")) or node:IsA("TextBox") then return end
+        if isText(node) and clean(node.Text) ~= "" and clean(node.Text) ~= "rebirth" then return end
+    end
+    return reach
+end
+
+local function tickRebirth(epoch)
+    if os.clock() < S.NextRebirthAt then return S.NextRebirthAt - os.clock() end
+    local records = actionRecords(false)
+    if #records ~= 1 then
+        if #records > 1 then S.OpenSnapshot = nil end
+        S.LastPopup = #records > 1 and "ambiguous" or "waiting_level"
+        report(#records > 1 and "Nhieu popup Rebirth. Chi de mot popup."
+            or "Cho Level Rebirth. Neu chua co thanh Level, mo popup thu cong mot lan.")
+        return
+    end
+    local candidate = records[1]
+    S.LastPopup = visible(candidate.Bar) and "visible_readable" or "hidden_readable"
+    if not eligibleLevel(candidate) then
+        S.OpenSnapshot = nil
+        return waitForLevel(epoch, candidate.Bar)
+    end
+    S.RebirthBusy, S.RebirthFight = true, nil
+    local pending = S.OpenSnapshot
+    local key = objectPathKey(candidate.Bar)
+    if pending and (pending.epoch ~= epoch or not key or pending.key ~= key
+        or os.clock() > pending.expires or not visible(candidate.Bar)) then
+        S.OpenSnapshot, pending = nil, nil
+    end
+    local before = pending and pending.before or Farm.readFight()
+    local r = ensureOpen(epoch, {epoch = epoch, key = key, before = before})
+    if not r or not rebirthActive(epoch) or not enabledButton(r.Button) or not visible(r.Bar) then return end
+    local current, required = eligibleLevel(r)
+    if not current then S.OpenSnapshot = nil; return end
+    local path = objectPath(r.Bar)
+    if resolvePath(path) ~= r.Bar then report("Thanh Level Rebirth khong duy nhat."); return end
+    local button = confirmationTarget(r)
+    if not button then
+        report("Chưa xác định được duy nhất nút Rebirth miễn phí.")
+        return
+    end
+    -- Some popups hide the HUD. Retain the pre-open value in that case.
+    before = before or Farm.readFight()
+    S.OpenSnapshot = nil
+    local readReset = watchReset(epoch, path, r.Bar, current, required)
+    local attempt = {current = current, required = required, auto = before or "unknown",
+        target = button == r.Button and "Rebirth" or "Rebirth/Reach", event = S.Mode,
+        result = "dispatching", at = os.clock() - S.LogStarted}
+    S.RebirthAttempt = attempt
+    S.NextRebirthAt = os.clock() + CONFIG.RebirthMinGap
+    local sent, detail = press(button, S.Mode, S.LastInput, nil, epoch, "rebirth")
+    if not rebirthActive(epoch) then return end
+    if not sent then attempt.result = "not-dispatched"; report(detail); return end
+    S.Attempts = S.Attempts + 1
+    attempt.attempt, attempt.event, attempt.result = S.Attempts, detail, "waiting-reset"
+    tools.Telegram.Notify("Đã bấm Rebirth ở Level " .. current .. ". Chưa xác nhận kết quả.")
+    attempt.dispatchId = S.DispatchSerial
+    interaction("rebirth.attempt", attempt)
+    report("Da bam Rebirth. Cho Level dat lai...")
+    if afterRebirth(epoch, readReset, before) then
+        -- The reset and HUD waits already count toward the minimum gap.
+        return math.max(0.05, S.NextRebirthAt - os.clock())
     end
 end
 
@@ -2494,15 +2828,36 @@ do
         end
         return false
     end
+    local function controlButton(control)
+        local button = control.button
+        if button and control.wrapper and not hasListeners(button) and hasListeners(control.wrapper) then
+            return control.wrapper
+        end
+        return button
+    end
+    -- Share the HUD checks, not Auto Farm's ON-only boss recovery policy.
+    -- Neither reading nor restoring the control requires Auto Farm enabled.
+    function Farm.readFight()
+        local view = scan()
+        if view.conflict or view.arenaVisible or view.map == "boss" or view.leave.count ~= 0 then return nil end
+        -- The compact HUD can omit the "Auto Fight" title. Require an
+        -- explicit ON/OFF label on a unique AutoClick control with Reach.
+        if view.autoPanel and view.auto.count == 0 then
+            for _, owner in ipairs(view.autoPanel:GetChildren()) do
+                if visible(owner) and owner.Name:match("^AutoClick_") and owner:IsA("GuiObject") then
+                    readControl(owner, {}, view, {kind = "auto", source = "auto-click"})
+                end
+            end
+        end
+        if view.auto.count ~= 1 or not view.auto.state then return nil end
+        return view.auto.state, controlButton(view.auto)
+    end
     local function send(action, control, now)
         -- Retire any handler still yielding from the previous step. Its
         -- eventual return cannot run a sibling handler or stop a newer step.
         S.FarmEpoch = S.FarmEpoch + 1
         local epoch = S.FarmEpoch
-        local button = control.button
-        if control.wrapper and not hasListeners(button) and hasListeners(control.wrapper) then
-            button = control.wrapper
-        end
+        local button = controlButton(control)
         if action == "join" then
             session.joinSource, session.joinTime = control.source, now
             outcome("join-dispatched")
@@ -2616,7 +2971,7 @@ do
     end
     local function tick()
         local view, now = scan(), os.clock()
-        local busy = S.DispatchDepth > 0 or S.Learning or S.Observation or (S.Guidance and not S.Guidance.Enabled)
+        local busy = S.RebirthBusy or S.DispatchDepth > 0 or S.Learning or S.Observation or (S.Guidance and not S.Guidance.Enabled)
         S.FarmMap = view.conflict and "ambiguous" or view.map or (view.position and "position" or "unknown")
         S.FarmAuto = view.auto.state or "unknown"
         if S.FarmBusy then recover(view, now, busy); return end
@@ -2812,7 +3167,7 @@ S.GetGuidance = function()
     if guide.Enabled then
         if S.AutoRebirth then
             return guideView(guide, "enabled", "Auto Rebirth đã bật",
-                currentGuideLevel() .. "Tự mở popup, chờ đủ Level rồi Rebirth. Bấm Xong để tiếp tục chơi.", "3/3",
+                currentGuideLevel() .. "Chỉ mở popup khi đủ Level. Giữ trạng thái Auto Fight sau Rebirth. Bấm Xong để chơi.", "3/3",
                 {guideAction("done", "Xong"), guideAction("disable", "Tắt Auto Rebirth")})
         end
         return guideView(guide, "paused", "Auto Rebirth đang tạm dừng",
@@ -2844,8 +3199,8 @@ S.GetGuidance = function()
     if opener then
         local manual = S.LearnedProfile and S.LearnedProfile.origin == "manual"
         local message = manual
-            and "Đã lưu icon do bạn chọn; chưa xác minh callback. Khi bật, script sẽ thử mở popup và chỉ Rebirth khi đủ Level."
-            or currentGuideLevel() .. "Đã xác định nút mở. Bật Auto Rebirth để tự mở popup và kiểm tra Level mỗi vòng."
+            and "Đã lưu icon bạn chọn. Hub chỉ thử mở popup khi đọc được Level đủ yêu cầu."
+            or currentGuideLevel() .. "Đã xác định nút mở. Bật Auto Rebirth để tự mở popup khi đủ Level."
         return guideView(guide, "ready", "Sẵn sàng bật Auto Rebirth", message, "3/3",
             {guideAction("enable", "Bật Auto Rebirth"), guideAction("manual", "Chọn icon khác")})
     end
@@ -2941,7 +3296,7 @@ S.RunGuidanceAction = function(id)
 end
 
 local FEATURES = {
-    {id = "auto-rebirth", label = "Auto Rebirth", description = "Tự mở popup và kiểm tra Level. Hướng dẫn tự hiện nếu cần nhận diện icon.", group = "Automation", kind = "toggle", field = "AutoRebirth"},
+    {id = "auto-rebirth", label = "Auto Rebirth", description = "Chỉ mở popup khi đủ Level. Giữ trạng thái Auto Fight sau Rebirth.", group = "Automation", kind = "toggle", field = "AutoRebirth"},
     {id = "setup-rebirth", label = "Thiết lập Auto Rebirth", description = "Hướng dẫn từng bước; hub thu nhỏ để chạm icon, học nút mở rồi bật Auto Rebirth.", group = "Bắt đầu", kind = "action"},
     {id = "auto-open-three", label = "Auto Open 3", description = "Attempt only one exact enabled Open 3 control in a visible egg popup; at least 1.5 seconds apart.", group = "Automation", kind = "toggle", field = "AutoOpenThree"},
     {id = "auto-farm", label = "Auto Farm", description = "Bật Auto Fight trong game. Kẹt 60s sẽ chờ lời mời World Boss để về Home.", group = "Automation", kind = "toggle", field = "AutoFarm"},
@@ -2996,6 +3351,8 @@ S.SetFeature = function(id, value)
             return beginGuidance("auto-rebirth-requested", false)
         end
         if not value and S.Guidance then S.CancelGuidance("auto-rebirth-disabled") end
+        if not value then disconnectReset() end
+        if value and not S.AutoRebirth then S.RebirthPace = {resets = 0} end
         S.AutoRebirth = value
         if value and S.Guidance then S.Guidance.Enabled = true end
         S.Epoch = S.Epoch + 1
@@ -3059,6 +3416,7 @@ end
 
 S.StopAll = function()
     if not S.Running then return false, "Module has stopped." end
+    disconnectReset()
     S.AutoRebirth, S.AutoOpenThree, S.AutoOpen3 = false, false, false
     if not HUB_TOOLS then tools.StopAll() end
     Farm.set(false)
@@ -3098,8 +3456,11 @@ S.GetDiagnostics = function()
             {label = "Observer", value = S.ObserverState},
             {label = "Onboarding", value = S.Guidance and S.Guidance.Step or "Inactive"},
             {label = "Profile origin", value = S.LearnedProfile and S.LearnedProfile.origin or "None"},
-            {label = "Rebirth attempts", value = S.Attempts},
+            {label = "Reset/phút", value = S.RebirthPace.perMinute
+                and string.format("%.1f · %d lần reset", S.RebirthPace.perMinute, S.RebirthPace.resets)
+                or (S.RebirthPace.resets .. "/2 lần reset để tính tốc độ")},
             {label = "Open 3 attempts / UI cycles", value = S.EggAttempts .. " / " .. S.EggCycles},
+            {label = "Rebirth attempts", value = S.Attempts},
             {label = "Level", value = S.LastLevel and (S.LastLevel.Current .. "/" .. S.LastLevel.Required) or "Unread"},
             {label = "Interaction events", value = #tools.InteractionEvents},
             {label = "Saved opener", value = S.OpenPath and pathText(S.OpenPath) or "Not learned yet"},
@@ -3112,9 +3473,16 @@ end
 task.spawn(function()
     while S.Running do
         local guidancePending = S.Guidance and not S.Guidance.Enabled
+        local delay = 0.25
         if S.AutoRebirth and not S.FarmBusy and not S.Learning and not S.Observation and not guidancePending then
-            local ok, err = pcall(tickRebirth)
-            if not ok and S.Running then
+            local epoch = S.Epoch
+            local ok, result = pcall(tickRebirth, epoch)
+            disconnectReset()
+            S.RebirthBusy = false
+            if ok then
+                delay = result or CONFIG.RebirthRescan
+            elseif rebirthActive(epoch) then
+                local err = result
                 S.AutoRebirth = false
                 S.LastError = safeText(err)
                 logEvent("automation.error", {error = S.LastError})
@@ -3124,7 +3492,7 @@ task.spawn(function()
                 refresh()
             end
         end
-        task.wait(math.max(2, CONFIG.Interval))
+        task.wait(math.max(0.05, delay))
     end
 end)
 
@@ -3691,7 +4059,7 @@ print('[SASP Hub] Loaded. No external script downloads. All toggles OFF by defau
 
 end
 
--- Roblox Hub runtime v2.4.0. Build with tools/release.py package-hub.
+-- Roblox Hub runtime v2.5.2. Build with tools/release.py package-hub.
 -- HUB_VERSION, HUB_CATALOG and HUB_MODULES are injected at build time.
 -- All modules are local. Only explicit Telegram delivery uses outbound HTTP.
 
@@ -4625,7 +4993,8 @@ render = function()
             card.Detail.TextColor3 = feature.available and colors.muted or colors.warning
             card.Favorite.Text, card.Favorite.TextColor3 = isFavorite and "★" or "☆", isFavorite and colors.accent or colors.muted
             local busy = H.Busy[feature.id]
-            card.Control.Text = busy and "..." or (feature.kind == "toggle" and (feature.enabled and "ON" or "OFF") or "Chạy")
+            card.Control.Text = busy and "..." or (feature.kind == "toggle" and (feature.enabled and "ON" or "OFF")
+                or feature.id == "telegram-report" and "Gửi" or "Chạy")
             card.Control.BackgroundColor3 = feature.enabled and colors.accent or colors.raised
             card.Control.TextColor3 = feature.enabled and colors.base or (feature.available and colors.text or colors.muted)
             card.Control.AutoButtonColor = not busy and (feature.available or feature.enabled)
@@ -4908,7 +5277,7 @@ do
         if tokenBox and (tokenBox.Text ~= "" or chatBox.Text ~= "") then return false, "Lưu thay đổi trước khi gửi thử." end
         return telegram.Test()
     end)
-    note("Help","Bật “Gửi sự kiện Telegram” trong Dùng chung để nhận thông báo tự động. Chỉ gửi trạng thái và lỗi, không gửi báo cáo chi tiết.",y+113,56)
+    note("Help","Trong Dùng chung, chọn “Gửi báo cáo Telegram” để gửi file JSON một lần. Bật “Gửi sự kiện Telegram” để nhận tin tóm tắt tự động.",y+113,56)
     action("Clear","Xóa cấu hình",0,1,y+177,function()
         telegram.Clear()
         clearInputs()
