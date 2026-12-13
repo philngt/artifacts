@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "game": "one-plus-samurai-adventure",
+  "name": "+1 Samurai Adventure",
+  "placeIds": [
+    120076752101491
+  ],
+  "version": "v1.7.5",
+  "status": "experimental",
+  "platforms": [
+    "Android"
+  ],
+  "verifiedInGame": false,
+  "sourcePath": "games/one-plus-samurai-adventure/versions/v1.7.5/main.lua",
+  "sha256": "3d4c3a72b30e77f6189e26b096a5d1173e7099d8db1e110a45c36d37fa84ee58",
+  "sharedVersion": "v1.1.0"
+}
