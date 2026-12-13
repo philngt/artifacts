@@ -1,8 +1,8 @@
--- Hub shared tools v1.2.0. The packager embeds this factory once.
+-- Hub shared tools v1.3.0. The packager embeds this factory once.
 -- All delivery is opt-in. Only the Telegram transport can read credentials.
 local function createHubTools(player, playerGui, env, options)
     local opts = options or {}
-    local S = {Running = true, AutoRelocate = false, AntiAFK = false, AfkEpoch = 0, AfkPulses = 0, AfkIdleSignals = 0,
+    local S = {Running = true, ForceLandscape = false, AutoRelocate = false, AntiAFK = false, AfkEpoch = 0, AfkPulses = 0, AfkIdleSignals = 0,
         Held = false, Connections = {}, Capabilities = {}, RecordEvents = true,
         InteractionEvents = {}, InteractionSequence = 0, EventLimit = 100, LogStarted = os.clock()}
     local CONFIG = {AfkInterval = 75, AfkMinimumGap = 5}
@@ -463,6 +463,106 @@ local function createHubTools(player, playerGui, env, options)
     end
 
 
+    -- ScreenOrientation is a preference. The cloud device can accept the
+    -- property write while keeping its actual Roblox viewport in portrait.
+    local Landscape = {}
+    do
+        local active, restore
+        local supported, target = pcall(function() return Enum.ScreenOrientation.LandscapeRight end)
+        local function read(key)
+            local ok, value = pcall(function() return playerGui[key] end)
+            if ok then return value end
+        end
+        local function name(value)
+            return value and tostring(value):match("([%w_]+)$") or "Unknown"
+        end
+        local function write(mode)
+            local ok = pcall(function() playerGui.ScreenOrientation = mode end)
+            return ok and read("ScreenOrientation") == mode
+        end
+        local function dimensions()
+            local camera = workspace.CurrentCamera
+            local size = camera and camera.ViewportSize
+            return size and math.floor(size.X) or 0, size and math.floor(size.Y) or 0
+        end
+        function Landscape.available()
+            if supported and target and read("ScreenOrientation") ~= nil then return true end
+            return false, "Thiết bị chưa hỗ trợ đổi hướng màn hình Roblox."
+        end
+        local function maintain(s)
+            while true do
+                task.wait(0.5)
+                if not S.Running or active ~= s then return end
+                local w, h = dimensions()
+                local now = os.clock()
+                if w > h then
+                    s.portraitAt, s.retries = nil, 0
+                elseif w > 0 and h > w then
+                    s.portraitAt = s.portraitAt or now
+                end
+                -- Correct a game override even if the display is still wide.
+                -- A host that stays vertical gets only two extra requests
+                -- per transition, without toggling through portrait.
+                local changed = read("ScreenOrientation") ~= target
+                local retry = s.portraitAt and s.retries < 2 and now - s.portraitAt >= (s.retries + 1) * 2
+                if now >= s.nextWrite and (changed or retry) then
+                    if retry then s.retries = s.retries + 1 end
+                    s.failed = not write(target)
+                    s.nextWrite = now + (s.failed and 5 or 1)
+                end
+            end
+        end
+        function Landscape.set(value)
+            if value then
+                if active then return true end
+                local prior = read("ScreenOrientation")
+                if prior == nil or not write(target) then
+                    return false, "Roblox chưa nhận yêu cầu xoay ngang."
+                end
+                restore = restore or prior
+                active = {retries=0, nextWrite=os.clock() + 0.5}
+                S.ForceLandscape = true
+                task.spawn(maintain, active)
+            else
+                if not active and not restore then return true end
+                -- Invalidate the worker before restoring the exact old mode.
+                active, S.ForceLandscape = nil, false
+                if restore and read("ScreenOrientation") ~= restore and not write(restore) then
+                    logEvent("landscape.restore_failed", {mode=name(restore)})
+                    return false, "Đã dừng khóa ngang. Roblox chưa khôi phục hướng cũ."
+                end
+                restore = nil
+            end
+            S.Record("toggle.landscape", {enabled=value})
+            return true
+        end
+        function S.LandscapeReport()
+            local w, h = dimensions()
+            local requested = read("ScreenOrientation")
+            local phase = "off"
+            if active then
+                if active.failed or requested ~= target then phase = "retrying"
+                elseif w > h and h > 0 then phase = "landscape"
+                elseif h > w and w > 0 then phase = "portrait"
+                else phase = "waiting" end
+            elseif restore then phase = "restore-failed" end
+            return {enabled=S.ForceLandscape, phase=phase, requested=name(requested),
+                current=name(read("CurrentScreenOrientation")), width=w, height=h}
+        end
+        function S.LandscapeSummary()
+            if not active then
+                if restore then return "Đã tắt khóa ngang. Chưa khôi phục được hướng cũ." end
+                return "Giữ màn hình ngang. Tắt để trở về chế độ ban đầu."
+            end
+            local d = S.LandscapeReport()
+            if d.phase == "retrying" then return "Đang yêu cầu Roblox đặt lại màn hình ngang." end
+            if d.phase == "waiting" then return "Đang chờ kích thước màn hình." end
+            local size = d.width .. " × " .. d.height
+            if d.phase == "landscape" then return "Đang hiển thị ngang · " .. size end
+            return "Đã yêu cầu xoay ngang. Khung hình vẫn dọc · " .. size
+        end
+    end
+
     -- Only observe a pointer over a game button. No textbox contents, button
     -- captions, key codes, coordinates, chat or arbitrary account data.
     local function observe(input)
@@ -629,6 +729,7 @@ local function createHubTools(player, playerGui, env, options)
         state.antiAfkIdleSignals, state.antiAfkLastIdleSeconds = S.AfkIdleSignals, S.AfkIdleSeconds
         state.antiAfkIdleAfterInput, state.antiAfkError = S.AfkIdleWarning == true, S.AfkUnavailableReason
         state.autoRelocate, state.relocate = S.AutoRelocate, S.RelocateReport()
+        state.forceLandscape, state.landscape = S.ForceLandscape, S.LandscapeReport()
         state.telegram = S.Telegram.Status()
         local data = {schemaVersion=1, placeId=game.PlaceId, hubVersion=opts.hubVersion,
             moduleVersion=opts.moduleVersion or S.ModuleVersion, module=opts.slug, state=serializable(state),
@@ -663,6 +764,7 @@ local function createHubTools(player, playerGui, env, options)
         {"telegram-report", "Gửi báo cáo Telegram", "action", "Gửi một file JSON của phiên tới chat đã lưu."},
         {"clear-event-log", "Clear event log", "action", "Xóa lịch sử ghi nhận. Giữ cấu hình và nút đã học."},
         {"auto-relocate", "Auto Relocate", "toggle", ""},
+        {"force-landscape", "Force Landscape", "toggle", ""},
     }
     local ids = {}
     for _, row in ipairs(definitions) do
@@ -671,7 +773,9 @@ local function createHubTools(player, playerGui, env, options)
     function S.Owns(id) return ids[id] ~= nil end
     local function availability(id)
         if not S.Running then return false, "Công cụ đã dừng." end
-        if id == "anti-afk" and not S.Capabilities.virtualUser then
+        if id == "force-landscape" then
+            return Landscape.available()
+        elseif id == "anti-afk" and not S.Capabilities.virtualUser then
             return false, S.AfkUnavailableReason or "Executor không hỗ trợ VirtualUser."
         elseif (id == "copy-event-report" or id == "telegram-report") and (not httpService or type(httpService.JSONEncode) ~= "function") then
             return false, "Executor không hỗ trợ JSONEncode."
@@ -689,10 +793,12 @@ local function createHubTools(player, playerGui, env, options)
             local id = row[1]
             if ids[id] then
                 local available, reason = availability(id)
-                local active = id == "auto-relocate" and S.AutoRelocate or id == "anti-afk" and S.AntiAFK or id == "record-events" and S.RecordEvents
+                local active = id == "force-landscape" and S.ForceLandscape or id == "auto-relocate" and S.AutoRelocate
+                    or id == "anti-afk" and S.AntiAFK or id == "record-events" and S.RecordEvents
                     or id == "telegram-events" and t.enabled or false
                 local detail = row[4]
                 if id == "auto-relocate" then detail = S.RelocateSummary() end
+                if id == "force-landscape" then detail = S.LandscapeSummary() end
                 if id == "anti-afk" and active then detail = afkDetail() end
                 if id == "telegram-settings" and (t.demo or t.configured) then detail = t.status end
                 if id == "telegram-report" then
@@ -714,7 +820,9 @@ local function createHubTools(player, playerGui, env, options)
             local available, reason = availability(id)
             if not available then return false, reason end
         end
-        if id == "auto-relocate" then
+        if id == "force-landscape" then
+            return Landscape.set(value)
+        elseif id == "auto-relocate" then
             return Relocate.set(value)
         elseif id == "anti-afk" then
             setAfkEnabled(value)
@@ -753,18 +861,22 @@ local function createHubTools(player, playerGui, env, options)
             return true, "Đã xóa lịch sử sự kiện."
         end
     end
-    function S.StopAll()
+    function S.StopAll(shuttingDown)
         Relocate.set(false)
+        local restored, restoreError = Landscape.set(false)
         S.Telegram.Disable()
         setAfkEnabled(false)
         S.RecordEvents = false
         if S.OnRecording then pcall(S.OnRecording, false) end
         if S.OnAfk then pcall(S.OnAfk) end
         if S.Held then return false, "Không thể nhả thao tác VirtualUser." end
+        -- Keep the original mode for another Stop All attempt. If Roblox
+        -- withdrew write access, the error must not trap an old hub on exit.
+        if not restored and not shuttingDown then return false, restoreError end
         return true
     end
     function S.Stop(keepConfig)
-        local ok, reason = S.StopAll()
+        local ok, reason = S.StopAll(true)
         if not keepConfig then S.Telegram.Clear() end
         if not ok then return false, reason end
         S.Running = false
@@ -780,13 +892,13 @@ end
 -- Standalone builds use a private instance. A hub wrapper shadows this local.
 local HUB_TOOLS
 
--- +1 Samurai Adventure | Rebirth, Anti-AFK, Open 3, Auto Farm and Auto Raid | v1.8.6
+-- +1 Samurai Adventure | Rebirth, Anti-AFK, Open 3, Auto Farm and Auto Raid | v1.9.0
 -- Game: https://www.roblox.com/games/120076752101491
 -- Build the standalone module with tools/release.py to include the shared factory.
 -- The hub passes its own instance. Telegram delivery requires explicit opt-in.
 --
 -- HOW TO USE
--- Run through Roblox Hub v2.6.6 for all shared controls. Automation starts
+-- Run through Roblox Hub v2.7.0 for all shared controls. Automation starts
 -- OFF; Record events starts ON and observes only natural mouse/touch gestures.
 -- The embedded hub offers guided setup and compacts its board while the user
 -- touches the real game icon. Natural learning and explicit manual selection
@@ -874,7 +986,7 @@ local S = {
     OpenInput = nil, OpenNext = "Activated", OpenFailures = 0,
     Learning = false, LearnConnections = {}, LearnEpoch = 0,
     Pick = nil, PickGesture = nil,
-    Epoch = 0, Version = "1.8.6", Embedded = false,
+    Epoch = 0, Version = "1.9.0", Embedded = false,
     ObserverEpoch = 0, ObserverState = "waiting", ObserverReason = "Click the normal Rebirth icon once to learn it.",
     Observation = nil,
     LearnedProfile = rememberedProfile, ObserverCallbacks = setmetatable({}, {__mode = "k"}),
@@ -1079,7 +1191,7 @@ S.Collapsed = false
 make("UICorner", panel, {CornerRadius = UDim.new(0, 10)})
 local title = make("TextLabel", panel, {
     Size = UDim2.new(1, -44, 0, 32), Position = UDim2.fromOffset(8, 0),
-    Text = "SAMURAI v1.8.6 | Auto Rebirth", Active = true,
+    Text = "SAMURAI v1.9.0 | Auto Rebirth", Active = true,
     BackgroundTransparency = 1, TextColor3 = Color3.new(1, 1, 1),
     Font = Enum.Font.GothamBold, TextSize = 13,
     TextXAlignment = Enum.TextXAlignment.Left,
@@ -1141,7 +1253,7 @@ local function refresh()
     openEventButton.Text = "Mo: " .. S.OpenMode
     learnButton.Text = S.Learning and "Huy chon" or "Chon nut mo"
     pickerLayer.Visible = S.Learning and (S.Embedded or not S.Collapsed)
-    title.Text = S.Collapsed and "SAMURAI v1.8.6" or "SAMURAI v1.8.6 | Auto Rebirth"
+    title.Text = S.Collapsed and "SAMURAI v1.9.0" or "SAMURAI v1.9.0 | Auto Rebirth"
     collapseButton.Text = S.Collapsed and "+" or "-"
     saveButton.BackgroundColor3 = S.Learning and S.Pick
         and Color3.fromRGB(45, 110, 77) or Color3.fromRGB(55, 66, 85)
