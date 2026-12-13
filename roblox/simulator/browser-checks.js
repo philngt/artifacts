@@ -88,7 +88,7 @@ async function loaded(session, slug) {
 }
 
 const SHARED_IDS = ['anti-afk', 'telegram-settings', 'telegram-events', 'record-events',
-  'copy-event-report', 'telegram-report', 'clear-event-log'];
+  'copy-event-report', 'telegram-report', 'clear-event-log', 'auto-relocate'];
 
 function sharedDefaults(state) {
   const {features, shared} = state.hub;
@@ -97,6 +97,9 @@ function sharedDefaults(state) {
     'A feature has the wrong owner');
   requireThat(SHARED_IDS.every(id => feature(state, id).group === 'Dùng chung'), 'Shared tools are missing their group');
   const sharedIds = features.filter(f => f.scope === 'shared').map(f => f.id);
+  const relocate = feature(state, 'auto-relocate');
+  requireThat(relocate.kind === 'toggle' && relocate.enabled === false,
+    'Auto Relocate should start OFF in every place');
   const report = feature(state, 'telegram-report');
   requireThat(sharedIds.indexOf('telegram-report') === sharedIds.indexOf('copy-event-report') + 1
     && report.kind === 'action' && report.available === false,
@@ -648,16 +651,29 @@ async function recoverableError(session) {
   await session.command({action: 'configure', values: {level: 100, requiredLevel: 100, openerMode: 'error'}});
   await loaded(session, 'one-plus-samurai-adventure');
   await clickNamed(session, 'AutoHubFeature_auto-rebirth');
-  let state = await session.command({action: 'advance', seconds: 8});
+  let state = await session.command({action: 'advance', seconds: 2});
   requireThat(metric(state, 'rebirths') === 0, 'A failing opener produced a fixture rebirth');
-  requireThat(moduleState(state).autoRebirth === false, 'A callback failure did not pause Auto Rebirth');
+  requireThat(moduleState(state).autoRebirth === true && feature(state, 'auto-rebirth').enabled === true,
+    'A callback failure switched Auto Rebirth OFF');
   requireThat(moduleState(state).running === true && state.hub?.running === true, 'A callback failure destroyed the usable hub/module');
   requireThat(String(state.logs || '').includes('Injected opener callback error'), 'Callback failure is absent from real diagnostics');
+  await search(session, 'clear-event-log');
+  await clickNamed(session, 'AutoHubFeature_clear-event-log');
+  await search(session, 'copy-event-report');
+  const recovery = JSON.parse((await clickNamed(session, 'AutoHubFeature_copy-event-report')).clipboard).state.rebirthRecovery;
+  requireThat(recovery?.reason === 'opener-error' && recovery.retryAfterSeconds === 6,
+    'Clearing the event log lost the active opener error or retry delay');
   await session.command({action: 'configure', values: {openerMode: 'normal'}});
-  await clickNamed(session, 'AutoHubFeature_auto-rebirth');
+  state = await session.command({action: 'advance', seconds: 4});
+  requireThat(metric(state, 'popupOpens') === 0 && metric(state, 'rebirths') === 0,
+    'Auto Rebirth retried before the initial six-second delay elapsed');
   state = await session.command({action: 'advance', seconds: 8});
-  requireThat(metric(state, 'rebirths') >= 1 && metric(state, 'paidActions') === 0, 'The existing feature could not recover after repairing the fixture opener');
-  return 'A real game callback error pauses automation and appears in diagnostics; repairing the fixture and re-enabling recovers without reloading.';
+  requireThat(moduleState(state).autoRebirth === true && metric(state, 'popupOpens') === 1
+    && metric(state, 'rebirths') === 1 && metric(state, 'paidActions') === 0,
+    'Auto Rebirth failed to resume exactly once after the opener recovered');
+  const report = JSON.parse((await clickNamed(session, 'AutoHubFeature_copy-event-report')).clipboard);
+  requireThat(report.state.rebirthRecovery == null, 'A successful retry left the recovery status active');
+  return 'Auto Rebirth stays ON during an opener error, waits before retrying and resumes without manual intervention.';
 }
 
 async function lazyLearning(session) {

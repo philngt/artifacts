@@ -501,7 +501,23 @@ function M.new(options)
         if player.Character then player.CharacterRemoving:Emit(player.Character);player.Character:Destroy()end
         local character=make('Model','Character',workspace)
         local root=make('Part','HumanoidRootPart',character,{Position=vector(0,0,0)});character.PrimaryPart=root
-        make('Humanoid','Humanoid',character,{Health=100})
+        local humanoid=make('Humanoid','Humanoid',character,{Health=100, WalkSpeed=16})
+        -- Flat-world walking for the simulation. A zero request or respawn
+        -- stops integration without moving to the destination in one step.
+        local velocity,integrating
+        function humanoid:Move(direction,cameraRelative)
+            assert(not cameraRelative,'Simulator only supports world-relative movement')
+            velocity=direction
+            if integrating or velocity.Magnitude==0 then return end
+            integrating=true
+            enqueue(function()
+                while player.Character==character and root.Parent and humanoid.Health>0 and velocity.Magnitude>0 do
+                    root.Position=root.Position+velocity*(humanoid.WalkSpeed*.05)
+                    coroutine.yield(.05)
+                end
+                integrating=false
+            end,{},.05)
+        end
         make('Tool','TrainingSword',character)
         player.Character=character;sim.characterRoot=root;player.CharacterAdded:Emit(character)
     end
@@ -1127,6 +1143,9 @@ function M.new(options)
             result.hub.shared={antiAfk=shared.AntiAFK==true,recordEvents=shared.RecordEvents==true,
                 antiAfkPulses=finite(shared.AfkPulses)and shared.AfkPulses or 0,
                 interactionEvents=events,recentEventCount=#events}
+            if type(shared.RelocateReport)=='function' then
+                result.hub.shared.relocate=safeRecord(shared.RelocateReport())
+            end
             if type(shared.Telegram)=='table' and type(shared.Telegram.Status)=='function'then
                 local ok,status=pcall(shared.Telegram.Status)
                 if ok and type(status)=='table' then
