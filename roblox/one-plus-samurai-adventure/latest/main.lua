@@ -1,8 +1,8 @@
--- Hub shared tools v1.1.0. The packager embeds this factory once.
+-- Hub shared tools v1.2.0. The packager embeds this factory once.
 -- All delivery is opt-in. Only the Telegram transport can read credentials.
 local function createHubTools(player, playerGui, env, options)
     local opts = options or {}
-    local S = {Running = true, AntiAFK = false, AfkEpoch = 0, AfkPulses = 0, AfkIdleSignals = 0,
+    local S = {Running = true, AutoRelocate = false, AntiAFK = false, AfkEpoch = 0, AfkPulses = 0, AfkIdleSignals = 0,
         Held = false, Connections = {}, Capabilities = {}, RecordEvents = true,
         InteractionEvents = {}, InteractionSequence = 0, EventLimit = 100, LogStarted = os.clock()}
     local CONFIG = {AfkInterval = 75, AfkMinimumGap = 5}
@@ -250,6 +250,219 @@ local function createHubTools(player, playerGui, env, options)
         table.insert(S.InteractionEvents, event)
         if #S.InteractionEvents > S.EventLimit then table.remove(S.InteractionEvents, 1) end
     end
+    -- The anchor is private to this instance. Reports and event messages
+    -- expose only the phase, relative distance and completed returns.
+    local Relocate = {}
+    do
+        local START, ARRIVE, STALL, RETRY = 2, 1, 1.35, 2.5
+        local BIND = "__RobloxHub_Relocate"
+        local active
+        local function character()
+            local model = player.Character
+            local humanoid = model and model:FindFirstChildOfClass("Humanoid")
+            local root = model and model:FindFirstChild("HumanoidRootPart")
+            if root and humanoid and humanoid.Health > 0 then return humanoid, root end
+        end
+        local function status(s, phase, reason)
+            if s.phase == phase and s.reason == reason then return end
+            s.phase, s.reason = phase, reason
+            S.Record("relocate.state", {phase=phase, reason=reason, returns=s.returns})
+        end
+        local function release(s)
+            local owner = s.owner
+            s.owner = nil
+            if owner then pcall(function() owner:Move(Vector3.new(0, 0, 0), false) end) end
+        end
+        local function cancelRoute(s)
+            s.pending, s.waypoints, s.best, s.retryAt, s.stalledAt = nil, nil, nil, nil, nil
+        end
+        local function interrupt(s, phase, reason)
+            release(s)
+            cancelRoute(s)
+            s.humanoid, s.distance, s.correcting = nil, nil, false
+            status(s, phase, reason)
+        end
+        local function stop(reason)
+            local s = active
+            if not s then return end
+            active, S.AutoRelocate = nil, false
+            if s.bound then pcall(function() s.run:UnbindFromRenderStep(BIND) end) end
+            interrupt(s, "off", reason)
+            s.anchor = nil
+        end
+
+        -- Walk directly when possible. Ask for a path only on a different
+        -- level or after stalled progress. No yielding inside render callbacks.
+        local function route(s, start, now)
+            release(s)
+            cancelRoute(s)
+            local token, anchor = {}, s.anchor
+            s.pending, s.deadline = token, now + 6
+            status(s, "returning", "planning")
+            task.spawn(function()
+                local path
+                local ok, nodes = pcall(function()
+                    path = game:GetService("PathfindingService"):CreatePath({AgentCanJump=true, WaypointSpacing=4})
+                    path:ComputeAsync(start, anchor)
+                    if path.Status == Enum.PathStatus.Success then return path:GetWaypoints() end
+                end)
+                if path then pcall(function() path:Destroy() end) end
+                if active ~= s or s.pending ~= token then return end
+                s.pending = nil
+                if not ok or type(nodes) ~= "table" or #nodes < 2 then
+                    s.retryAt = os.clock() + RETRY
+                    status(s, "blocked", "no-path")
+                    return
+                end
+                -- The first waypoint describes the starting position.
+                s.waypoints, s.index, s.jump = nodes, 2, nil
+                status(s, "returning", "path")
+            end)
+        end
+
+        local function steer(s, humanoid, pos, now, dt)
+            if s.pending then
+                if now >= s.deadline then
+                    s.pending, s.retryAt = nil, now + RETRY
+                    status(s, "blocked", "path-timeout")
+                end
+                return
+            end
+            if s.retryAt then
+                if now < s.retryAt then return end
+                s.retryAt = nil -- a previously blocked route might now be clear
+            end
+            local target = s.anchor
+            while s.waypoints do
+                local node = s.waypoints[s.index]
+                if not node then
+                    s.waypoints, s.best = nil, nil
+                    break
+                end
+                local p = node.Position
+                local near = (p.X-pos.X)^2 + (p.Z-pos.Z)^2 <= 1.5^2
+                if node.Action == Enum.PathWaypointAction.Jump and s.jump ~= s.index then
+                    humanoid.Jump, s.jump = true, s.index
+                end
+                if not near then target = p; break end
+                s.index, s.best = s.index + 1, nil
+            end
+            local dx, dz = target.X-pos.X, target.Z-pos.Z
+            local distance = math.sqrt(dx*dx + dz*dz)
+            if not s.best or distance < s.best - .25 then
+                s.best, s.stalledAt = distance, now + STALL
+            end
+            if now >= s.stalledAt or (not s.waypoints and math.abs(target.Y-pos.Y) > 3 and distance < 2) then
+                if s.lastPlan and now < s.lastPlan + RETRY then
+                    release(s)
+                    cancelRoute(s)
+                    s.retryAt = s.lastPlan + RETRY
+                    status(s, "blocked", "waiting-for-path")
+                else
+                    s.lastPlan = now
+                    route(s, pos, now)
+                end
+                return
+            end
+            if distance < .01 then release(s); return end
+            status(s, "returning", s.waypoints and "path" or "direct")
+            s.owner = humanoid
+            -- Ease off when one full-speed frame could overshoot the target.
+            local stride = math.max(0, humanoid.WalkSpeed or 16) * math.min(dt or .05, .2)
+            local divisor = math.max(distance, stride)
+            humanoid:Move(Vector3.new(dx/divisor, 0, dz/divisor), false)
+        end
+        local function tick(s, dt)
+            local now = os.clock()
+            if s.nextRead and now < s.nextRead then return end
+            s.nextRead = nil
+            local pause = S.RelocatePause and S.RelocatePause()
+            local humanoid, root = character()
+            if pause or not humanoid or humanoid.Sit or humanoid.PlatformStand or root.Anchored then
+                local why = pause or (humanoid and "immobile" or "respawning")
+                interrupt(s, pause and "paused" or "waiting", why)
+                s.nextRead = now + .1
+                return
+            end
+            if s.humanoid ~= humanoid then
+                release(s)
+                cancelRoute(s)
+                s.humanoid, s.lastPlan, s.correcting = humanoid, nil, false
+            end
+            local pos = root.Position
+            local delta = s.anchor - pos
+            s.distance = delta.Magnitude
+            -- A normal jump above the anchor needs no path or correction.
+            if not s.correcting and delta.X^2 + delta.Z^2 <= START^2
+                and humanoid.FloorMaterial == Enum.Material.Air then
+                s.nextRead = now + .1
+                return
+            end
+            if s.distance <= ARRIVE or (not s.correcting and s.distance <= START) then
+                if s.correcting then
+                    release(s)
+                    cancelRoute(s)
+                    s.returns, s.correcting, s.lastPlan = s.returns+1, false, nil
+                end
+                status(s, "anchored", "in-range")
+                s.nextRead = now + .1
+                return
+            end
+            s.correcting = true
+            steer(s, humanoid, pos, now, dt)
+        end
+        function Relocate.set(value)
+            if not value then stop("disabled"); return true end
+            if active then return true end -- enabling twice never recaptures
+            local humanoid, root = character()
+            if not humanoid then return false, "Chưa có nhân vật để neo. Hãy thử lại khi hồi sinh." end
+            local p = root.Position
+            local s = {anchor=Vector3.new(p.X, p.Y, p.Z), returns=0, distance=0}
+            active, S.AutoRelocate = s, true
+            status(s, "anchored", "in-range")
+            local function step(dt)
+                if not S.Running or active ~= s then return end
+                local ok = pcall(tick, s, dt)
+                if not ok and active == s then
+                    stop("movement-error")
+                    logEvent("relocate.error", {reason="movement-error"})
+                end
+            end
+            -- Apply only during a correction, after player input and before
+            -- the Samurai Raid driver. Release immediately on ownership changes.
+            s.bound = pcall(function()
+                s.run = game:GetService("RunService")
+                s.run:BindToRenderStep(BIND, 190, step)
+            end)
+            if not s.bound then
+                task.spawn(function()
+                    while active == s and S.Running do
+                        step()
+                        task.wait(.05)
+                    end
+                end)
+            end
+            return true
+        end
+        function S.RelocateReport()
+            local s = active
+            if not s then return {enabled=false, phase="off", returns=0} end
+            return {enabled=true, phase=s.phase, reason=s.reason, returns=s.returns,
+                distance=s.distance and math.floor(s.distance*10+.5)/10 or nil}
+        end
+        function S.RelocateSummary()
+            local s = active
+            if not s then return "Ghi nhớ vị trí khi bật và tự đi bộ về khi bị đẩy lệch." end
+            if s.phase == "paused" then return "Tạm nghỉ · " .. s.reason end
+            if s.phase == "waiting" then return "Giữ điểm neo · Chờ nhân vật di chuyển được" end
+            if s.phase == "blocked" then return "Chưa tìm được đường · Sẽ thử lại" end
+            if s.reason == "planning" then return "Đang tìm đường về điểm neo" end
+            if s.phase == "returning" then return string.format("Đang quay về · Còn %.1f studs", s.distance) end
+            return "Đã neo · " .. s.returns .. " lần quay về"
+        end
+    end
+
+
     -- Only observe a pointer over a game button. No textbox contents, button
     -- captions, key codes, coordinates, chat or arbitrary account data.
     local function observe(input)
@@ -415,6 +628,7 @@ local function createHubTools(player, playerGui, env, options)
         state.antiAfkLastSecondsAgo, state.antiAfkNextSeconds = afkAge(), afkRemaining()
         state.antiAfkIdleSignals, state.antiAfkLastIdleSeconds = S.AfkIdleSignals, S.AfkIdleSeconds
         state.antiAfkIdleAfterInput, state.antiAfkError = S.AfkIdleWarning == true, S.AfkUnavailableReason
+        state.autoRelocate, state.relocate = S.AutoRelocate, S.RelocateReport()
         state.telegram = S.Telegram.Status()
         local data = {schemaVersion=1, placeId=game.PlaceId, hubVersion=opts.hubVersion,
             moduleVersion=opts.moduleVersion or S.ModuleVersion, module=opts.slug, state=serializable(state),
@@ -448,6 +662,7 @@ local function createHubTools(player, playerGui, env, options)
         {"copy-event-report", "Copy event report", "action", "Sao chép báo cáo JSON của phiên hiện tại."},
         {"telegram-report", "Gửi báo cáo Telegram", "action", "Gửi một file JSON của phiên tới chat đã lưu."},
         {"clear-event-log", "Clear event log", "action", "Xóa lịch sử ghi nhận. Giữ cấu hình và nút đã học."},
+        {"auto-relocate", "Auto Relocate", "toggle", ""},
     }
     local ids = {}
     for _, row in ipairs(definitions) do
@@ -474,9 +689,10 @@ local function createHubTools(player, playerGui, env, options)
             local id = row[1]
             if ids[id] then
                 local available, reason = availability(id)
-                local active = id == "anti-afk" and S.AntiAFK or id == "record-events" and S.RecordEvents
+                local active = id == "auto-relocate" and S.AutoRelocate or id == "anti-afk" and S.AntiAFK or id == "record-events" and S.RecordEvents
                     or id == "telegram-events" and t.enabled or false
                 local detail = row[4]
+                if id == "auto-relocate" then detail = S.RelocateSummary() end
                 if id == "anti-afk" and active then detail = afkDetail() end
                 if id == "telegram-settings" and (t.demo or t.configured) then detail = t.status end
                 if id == "telegram-report" then
@@ -498,7 +714,9 @@ local function createHubTools(player, playerGui, env, options)
             local available, reason = availability(id)
             if not available then return false, reason end
         end
-        if id == "anti-afk" then
+        if id == "auto-relocate" then
+            return Relocate.set(value)
+        elseif id == "anti-afk" then
             setAfkEnabled(value)
             if S.Held and not value then return false, "Không thể nhả thao tác VirtualUser." end
             S.Record("toggle.afk", {enabled=value})
@@ -536,6 +754,7 @@ local function createHubTools(player, playerGui, env, options)
         end
     end
     function S.StopAll()
+        Relocate.set(false)
         S.Telegram.Disable()
         setAfkEnabled(false)
         S.RecordEvents = false
@@ -551,6 +770,7 @@ local function createHubTools(player, playerGui, env, options)
         S.Running = false
         for _, conn in ipairs(S.Connections) do conn:Disconnect() end
         S.Connections = {}
+        S.RelocatePause = nil
         S.OnLog, S.OnAfk, S.OnRecording, S.OnClear, S.ReportData, S.OnExport = nil,nil,nil,nil,nil,nil
         return true
     end
@@ -560,13 +780,13 @@ end
 -- Standalone builds use a private instance. A hub wrapper shadows this local.
 local HUB_TOOLS
 
--- +1 Samurai Adventure | Rebirth, Anti-AFK, Open 3 and Auto Farm | v1.7.5
+-- +1 Samurai Adventure | Rebirth, Anti-AFK, Open 3, Auto Farm and Auto Raid | v1.8.0
 -- Game: https://www.roblox.com/games/120076752101491
 -- Build the standalone module with tools/release.py to include the shared factory.
 -- The hub passes its own instance. Telegram delivery requires explicit opt-in.
 --
 -- HOW TO USE
--- Run through Roblox Hub v2.5.3 for all shared controls. Automation starts
+-- Run through Roblox Hub v2.6.0 for all shared controls. Automation starts
 -- OFF; Record events starts ON and observes only natural mouse/touch gestures.
 -- The embedded hub offers guided setup and compacts its board while the user
 -- touches the real game icon. Natural learning and explicit manual selection
@@ -582,6 +802,8 @@ local HUB_TOOLS
 -- the transition. It selects a binding without claiming that its callback works.
 -- Enable Auto Rebirth/Anti-AFK as wanted. Auto Open 3 requires a visible enabled
 -- exact Open 3 button inside an egg popup and attempts at least 1.5 seconds apart.
+-- Auto Raid only takes over after manual entry. The initial world heading
+-- is per round. A result can authorize a single Retry, never a Leave.
 -- Auto Farm watches Auto Fight ON for 60s without map progress. Only a new
 -- World Boss invitation can start recovery. An unreadable step times out.
 -- The native panel keeps the existing AFK/Rebirth/manual-picker controls; the
@@ -603,6 +825,7 @@ local CONFIG = {
     AutoRebirth = false,
     OpenWait = 3, -- bounded popup observation window
     RebirthWait = 24, FightWait = 12, FightSettle = 1.5,
+    OpenCooldown = 15, ErrorBackoff = 6, MaxBackoff = 30,
     EggInterval = 1.5, EggBackoff = 6,
     MaxVisibleButtons = 4096,
 }
@@ -647,7 +870,7 @@ local S = {
     OpenInput = nil, OpenNext = "Activated", OpenFailures = 0,
     Learning = false, LearnConnections = {}, LearnEpoch = 0,
     Pick = nil, PickGesture = nil,
-    Epoch = 0, Version = "1.7.5", Embedded = false,
+    Epoch = 0, Version = "1.8.0", Embedded = false,
     ObserverEpoch = 0, ObserverState = "waiting", ObserverReason = "Click the normal Rebirth icon once to learn it.",
     Observation = nil,
     LearnedProfile = rememberedProfile, ObserverCallbacks = setmetatable({}, {__mode = "k"}),
@@ -655,11 +878,17 @@ local S = {
     DispatchDepth = 0, DispatchUntil = 0,
     AutoOpenThree = false, AutoOpen3 = false, EggEpoch = 0, EggNextAt = 0, EggAttempts = 0, EggCycles = 0,
     EggStatus = "OFF",
+    AutoRaid = false,
     AutoFarm = false, FarmEpoch = 0, FarmState = "off", FarmReason = "disabled", FarmRecoveries = 0,
 }
 env[KEY] = S
-local Farm = {}
+local Farm, Raid, Recovery = {}, {}, {}
 local tools = HUB_TOOLS or createHubTools(player, playerGui, env, {moduleVersion=S.Version})
+-- A shared anchor never competes with an active Raid or a boss transfer.
+function tools.RelocatePause()
+    if Raid.busy then return "Auto Raid" end
+    if S.FarmBusy then return "World Boss" end
+end
 tools.HandlesInput = true -- Samurai correlates the gesture with its Rebirth popup.
 local safeText, serializable = tools.SafeText, tools.Serializable
 
@@ -728,6 +957,7 @@ S.ExportLogs = function()
             tools.AfkLog(),
             "Auto Farm=" .. S.FarmState .. " | reason=" .. S.FarmReason .. " | recoveries=" .. S.FarmRecoveries
                 .. " | map=" .. safeText(S.FarmMap or "-") .. " | Auto Fight=" .. (S.FarmAuto or "-"),
+            "Auto Raid=" .. (Raid.summary and Raid.summary() or "off"),
             "Last boss invite=" .. (S.FarmLastInvite and renderDetails(S.FarmLastInvite) or "none"),
             "Observer=" .. S.ObserverState .. " | recording=" .. tostring(tools.RecordEvents) .. " | pending=" .. tostring(S.Observation ~= nil),
             "Observer reason: " .. safeText(S.ObserverReason),
@@ -776,12 +1006,24 @@ local function disconnectReset()
     if connection then connection:Disconnect() end
 end
 
+-- Separate user intent from a UI operation whose outcome is still unknown.
+-- Only explicit cancellation may discard a pending confirmation.
+function Recovery.cancel()
+    disconnectReset()
+    Recovery.pending, Recovery.status, Recovery.retryAt = nil, nil, nil
+    Recovery.backoff, Recovery.opening, S.OpenSnapshot = nil, nil, nil
+end
+
 S.Stop = function(reason)
     if not S.Running then return true end
-    disconnectReset()
+    Recovery.cancel()
     if S.CancelGuidance then S.CancelGuidance("module-stop") end
     if S.CancelObservation then S.CancelObservation("module-stop") end
     S.AutoOpenThree, S.AutoOpen3 = false, false
+    if Raid.stop and not Raid.stop("module-stop") then
+        if S.StopAll then S.StopAll() end
+        if not Raid.stop("module-stop") then return false, Raid.releaseError end
+    end
     if Farm.set then Farm.set(false) end
     S.ObserverState = "stopped"
     S.EggEpoch = S.EggEpoch + 1
@@ -832,7 +1074,7 @@ S.Collapsed = false
 make("UICorner", panel, {CornerRadius = UDim.new(0, 10)})
 local title = make("TextLabel", panel, {
     Size = UDim2.new(1, -44, 0, 32), Position = UDim2.fromOffset(8, 0),
-    Text = "SAMURAI v1.7.5 | Auto Rebirth", Active = true,
+    Text = "SAMURAI v1.8.0 | Auto Rebirth", Active = true,
     BackgroundTransparency = 1, TextColor3 = Color3.new(1, 1, 1),
     Font = Enum.Font.GothamBold, TextSize = 13,
     TextXAlignment = Enum.TextXAlignment.Left,
@@ -894,7 +1136,7 @@ local function refresh()
     openEventButton.Text = "Mo: " .. S.OpenMode
     learnButton.Text = S.Learning and "Huy chon" or "Chon nut mo"
     pickerLayer.Visible = S.Learning and (S.Embedded or not S.Collapsed)
-    title.Text = S.Collapsed and "SAMURAI v1.7.5" or "SAMURAI v1.7.5 | Auto Rebirth"
+    title.Text = S.Collapsed and "SAMURAI v1.8.0" or "SAMURAI v1.8.0 | Auto Rebirth"
     collapseButton.Text = S.Collapsed and "+" or "-"
     saveButton.BackgroundColor3 = S.Learning and S.Pick
         and Color3.fromRGB(45, 110, 77) or Color3.fromRGB(55, 66, 85)
@@ -1456,13 +1698,15 @@ local function callbacks(signal)
     return result, counts
 end
 
-local function press(buttonObject, mode, input, preferred, epoch, target)
+local function press(buttonObject, mode, input, preferred, epoch, target, raidGuard, onDispatch)
     if not enabledButton(buttonObject) then return false, "Nut dang an hoac chua san sang." end
     target = target or "unknown"
     local farmAction = target:sub(1, 5) == "farm-"
     local function permitted()
         if not S.Running or S.Learning or S.Observation then return false end
         if S.Guidance and not S.Guidance.Enabled then return false end
+        if raidGuard then return S.AutoRaid and raidGuard() end
+        if Raid.busy then return false end
         if farmAction then return S.AutoFarm and S.FarmEpoch == epoch and S.FarmBusy end
         if S.FarmBusy then return false end
         if target == "egg-open-three" then return S.AutoOpenThree and S.EggEpoch == epoch end
@@ -1495,6 +1739,9 @@ local function press(buttonObject, mode, input, preferred, epoch, target)
             end
             S.DispatchSerial = S.DispatchSerial + 1
             local dispatchId = S.DispatchSerial
+            -- The first callback can apply the action, yield or throw. Mark the
+            -- request as pending before calling it, never on mere inspection.
+            if onDispatch then onDispatch(dispatchId, name) end
             logEvent("button.dispatch", {
                 id = dispatchId, target = target, button = buttonPath, event = name, handlers = #handlers,
                 input = input and safeText(input.UserInputType, 40) or "none",
@@ -1512,15 +1759,15 @@ local function press(buttonObject, mode, input, preferred, epoch, target)
                     if tools.RecordEvents and S.FarmLastInvite then
                         S.FarmLastInvite[target:sub(6) .. "Event"] = name
                     end
-                else
+                elseif not raidGuard then
                     S.DispatchDepth = S.DispatchDepth + 1
                 end
                 local called, err = pcall(handler.Function, table.unpack(args))
-                if not farmAction then S.DispatchDepth = math.max(0, S.DispatchDepth - 1) end
+                if not farmAction and not raidGuard then S.DispatchDepth = math.max(0, S.DispatchDepth - 1) end
                 if farmAction and epoch ~= S.FarmEpoch then return false, "Farm step ended." end
                 -- Only a Rebirth dispatch might produce a late Rebirth popup.
                 -- A 3s guard renewed by every 1.5s egg would block all learning.
-                if not farmAction and target ~= "egg-open-three" then S.DispatchUntil = os.clock() + CONFIG.OpenWait end
+                if not raidGuard and not farmAction and target ~= "egg-open-three" then S.DispatchUntil = os.clock() + CONFIG.OpenWait end
                 if not called then
                     S.LastError = safeText(err)
                     logEvent("callback.error", {
@@ -1677,6 +1924,22 @@ connect(saveButton.Activated, function()
     if not ok then report(reason) end
 end)
 
+local function interaction(kind, details)
+    tools.Record(kind, details)
+    logEvent(kind, details or {})
+end
+S.RecordInteraction = interaction
+
+function Recovery.wait(reason, message, cooldown)
+    local now = os.clock()
+    Recovery.retryAt = cooldown and now + cooldown or nil
+    local status = {reason = reason, message = message, sinceSeconds = now - S.LogStarted,
+        retryAfterSeconds = cooldown}
+    Recovery.status = status
+    interaction("rebirth.recovery", status)
+    report(message)
+end
+
 local function ensureOpen(epoch, snapshot)
     local r, count = visibleAction()
     if r then S.LastPopup = "visible_readable"; return r end
@@ -1736,10 +1999,9 @@ local function ensureOpen(epoch, snapshot)
     S.LastPopup = "open_timeout"
     logEvent("popup.timeout", {button = pathText(objectPath(opener)), event = used, failures = S.OpenFailures, waitSeconds = CONFIG.OpenWait})
     if S.OpenFailures >= 3 then
-        S.AutoRebirth = false
-        logEvent("toggle.rebirth", {enabled = false, reason = "opener_timeouts"})
-        refresh()
-        report("Chua mo duoc popup. Thu doi Mo: Click/Activated, hoac Chon nut mo; bat ON lai.")
+        S.OpenFailures = 0
+        snapshot.expires = os.clock() + CONFIG.OpenCooldown + 1
+        Recovery.wait("opener-timeout", "Chưa mở được popup. Kiểm tra lại sau " .. CONFIG.OpenCooldown .. " giây.", CONFIG.OpenCooldown)
     else
         report("Chua thay popup. Se kiem tra lai; co the doi Mo: Click/Activated.")
     end
@@ -1859,11 +2121,6 @@ local function captureVisibleButtons()
     visit(playerGui, "", 1)
     return baseline
 end
-local function interaction(kind, details)
-    tools.Record(kind, details)
-    logEvent(kind, details or {})
-end
-S.RecordInteraction = interaction
 local function finishObservation(reason, accepted, evidence)
     local observation = S.Observation
     if not observation then return end
@@ -1978,7 +2235,7 @@ connect(UIS.InputBegan, function(input)
     local pointer = input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch
     if S.Observation then finishObservation("intervening-input", false); return end
     if not pointer or not S.Running or not tools.RecordEvents or S.Learning then return end
-    if S.FarmBusy or S.RebirthBusy or S.DispatchDepth > 0 or os.clock() < S.DispatchUntil then return end
+    if Raid.busy or S.FarmBusy or S.RebirthBusy or S.DispatchDepth > 0 or os.clock() < S.DispatchUntil then return end
     local buttonObject, reason, metadata, path = passiveCandidate(input)
     if not buttonObject then
         -- Excluded UI is not recorded: no chat text, native/hub actions or account input.
@@ -2079,12 +2336,13 @@ tools.ReportData = function()
     return {
         observerState = S.ObserverState, observerReason = S.ObserverReason,
         autoRebirth = S.AutoRebirth, autoOpenThree = S.AutoOpenThree, pending = S.Observation ~= nil,
+        autoRaid = S.AutoRaid, raid = Raid.report(),
         autoFarm = S.AutoFarm, farmState = S.FarmState, farmReason = S.FarmReason,
         farmRecoveries = S.FarmRecoveries, farm = Farm.report(),
         lastCurrentLevel = S.LastLevel and S.LastLevel.Current, lastRequiredLevel = S.LastLevel and S.LastLevel.Required,
         rebirthAttempts = S.Attempts, openThreeAttempts = S.EggAttempts, lastPopup = S.LastPopup,
         rebirthFight = S.RebirthFight, rebirthPace = S.RebirthPace, rebirthAttempt = S.RebirthAttempt,
-        rebirthGate = S.RebirthGate,
+        rebirthGate = S.RebirthGate, rebirthRecovery = Recovery.status,
         guidanceStep = S.Guidance and S.Guidance.Step or nil,
     }, S.LearnedProfile
 end
@@ -2132,7 +2390,7 @@ local function eligibleLevel(r)
 end
 
 local function rebirthActive(epoch)
-    return S.Running and S.AutoRebirth and S.Epoch == epoch and not S.Learning
+    return S.Running and S.AutoRebirth and S.Epoch == epoch and not S.Learning and not Raid.busy
         and not S.Observation and not S.FarmBusy and not (S.Guidance and not S.Guidance.Enabled)
 end
 
@@ -2325,10 +2583,12 @@ local function watchReset(epoch, path, initialBar, current, previousRequired, pr
         S.ResetListener = connection
     end
     bind(initialBar)
-    return function()
+    return function(activeEpoch)
+        local resumed = epoch ~= activeEpoch
+        epoch = activeEpoch
         if not hit then
             local bar = resolvePath(path)
-            if bar ~= watched then bind(bar) end
+            if bar ~= watched or (resumed and bar and not S.ResetListener) then bind(bar) end
             S.LastPopup = not bar and "waiting_level" or visible(bar) and "visible_readable" or "hidden_readable"
             sample(bar, "poll")
             -- Some panels stop updating as soon as they close. Only count
@@ -2348,17 +2608,19 @@ local function watchReset(epoch, path, initialBar, current, previousRequired, pr
     end
 end
 
-local function afterRebirth(epoch, readReset, before)
-    local deadline = os.clock() + CONFIG.RebirthWait
-    local resetAt, stableAt, lastState, lastButton, tried
-    while rebirthActive(epoch) do
+-- Retain a single in-flight cycle across pauses and errors. A timeout only
+-- lowers the polling frequency. Between late polls other features can run.
+local function afterRebirth(epoch, pending)
+    local before = pending.before
+    S.RebirthBusy = true
+    while rebirthActive(epoch) and Recovery.pending == pending do
         local now = os.clock()
-        if not resetAt then
-            local reset = readReset()
+        if not pending.resetAt then
+            local reset = pending.readReset(epoch)
             if reset then
                 disconnectReset()
-                -- A late level reset must not consume the Auto Fight budget.
-                resetAt, deadline = now, now + CONFIG.FightWait
+                Recovery.status = nil
+                pending.resetAt, pending.deadline = now, now + CONFIG.FightWait
                 S.LastLevel = {Current = reset.after, Required = reset.required, At = reset.observedAt}
                 if S.RebirthAttempt then
                     S.RebirthAttempt.result, S.RebirthAttempt.resetSource = "waiting-auto", reset.source
@@ -2367,51 +2629,56 @@ local function afterRebirth(epoch, readReset, before)
                 if S.BadgeUsed then S.BadgeUsed.reset = true end
                 if not before then
                     fightResult(nil, nil, "unknown-before")
-                    return true
+                    break
                 end
                 report("Da thay Level dat lai. Cho Auto Fight on dinh...")
             end
         end
-        if now >= deadline then break end
-        -- Only the last half second of the settle window can count toward
-        -- stability. Avoid scanning the whole HUD during the initial rebuild.
-        if resetAt and now + 1e-6 >= resetAt + CONFIG.FightSettle - 0.5 then
+        -- Count only the last half second of the settle window. Replacing
+        -- the HUD or interrupting this cycle invalidates a prior sample.
+        if pending.resetAt and now + 1e-6 >= pending.resetAt + CONFIG.FightSettle - 0.5 then
             local state, button = Farm.readFight()
-            if not state or state ~= lastState or button ~= lastButton then
-                stableAt, lastState, lastButton = now, state, button
+            if not state or state ~= pending.lastState or button ~= pending.lastButton or epoch ~= pending.epoch then
+                pending.stableAt, pending.lastState, pending.lastButton, pending.epoch = now, state, button, epoch
             end
-            if state and now + 1e-6 >= math.max(resetAt + CONFIG.FightSettle, stableAt + 0.5) then
+            if state and now + 1e-6 >= math.max(pending.resetAt + CONFIG.FightSettle, pending.stableAt + 0.5) then
                 if state == before then
-                    fightResult(before, state, tried and "restored" or "unchanged")
+                    fightResult(before, state, pending.tried and "restored" or "unchanged")
                     report("Auto Fight " .. string.upper(state) .. " sau Rebirth.")
-                    return true
+                    break
                 end
-                -- This is a toggle, never retry on a delayed acknowledgement.
-                if not tried and button then
-                    tried = true
-                    fightResult(before, state, "restoring")
-                    local sent, detail = press(button, "Auto", S.LastInput, nil, epoch, "rebirth-auto")
+                if not pending.tried and button then
+                    local sent, detail = press(button, "Auto", S.LastInput, nil, epoch, "rebirth-auto", nil, function()
+                        pending.tried = true
+                        fightResult(before, state, "restoring")
+                    end)
                     if not rebirthActive(epoch) then return end
                     if not sent then
                         fightResult(before, state, "blocked")
                         report(detail)
-                        return
                     end
                 end
             end
         end
-        task.wait(resetAt and 0.1 or 0.25)
+        if now >= pending.deadline then
+            local reason = pending.resetAt and "auto-timeout" or "reset-timeout"
+            if not Recovery.status or Recovery.status.reason ~= reason then
+                fightResult(before, pending.lastState, reason)
+                local message = pending.resetAt and "Đang chờ xác nhận Auto Fight sau Rebirth."
+                    or "Đang chờ Level đặt lại. Hub sẽ không bấm Rebirth lần nữa."
+                Recovery.wait(reason, message)
+                if not pending.warned then
+                    pending.warned = true
+                    tools.Telegram.Notify(message)
+                end
+            end
+            return 1
+        end
+        task.wait(pending.resetAt and 0.1 or 0.25)
     end
-    if not rebirthActive(epoch) then return end
-    fightResult(before, lastState, resetAt and "auto-timeout" or "reset-timeout")
-    -- Do not re-submit an unacknowledged action on the next poll.
-    S.AutoRebirth = false
-    logEvent("toggle.rebirth", {enabled = false, reason = S.RebirthFight.reason})
-    local warning = resetAt and "Chưa xác nhận Auto Fight. Auto Rebirth đã tạm dừng."
-        or "Chưa thấy Level reset sau 24 giây. Auto Rebirth đã tạm dừng."
-    report(warning)
-    tools.Telegram.Notify(warning)
-    refresh()
+    if not rebirthActive(epoch) or Recovery.pending ~= pending then return 0.25 end
+    Recovery.pending, Recovery.status = nil, nil
+    return math.max(0.05, S.NextRebirthAt - os.clock())
 end
 
 -- Inspect only the validated control and its own direct touch target.
@@ -2434,6 +2701,11 @@ local function confirmationTarget(r)
 end
 
 local function tickRebirth(epoch)
+    if Recovery.retryAt then
+        if os.clock() < Recovery.retryAt then return 0.25 end
+        Recovery.retryAt, Recovery.status = nil, nil
+    end
+    if Recovery.pending then return afterRebirth(epoch, Recovery.pending) end
     if os.clock() < S.NextRebirthAt then return S.NextRebirthAt - os.clock() end
     local records, problem = actionRecords(false)
     if #records > 1 then
@@ -2463,8 +2735,11 @@ local function tickRebirth(epoch)
         S.OpenSnapshot, pending = nil, nil
     end
     local before = pending and pending.before or Farm.readFight()
+    Recovery.opening = true
     local r = ensureOpen(epoch, {epoch = epoch, key = key, before = before, badge = badge, hudLevel = gate.hudLevel})
+    Recovery.opening = nil
     if not r or not rebirthActive(epoch) or not visible(r.Bar) then return end
+    S.OpenFailures = 0
     local current, required = eligibleLevel(r)
     if not current then
         gate.reason = "visible-below"
@@ -2492,23 +2767,25 @@ local function tickRebirth(epoch)
         result = "dispatching", at = os.clock() - S.LogStarted}
     S.RebirthAttempt = attempt
     S.NextRebirthAt = os.clock() + CONFIG.RebirthMinGap
-    local sent, detail = press(button, S.Mode, S.LastInput, nil, epoch, "rebirth")
+    local cycle = {before = before, readReset = readReset}
+    local sent, detail = press(button, S.Mode, S.LastInput, nil, epoch, "rebirth", nil, function(id, event)
+        -- Fallback if the callback throws or a Raid interrupts this tick.
+        cycle.deadline = os.clock() + CONFIG.RebirthWait
+        Recovery.pending = cycle
+        S.Attempts = S.Attempts + 1
+        attempt.attempt, attempt.dispatchId, attempt.event, attempt.result = S.Attempts, id, event, "waiting-reset"
+        interaction("rebirth.attempt", attempt)
+    end)
     if not rebirthActive(epoch) then return end
     if not sent then
         gate.reason, attempt.result, attempt.detail = "not-dispatched", "not-dispatched", detail
         report(detail)
         return
     end
-    S.Attempts = S.Attempts + 1
-    attempt.attempt, attempt.event, attempt.result = S.Attempts, detail, "waiting-reset"
+    cycle.deadline = os.clock() + CONFIG.RebirthWait
     tools.Telegram.Notify("Đã bấm Rebirth ở Level " .. current .. ". Chưa xác nhận kết quả.")
-    attempt.dispatchId = S.DispatchSerial
-    interaction("rebirth.attempt", attempt)
     report("Da bam Rebirth. Cho Level dat lai...")
-    if afterRebirth(epoch, readReset, before) then
-        -- The reset and HUD waits already count toward the minimum gap.
-        return math.max(0.05, S.NextRebirthAt - os.clock())
-    end
+    return afterRebirth(epoch, cycle)
 end
 
 -- Egg automation uses the visible Open 3 control only. No prices or remotes are inferred.
@@ -3255,7 +3532,14 @@ do
             status("waiting", "waiting-invite", "Đã kẹt " .. age .. "s · chờ lời mời World Boss mới")
         end
     end
+    function Farm.suspend()
+        -- Resume from a fresh map / invitation baseline, never a pending boss action.
+        session = {}
+        S.FarmBusy, S.FarmEpoch = false, S.FarmEpoch + 1
+        if S.AutoFarm then status("waiting", "raid", "Tạm nghỉ trong Raid") end
+    end
     local function poll()
+        if Raid.busy then return end
         local epoch = S.FarmEpoch
         local ok, err = pcall(tick)
         if not ok and S.FarmEpoch == epoch then
@@ -3301,10 +3585,450 @@ do
 end
 
 
+-- Auto Raid has no menu/tier/start action. Only the live Raid HUD starts a
+-- session, and only a result seen during that session can authorize Retry.
+do
+    local POLL, READY, RETRY_DELAY, TIMEOUT = 0.1, 0.20, 0.6, 15
+    local BINDING = KEY .. "_RaidForward"
+    local run = game:GetService("RunService")
+    local function fresh()
+        return {phase = "off", reason = "disabled", round = 0, retries = 0,
+            attacks = 0, skills = 0, completed = 0, listeners = {}, generation = 0}
+    end
+    local r = fresh()
+
+    -- Paths come from the recorded HUD, not a general text search over the UI.
+    local function path(parent, ...)
+        for i = 1, select("#", ...) do
+            if not parent then return nil end
+            local child, why = oneChild(parent, (select(i, ...)))
+            if why then return nil, why end
+            parent = child
+        end
+        if parent and visible(parent) then return parent end
+    end
+    local function hud()
+        local button = path(playerGui, "SamuraiRaidHud", "Block", "LeaveSlot", "RaidLeave")
+        if button and button:IsA("GuiButton") then return button end
+    end
+    local function results()
+        return path(playerGui, "SamuraiRaidResults", "Scene", "Body", "Panel", "Content")
+    end
+    local function control(group)
+        if not group then return nil end
+        local reach, why = oneChild(group, "Reach")
+        if why then return nil end
+        local button = reach or group
+        if button:IsA("GuiButton") and visible(button) then return button end
+    end
+    local function retryTarget(content)
+        if not content or not visible(content) then return nil, "no-results" end
+        local leave = control(path(content, "Leave"))
+        if not leave then return nil, "no-result-leave" end
+        local group, why = path(content, "Retry")
+        if why then return nil, "ambiguous-retry" end
+        -- Other layouts can expose an exact visible caption on a direct
+        -- result action. Never infer an action from its position or image.
+        if not group then
+            for _, node in ipairs(content:GetDescendants()) do
+                if isText(node) and visible(node) and clean(node.Text) == "retry" then
+                    local owner = node
+                    while owner and owner.Parent ~= content do owner = owner.Parent end
+                    if not owner or owner.Name == "Leave" or group then return nil, "ambiguous-retry" end
+                    group = owner
+                end
+            end
+        end
+        if not group then return nil, "no-retry" end
+        local target = control(group)
+        if not target or not enabledButton(target) or (group:IsA("GuiButton") and not enabledButton(group))
+            or target == leave then return nil, "retry-disabled" end
+        -- A blank Reach is common, but never accept pricing, extra actions,
+        -- alternate captions or a second Retry in the results panel.
+        for _, node in ipairs(content:GetDescendants()) do
+            if node ~= group and not node:IsDescendantOf(group) and visible(node)
+                and (clean(node.Name) == "retry" or (isText(node) and clean(node.Text) == "retry")) then
+                return nil, "ambiguous-retry"
+            end
+        end
+        local nodes = group:GetDescendants()
+        table.insert(nodes, group)
+        for _, node in ipairs(nodes) do
+            local name = clean(node.Name)
+            if node:IsA("TextBox") or (node:IsA("GuiButton") and node ~= group and node ~= target)
+                or name:find("leave", 1, true) or name:find("exit", 1, true)
+                or name:find("price", 1, true) or name:find("cost", 1, true) or name:find("robux", 1, true)
+                or name:find("purchase", 1, true) or name:find("currency", 1, true)
+                or name:find("buy", 1, true) or name:find("paid", 1, true) then
+                return nil, "unsafe-retry"
+            end
+            if isText(node) then
+                local label = clean(node.Text)
+                if label ~= "" and label ~= "retry" and label ~= "button" then return nil, "unsafe-retry" end
+            end
+        end
+        return target
+    end
+    local function readySkill()
+        local b = path(playerGui, "SamuraiHud", "Technique", "TechButton")
+        if not b or not b:IsA("GuiButton") or not enabledButton(b) or blockedButton(b) then return end
+        local nodes = b:GetDescendants()
+        table.insert(nodes, b)
+        for _, node in ipairs(nodes) do
+            if node:IsA("TextBox") then return end
+            if isText(node) and visible(node) then
+                local label = clean(node.Text)
+                local n = tonumber(label:match("^(%d+%.?%d*)%s*|?%s*e?$"))
+                if n and n > 0 then return end
+            end
+        end
+        return b
+    end
+    local function state(phase, reason)
+        if r.phase == phase and r.reason == reason then return end
+        if r.phase ~= phase then
+            r.generation = r.generation + 1
+            r.since, r.skillPending = os.clock(), nil
+        end
+        r.phase, r.reason = phase, reason
+        interaction("raid.state", {phase = phase, reason = reason, round = r.round,
+            retries = r.retries, completed = r.completed, attacks = r.attacks, skills = r.skills})
+    end
+    local function unwatch(key)
+        local record = r.listeners[key]
+        if record then
+            r.listeners[key] = nil
+            record.connection:Disconnect()
+            record.press:Disconnect()
+        end
+    end
+    local function watchLeave(key, button)
+        local old = r.listeners[key]
+        if old and old.button == button then return end
+        unwatch(key)
+        if not button then return end
+        local owner = r
+        local record = {button = button}
+        r.listeners[key] = record
+        local function cancel()
+            if S.AutoRaid and r == owner and r.listeners[key] == record then Raid.stop("manual-leave") end
+        end
+        -- A long touch may still be down when the Retry delay expires.
+        record.press = button.InputBegan:Connect(function(input)
+            if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
+                cancel()
+            end
+        end)
+        record.connection = button.Activated:Connect(cancel)
+    end
+    -- Hit-test again for every attack. A blank area may be covered at the
+    -- next tick by a popup, the Hub, a chat box or a newly spawned control.
+    local positions = {{.5,.45},{.6,.46},{.4,.46},{.5,.58},{.34,.54},{.66,.54}}
+    local guiService = game:GetService("GuiService")
+    local function interrupted()
+        return guiService.MenuIsOpen or UIS:GetFocusedTextBox() or S.Learning
+            or (S.Guidance and not S.Guidance.Enabled)
+    end
+    local function clear(x, y)
+        for _, obj in ipairs(playerGui:GetGuiObjectsAtPosition(x, y)) do
+            if obj:IsA("GuiObject") and (obj.Active or obj:IsA("GuiButton") or obj:IsA("TextBox")
+                or obj:IsA("ScrollingFrame") or obj:IsA("ImageLabel") or obj:IsA("TextLabel")
+                or obj.BackgroundTransparency < 1 or ownedUI(obj)) then return false end
+        end
+        return true
+    end
+    local function freePoint(camera)
+        if interrupted() then return end
+        local size = camera.ViewportSize
+        if size.X < 80 or size.Y < 80 then return end
+        local inset = guiService:GetGuiInset()
+        for _, p in ipairs(positions) do
+            local x, y = math.floor(size.X * p[1]), math.floor(size.Y * p[2])
+            if clear(x, y) and clear(x - inset.X, y - inset.Y) then return Vector2.new(x, y) end
+        end
+    end
+    local function releaseTap()
+        local point = r.down
+        if not point then return true end
+        for attempt = 1, 2 do
+            local ok, result = pcall(function()
+                return r.input:SendMouseButton(point, Enum.UserInputType.MouseButton1, false, 0)
+            end)
+            if ok and result ~= false then r.down = nil; return true end
+        end
+        return false
+    end
+    local function tap()
+        local camera = workspace.CurrentCamera
+        local ok, point = pcall(freePoint, camera)
+        if not ok or not point then r.attackStatus = "blocked"; return end
+        if r.input == nil then
+            local created, input = pcall(function() return UIS:CreateVirtualInput() end)
+            r.input = created and input or false
+        end
+        if r.input then
+            local sent, result = pcall(function()
+                return r.input:SendMouseButton(point, Enum.UserInputType.MouseButton1, true, 0)
+            end)
+            if not sent or result == false then
+                r.attackStatus = "unavailable"
+                return
+            end
+            r.down = point
+            if not releaseTap() then Raid.stop("release-failed"); return end
+            r.attackStatus = "virtual-input"
+        else
+            local sent, result = pcall(function()
+                return game:GetService("VirtualUser"):ClickButton1(point, camera.CFrame)
+            end)
+            if not sent or result == false then r.attackStatus = "unavailable"; return end
+            r.attackStatus = "virtual-user"
+        end
+        r.attacks = r.attacks + 1
+    end
+    local function release()
+        releaseTap()
+        if r.bound then
+            pcall(function() run:UnbindFromRenderStep(BINDING) end)
+            r.bound = false
+        end
+        if r.humanoid then
+            pcall(function() r.humanoid:Move(Vector3.new(0, 0, 0), false) end)
+            r.humanoid = nil
+        end
+    end
+    function Raid.stop(reason)
+        if not S.AutoRaid then return releaseTap() end
+        S.AutoRaid, Raid.busy = false, false
+        r.ended = os.clock()
+        release()
+        unwatch("leave")
+        unwatch("exit")
+        state("off", r.down and "release-failed" or reason or "disabled")
+        r.character, r.heading, r.hud, r.candidate, r.spawn = nil, nil, nil, nil, nil
+        if r.down then S.LastError = Raid.releaseError end
+        return r.down == nil
+    end
+    local function character()
+        local model = player.Character
+        local root = model and model:FindFirstChild("HumanoidRootPart")
+        local humanoid = model and model:FindFirstChildOfClass("Humanoid")
+        if root and humanoid and humanoid.Health > 0 then return model, root, humanoid end
+    end
+    local function heading(root)
+        local look = root.CFrame.LookVector
+        if not look then return end
+        local size = math.sqrt(look.X * look.X + look.Z * look.Z)
+        if size > .001 then return Vector3.new(look.X / size, 0, look.Z / size) end
+    end
+    local function fighting()
+        if not S.Running or not S.AutoRaid or r.phase ~= "fighting" or not r.humanoid
+            or not r.hud or not visible(r.hud) or r.character ~= player.Character
+            or r.humanoid.Health <= 0 or interrupted() then return false end
+        local panel, ambiguous = results()
+        return not panel and not ambiguous
+    end
+    local function drive()
+        if fighting() then
+            r.humanoid:Move(r.heading, false)
+        elseif r.humanoid then
+            r.humanoid:Move(Vector3.new(0, 0, 0), false)
+        end
+    end
+    local function startMoving(model, humanoid)
+        r.character, r.humanoid = model, humanoid
+        if run and type(run.BindToRenderStep) == "function" then
+            local owner = r
+            -- Run after the default character input, without changing the camera.
+            run:BindToRenderStep(BINDING, 201, function()
+                if owner ~= r or not S.AutoRaid then return end
+                if not pcall(drive) then Raid.stop("movement-error") end
+            end)
+            r.bound = true
+        end
+    end
+    local function combat(now)
+        if not fighting() then return end
+        if not r.bound then drive() end
+        if now >= r.nextAttack then
+            r.nextAttack = now + .24
+            tap()
+        end
+        if not fighting() or now < r.nextSkill or r.skillPending then return end
+        r.nextSkill = now + .25
+        local button = readySkill()
+        if not button then return end
+        local owner, token = r, r.generation
+        r.skillPending = now
+        task.spawn(function()
+            local function valid()
+                return owner == r and token == r.generation and fighting() and visible(button)
+            end
+            if not valid() then
+                if owner == r and token == r.generation then r.skillPending = nil end
+                return
+            end
+            local ok, sent = pcall(press, button, "Auto", S.LastInput, nil, token, "raid-skill", valid)
+            if owner ~= r or token ~= r.generation then return end
+            r.skillPending = nil
+            if ok and sent then
+                r.skills = r.skills + 1
+                r.skillStatus = "dispatched"
+                r.nextSkill = os.clock() + .5
+            else
+                r.nextSkill, r.skillStatus = os.clock() + 2, "skill-unavailable"
+            end
+        end)
+    end
+    local function retry(button)
+        state("retrying", "retry-requested")
+        r.retries = r.retries + 1
+        local owner, token = r, r.generation
+        task.spawn(function()
+            local function valid()
+                return owner == r and token == r.generation and r.phase == "retrying"
+                    and not interrupted() and retryTarget(results()) == button
+            end
+            if not valid() then return end
+            local ok, sent = pcall(press, button, "Auto", S.LastInput, nil, token, "raid-retry", valid)
+            if owner == r and token == r.generation and not (ok and sent) then Raid.stop("retry-unavailable") end
+        end)
+    end
+    local function enter(now, button)
+        local model, root, humanoid = character()
+        if not model then r.spawn = nil; return end
+        if r.spawn ~= model or not r.heading then
+            r.heading, r.spawn, r.readyAt = heading(root), model, now + READY
+        end
+        if not r.heading or now < r.readyAt then return end
+        r.round = r.round + 1
+        r.nextAttack, r.nextSkill = now, now
+        r.hud, r.candidate, r.spawn, r.missingAt = button, nil, nil, nil
+        state("fighting", "raid-hud")
+        startMoving(model, humanoid)
+    end
+    local function tick()
+        local now = os.clock()
+        local panel, ambiguous = results()
+        local button = hud()
+        if not Raid.busy then
+            if not button or panel or ambiguous then return end
+            Raid.busy = true
+            Farm.suspend()
+            S.Epoch, S.EggEpoch, S.OpenSnapshot = S.Epoch + 1, S.EggEpoch + 1, nil
+            disconnectReset()
+            S.CancelObservation("raid-entry")
+            state("entering", "manual-start")
+        end
+        watchLeave("leave", button)
+        watchLeave("exit", panel and control(path(panel, "Leave")))
+        if ambiguous then Raid.stop("ambiguous-results"); return end
+        if r.phase == "retrying" then
+            if now - r.since >= TIMEOUT then Raid.stop("retry-timeout"); return end
+            if not button or button ~= r.hud or player.Character ~= r.character then r.resetSeen = true end
+            if not panel and button and r.resetSeen then enter(now, button) else r.spawn = nil end
+            return
+        end
+        if panel or r.phase == "results" then
+            if r.phase ~= "results" then
+                release()
+                if r.phase ~= "fighting" then Raid.stop("unexpected-results"); return end
+                r.completed, r.heading, r.resetSeen = r.completed + 1, nil, not button
+                state("results", "checking-retry")
+            end
+            if not button then r.resetSeen = true end
+            if now - r.since >= TIMEOUT then Raid.stop(r.candidate and "results-timeout" or r.reason); return end
+            local candidate, why = retryTarget(panel)
+            if not candidate then
+                r.candidate = nil
+                state("results", why)
+            elseif candidate ~= r.candidate then
+                r.candidate, r.retryAt = candidate, now + RETRY_DELAY
+                state("results", "retry-ready")
+            elseif now >= r.retryAt and not interrupted() then
+                retry(candidate)
+            end
+            return
+        end
+        if r.phase == "entering" then
+            if now - r.since >= TIMEOUT then Raid.stop("entry-timeout"); return end
+            if button then enter(now, button) else r.spawn = nil end
+            return
+        end
+        local model, _, humanoid = character()
+        if not model or not button then
+            release()
+            r.missingAt = r.missingAt or now
+            if now - r.missingAt >= TIMEOUT then Raid.stop("lost-raid-hud") end
+            return
+        end
+        r.missingAt, r.hud = nil, button
+        if r.humanoid ~= humanoid then
+            release()
+            startMoving(model, humanoid) -- a new character during a wave keeps this round's heading
+        end
+        if r.skillPending and now - r.skillPending > TIMEOUT then Raid.stop("skill-timeout"); return end
+        combat(now)
+    end
+
+    Raid.releaseError = "Chưa nhả được thao tác đánh. Hãy thử Dừng tất cả."
+    function Raid.set(enabled)
+        if not enabled then return Raid.stop("disabled") end
+        if S.AutoRaid then return true end
+        if not releaseTap() then return false end
+        r = fresh()
+        S.AutoRaid, r.started = true, os.clock()
+        state("waiting", "manual-start")
+        local owner = r
+        task.spawn(function()
+            while owner == r and S.Running and S.AutoRaid do
+                local ok, err = pcall(tick)
+                if not ok and owner == r then
+                    S.LastError = safeText(err)
+                    Raid.stop("raid-error")
+                    return
+                end
+                task.wait(POLL)
+            end
+        end)
+        return true
+    end
+
+    function Raid.description()
+        if r.down then return Raid.releaseError end
+        if r.phase == "waiting" or r.phase == "entering" then return "Waiting for Raid · Bạn tự chọn độ khó và vào trận." end
+        if r.phase == "fighting" then
+            local issue = r.attackStatus == "blocked" and " · Cần vùng trống" or
+                r.attackStatus == "unavailable" and " · Không gửi được chạm" or ""
+            return "Fighting · Round " .. r.round .. issue
+        end
+        if r.phase == "retrying" then return "Retrying · Chờ trận mới" end
+        if r.phase == "results" then
+            return r.candidate and "Đã kết thúc · Chờ Retry" or "Đã kết thúc · Đang kiểm tra nút Retry"
+        end
+        if r.reason == "retry-timeout" then return "Đã dừng · Chưa thấy trận mới sau Retry." end
+        if r.reason == "no-retry" or r.reason == "ambiguous-retry" or r.reason == "unsafe-retry" then
+            return "Đã dừng · Chưa xác định được nút Retry miễn phí."
+        end
+        if r.reason == "manual-leave" then return "Đã dừng khi bạn chọn Leave." end
+        if r.reason ~= "disabled" and r.reason ~= "stop-all" then return "Đã dừng · " .. r.reason end
+    end
+    function Raid.report()
+        return {phase = r.phase, round = r.round, completed = r.completed, reason = r.reason,
+            retries = r.retries, attacks = r.attacks, skills = r.skills,
+            attackStatus = r.attackStatus, skillStatus = r.skillStatus, held = r.down ~= nil,
+            seconds = r.started and math.floor((r.ended or os.clock()) - r.started) or 0}
+    end
+    function Raid.summary()
+        return string.format("%s · %d trận · %d Retry · %ds · %s", r.phase, r.completed, r.retries, Raid.report().seconds, r.reason)
+    end
+end
+
+
 -- Shared hub adapter. Plain closure calls; native controls use this same API.
 local function featureAvailability(id)
     if not S.Running then return false, "Module has stopped. Reload it first." end
-    if (id == "auto-rebirth" or id == "auto-open-three" or id == "auto-farm") and type(getconnections) ~= "function" then
+    if (id == "auto-rebirth" or id == "auto-open-three" or id == "auto-farm" or id == "auto-raid") and type(getconnections) ~= "function" then
         return false, "Executor does not provide getconnections."
     end
     if (id == "learn-opener" or id == "record-events") and type(playerGui.GetGuiObjectsAtPosition) ~= "function" then
@@ -3346,6 +4070,7 @@ local function beginGuidance(reason, manual)
     S.CancelGuidance("restarted")
     if S.Observation then S.CancelObservation("onboarding-started") end
     if S.Learning then cancelLearning("onboarding-started") end
+    Recovery.cancel()
     S.AutoRebirth = false
     S.Epoch, S.EggEpoch, S.OpenFailures = S.Epoch + 1, S.EggEpoch + 1, 0
     S.GuidanceSequence = S.GuidanceSequence + 1
@@ -3503,6 +4228,7 @@ local FEATURES = {
     {id = "setup-rebirth", label = "Thiết lập Auto Rebirth", description = "Hướng dẫn từng bước; hub thu nhỏ để chạm icon, học nút mở rồi bật Auto Rebirth.", group = "Bắt đầu", kind = "action"},
     {id = "auto-open-three", label = "Auto Open 3", description = "Attempt only one exact enabled Open 3 control in a visible egg popup; at least 1.5 seconds apart.", group = "Automation", kind = "toggle", field = "AutoOpenThree"},
     {id = "auto-farm", label = "Auto Farm", description = "Bật Auto Fight trong game. Kẹt 60s sẽ chờ lời mời World Boss để về Home.", group = "Automation", kind = "toggle", field = "AutoFarm"},
+    {id = "auto-raid", label = "Auto Raid", description = "Tự vào Raid trước. Hub tiến thẳng, đánh, dùng skill và Retry sau mỗi trận.", group = "Automation", kind = "toggle", field = "AutoRaid"},
     {id = "learn-opener", label = "Choose opener", description = "Select the game's menu icon without activating it.", group = "Advanced opener setup", kind = "action"},
     {id = "save-opener", label = "Save selection", description = "Keep the selected menu button as the opener.", group = "Advanced opener setup", kind = "action"},
     {id = "cancel-picker", label = "Cancel selection", description = "Exit selection and keep the previous saved opener.", group = "Advanced opener setup", kind = "action"},
@@ -3533,6 +4259,13 @@ S.GetFeatures = function()
             })[gate.reason]
             if issue then feature.description = issue end
         end
+        if definition.id == "auto-rebirth" and feature.enabled and Recovery.status then
+            feature.description = Recovery.status.message
+        end
+        if definition.id == "auto-raid" then feature.description = Raid.description() or feature.description end
+        if Raid.busy and feature.enabled and (definition.id == "auto-farm" or definition.id == "auto-rebirth") then
+            feature.description = "Tạm nghỉ trong Raid"
+        end
         if definition.id == "cycle-open-mode" then feature.label = "Opener event: " .. S.OpenMode end
         if definition.id == "cycle-click-mode" then feature.label = "Action event: " .. S.Mode end
         table.insert(result, feature)
@@ -3547,14 +4280,16 @@ S.SetFeature = function(id, value)
     if not S.Running then return false, "Module has stopped." end
     if tools.Owns(id) then return tools.SetFeature(id, value) end
     if type(value) ~= "boolean" then return false, "Feature value must be a boolean." end
-    if id ~= "auto-rebirth" and id ~= "auto-open-three" and id ~= "auto-farm" then
+    if id ~= "auto-rebirth" and id ~= "auto-open-three" and id ~= "auto-farm" and id ~= "auto-raid" then
         return false, "Unknown toggle: " .. safeText(id)
     end
     if value then
         local available, reason = featureAvailability(id)
         if not available then return false, reason end
     end
-    if id == "auto-farm" then
+    if id == "auto-raid" then
+        if not Raid.set(value) then return false, Raid.releaseError end
+    elseif id == "auto-farm" then
         Farm.set(value)
         logEvent("toggle.farm", {enabled = S.AutoFarm})
     elseif id == "auto-open-three" then
@@ -3569,7 +4304,7 @@ S.SetFeature = function(id, value)
             return beginGuidance("auto-rebirth-requested", false)
         end
         if not value and S.Guidance then S.CancelGuidance("auto-rebirth-disabled") end
-        if not value then disconnectReset() end
+        if not value then Recovery.cancel() end
         if value and not S.AutoRebirth then
             S.RebirthPace = {resets = 0}
             S.BadgeUsed, S.OpenSnapshot, S.RebirthGate, S.KnownRequirement = nil, nil, nil, nil
@@ -3637,8 +4372,9 @@ end
 
 S.StopAll = function()
     if not S.Running then return false, "Module has stopped." end
-    disconnectReset()
+    Recovery.cancel()
     S.AutoRebirth, S.AutoOpenThree, S.AutoOpen3 = false, false, false
+    local raidReleased = Raid.stop("stop-all")
     if not HUB_TOOLS then tools.StopAll() end
     Farm.set(false)
     S.CancelGuidance("stop-all")
@@ -3651,6 +4387,7 @@ S.StopAll = function()
     report("Da dung tat ca tinh nang. Co the bat lai trong bang dieu khien.")
     refresh()
     logEvent("automation.stop_all", {heldInput = tools.Held})
+    if not raidReleased then return false, Raid.releaseError end
     if tools.Held then return false, "Automation stopped, but the executor did not release held input." end
     return true
 end
@@ -3667,12 +4404,13 @@ end
 
 S.GetDiagnostics = function()
     local state = not S.Running and "stopped" or S.Learning and "selecting" or S.Observation and "observing"
-        or (S.AutoRebirth or tools.AntiAFK or S.AutoOpenThree or S.AutoFarm) and "active" or S.LearnedProfile and "learned"
+        or (S.AutoRebirth or tools.AntiAFK or S.AutoOpenThree or S.AutoFarm or S.AutoRaid) and "active" or S.LearnedProfile and "learned"
         or tools.RecordEvents and "waiting" or "disabled"
     return {
         status = state,
         detail = (S.ObserverReason or "") .. "\n" .. (S.StatusText or "") .. "\nEgg: " .. S.EggStatus,
         metrics = {
+            {label = "Auto Raid", value = Raid.summary()},
             {label = "Auto Farm", value = S.FarmState .. " · " .. S.FarmRecoveries .. " lần về Home"},
             {label = "Observer", value = S.ObserverState},
             {label = "Onboarding", value = S.Guidance and S.Guidance.Step or "Inactive"},
@@ -3695,23 +4433,25 @@ task.spawn(function()
     while S.Running do
         local guidancePending = S.Guidance and not S.Guidance.Enabled
         local delay = 0.25
-        if S.AutoRebirth and not S.FarmBusy and not S.Learning and not S.Observation and not guidancePending then
+        if S.AutoRebirth and not Raid.busy and not S.FarmBusy and not S.Learning and not S.Observation and not guidancePending then
             local epoch = S.Epoch
             local ok, result = pcall(tickRebirth, epoch)
-            disconnectReset()
+            if not Recovery.pending then disconnectReset() end
             S.RebirthBusy = false
             if ok then
                 delay = result or CONFIG.RebirthRescan
+                if not Recovery.retryAt then Recovery.backoff = nil end
             elseif rebirthActive(epoch) then
-                local err = result
-                S.AutoRebirth = false
-                S.LastError = safeText(err)
+                S.LastError = safeText(result)
                 logEvent("automation.error", {error = S.LastError})
-                logEvent("toggle.rebirth", {enabled = false, reason = "error"})
-                report("Da tam dung: " .. tostring(err):sub(1, 120))
-                warn("[Samurai Rebirth] " .. tostring(err))
-                refresh()
+                Recovery.backoff = math.min(CONFIG.MaxBackoff, Recovery.backoff and Recovery.backoff * 2 or CONFIG.ErrorBackoff)
+                local reason = Recovery.opening and "opener-error" or "rebirth-error"
+                local message = Recovery.pending and "Lỗi xử lý. Đang chờ xác nhận từ game."
+                    or "Lỗi xử lý. Kiểm tra lại sau " .. Recovery.backoff .. " giây."
+                Recovery.wait(reason, message, Recovery.backoff)
+                warn("[Samurai Rebirth] " .. tostring(result))
             end
+            Recovery.opening = nil
         end
         task.wait(math.max(0.05, delay))
     end
@@ -3721,7 +4461,7 @@ end)
 -- their own dispatch deadline without accelerating Rebirth or overlapping eggs.
 task.spawn(function()
     while S.Running do
-        if S.AutoOpenThree and not S.FarmBusy and not S.Learning and not S.Observation and not (S.Guidance and not S.Guidance.Enabled) then
+        if S.AutoOpenThree and not Raid.busy and not S.FarmBusy and not S.Learning and not S.Observation and not (S.Guidance and not S.Guidance.Enabled) then
             local ok, err = pcall(tickEgg)
             if not ok and S.Running then
                 S.LastError = safeText(err)
