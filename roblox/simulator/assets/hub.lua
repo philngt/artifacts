@@ -1,6 +1,6 @@
 -- Generated Roblox Hub; modules are pinned and bundled locally.
-local HUB_VERSION = "v2.6.1"
-local HUB_CATALOG = {{["name"] = "+1 Samurai Adventure", ["placeIds"] = {120076752101491}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "executor", ["guiName"] = "__SAMURAI_AFK_REBIRTH_V1", ["hideMethod"] = "CancelSelection", ["key"] = "__SAMURAI_AFK_REBIRTH_V1", ["logMethod"] = "ExportLogs", ["preserveFields"] = {"OpenPath", "LearnedProfile"}, ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "89b7e8d619e8ab388eb1b6185dea111cf23169c2d73fb188efb0b023b53992b5", ["sharedVersion"] = "v1.2.0", ["slug"] = "one-plus-samurai-adventure", ["sourcePath"] = "games/one-plus-samurai-adventure/versions/v1.8.1/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v1.8.1"}, {["name"] = "Steal a Superpower!", ["placeIds"] = {74183246285569}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "global", ["guiName"] = "SASPSelfContainedHub", ["key"] = "SASPHubState", ["logMethod"] = "ExportLogs", ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "d36bc830905101f0fa753e50ed77a3f87a357d824071078126d04128865ff545", ["slug"] = "steal-a-superpower", ["sourcePath"] = "games/steal-a-superpower/versions/v0.2.0/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v0.2.0"}}
+local HUB_VERSION = "v2.6.2"
+local HUB_CATALOG = {{["name"] = "+1 Samurai Adventure", ["placeIds"] = {120076752101491}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "executor", ["guiName"] = "__SAMURAI_AFK_REBIRTH_V1", ["hideMethod"] = "CancelSelection", ["key"] = "__SAMURAI_AFK_REBIRTH_V1", ["logMethod"] = "ExportLogs", ["preserveFields"] = {"OpenPath", "LearnedProfile"}, ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "08e66871c5c1f4b86272ef69a4dfc8c3178e2ae36b0955e0942345b4cec5e23f", ["sharedVersion"] = "v1.2.0", ["slug"] = "one-plus-samurai-adventure", ["sourcePath"] = "games/one-plus-samurai-adventure/versions/v1.8.2/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v1.8.2"}, {["name"] = "Steal a Superpower!", ["placeIds"] = {74183246285569}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "global", ["guiName"] = "SASPSelfContainedHub", ["key"] = "SASPHubState", ["logMethod"] = "ExportLogs", ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "d36bc830905101f0fa753e50ed77a3f87a357d824071078126d04128865ff545", ["slug"] = "steal-a-superpower", ["sourcePath"] = "games/steal-a-superpower/versions/v0.2.0/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v0.2.0"}}
 local HUB_MODULES = {}
 -- Hub shared tools v1.2.0. The packager embeds this factory once.
 -- All delivery is opt-in. Only the Telegram transport can read credentials.
@@ -785,13 +785,13 @@ end
 local HUB_TOOLS
 
 HUB_MODULES["one-plus-samurai-adventure"] = function(HUB_TOOLS)
--- +1 Samurai Adventure | Rebirth, Anti-AFK, Open 3, Auto Farm and Auto Raid | v1.8.1
+-- +1 Samurai Adventure | Rebirth, Anti-AFK, Open 3, Auto Farm and Auto Raid | v1.8.2
 -- Game: https://www.roblox.com/games/120076752101491
 -- Build the standalone module with tools/release.py to include the shared factory.
 -- The hub passes its own instance. Telegram delivery requires explicit opt-in.
 --
 -- HOW TO USE
--- Run through Roblox Hub v2.6.1 for all shared controls. Automation starts
+-- Run through Roblox Hub v2.6.2 for all shared controls. Automation starts
 -- OFF; Record events starts ON and observes only natural mouse/touch gestures.
 -- The embedded hub offers guided setup and compacts its board while the user
 -- touches the real game icon. Natural learning and explicit manual selection
@@ -809,8 +809,8 @@ HUB_MODULES["one-plus-samurai-adventure"] = function(HUB_TOOLS)
 -- the transition. It selects a binding without claiming that its callback works.
 -- Enable Auto Rebirth/Anti-AFK as wanted. Auto Open 3 requires a visible enabled
 -- exact Open 3 button inside an egg popup and attempts at least 1.5 seconds apart.
--- Auto Raid only takes over after manual entry. The initial world heading
--- is per round. A result can authorize a single Retry, never a Leave.
+-- Auto Raid waits for a stable spawn after manual entry and each Retry.
+-- Keep that round's heading and ease into a slow walk. The user starts the first round.
 -- Auto Farm watches Auto Fight ON for 60s without map progress. Only a new
 -- World Boss invitation can start recovery. An unreadable step times out.
 -- The native panel keeps the existing AFK/Rebirth/manual-picker controls; the
@@ -877,7 +877,7 @@ local S = {
     OpenInput = nil, OpenNext = "Activated", OpenFailures = 0,
     Learning = false, LearnConnections = {}, LearnEpoch = 0,
     Pick = nil, PickGesture = nil,
-    Epoch = 0, Version = "1.8.1", Embedded = false,
+    Epoch = 0, Version = "1.8.2", Embedded = false,
     ObserverEpoch = 0, ObserverState = "waiting", ObserverReason = "Click the normal Rebirth icon once to learn it.",
     Observation = nil,
     LearnedProfile = rememberedProfile, ObserverCallbacks = setmetatable({}, {__mode = "k"}),
@@ -1081,7 +1081,7 @@ S.Collapsed = false
 make("UICorner", panel, {CornerRadius = UDim.new(0, 10)})
 local title = make("TextLabel", panel, {
     Size = UDim2.new(1, -44, 0, 32), Position = UDim2.fromOffset(8, 0),
-    Text = "SAMURAI v1.8.1 | Auto Rebirth", Active = true,
+    Text = "SAMURAI v1.8.2 | Auto Rebirth", Active = true,
     BackgroundTransparency = 1, TextColor3 = Color3.new(1, 1, 1),
     Font = Enum.Font.GothamBold, TextSize = 13,
     TextXAlignment = Enum.TextXAlignment.Left,
@@ -1143,7 +1143,7 @@ local function refresh()
     openEventButton.Text = "Mo: " .. S.OpenMode
     learnButton.Text = S.Learning and "Huy chon" or "Chon nut mo"
     pickerLayer.Visible = S.Learning and (S.Embedded or not S.Collapsed)
-    title.Text = S.Collapsed and "SAMURAI v1.8.1" or "SAMURAI v1.8.1 | Auto Rebirth"
+    title.Text = S.Collapsed and "SAMURAI v1.8.2" or "SAMURAI v1.8.2 | Auto Rebirth"
     collapseButton.Text = S.Collapsed and "+" or "-"
     saveButton.BackgroundColor3 = S.Learning and S.Pick
         and Color3.fromRGB(45, 110, 77) or Color3.fromRGB(55, 66, 85)
@@ -3664,7 +3664,9 @@ end
 -- Auto Raid has no menu/tier/start action. Only the live Raid HUD starts a
 -- session, and only a result seen during that session can authorize Retry.
 do
-    local POLL, READY, RETRY_DELAY, TIMEOUT = 0.1, 0.20, 0.6, 15
+    local POLL, RETRY_DELAY, TIMEOUT = 0.1, 0.6, 15
+    local ENTRY_WAIT, STABLE_FOR, MIN_ALIGNMENT = 1, .45, math.cos(math.rad(4))
+    local RAMP_SECONDS, WALK_FRACTION, MAX_SPEED = 1, .25, 4
     local BINDING = KEY .. "_RaidForward"
     local run = game:GetService("RunService")
     local function fresh()
@@ -3864,6 +3866,7 @@ do
     end
     local function release()
         releaseTap()
+        r.motion = nil
         if r.bound then
             pcall(function() run:UnbindFromRenderStep(BINDING) end)
             r.bound = false
@@ -3900,19 +3903,41 @@ do
     local function fighting()
         if not S.Running or not S.AutoRaid or r.phase ~= "fighting" or not r.humanoid
             or not r.hud or not visible(r.hud) or r.character ~= player.Character
+            or not r.motion or r.motion.root.Parent ~= r.character
             or r.humanoid.Health <= 0 or interrupted() then return false end
         local panel, ambiguous = results()
         return not panel and not ambiguous
     end
     local function drive()
-        if fighting() then
-            r.humanoid:Move(r.heading, false)
-        elseif r.humanoid then
-            r.humanoid:Move(Vector3.new(0, 0, 0), false)
+        local motion = r.motion
+        local walk = r.humanoid and r.humanoid.WalkSpeed
+        if not fighting() or not walk or walk <= 0 then
+            if motion then
+                motion.started, motion.position, motion.excess, motion.speed = nil, nil, 0, 0
+            end
+            if r.humanoid then r.humanoid:Move(Vector3.new(0, 0, 0), false) end
+            return
         end
+        local now, position = os.clock(), motion.root.Position
+        motion.started = motion.started or now
+        local ramp = math.min(1, (now - motion.started) / RAMP_SECONDS)
+        local speed = math.min(walk * WALK_FRACTION, MAX_SPEED) * ramp
+        -- Some controllers amplify small inputs. If actual forward travel
+        -- exceeds the requested pace, coast until it catches up. Never bank
+        -- distance while blocked or count lateral pushes as forward travel.
+        if motion.position then
+            local offset = position - motion.position
+            local forward = offset.X * r.heading.X + offset.Z * r.heading.Z
+            local allowance = (now - motion.at) * speed
+            motion.excess = math.max(0, math.min(MAX_SPEED * 2, motion.excess + forward - allowance))
+        end
+        motion.at, motion.position = now, position
+        motion.speed = motion.excess > .25 and 0 or speed
+        r.humanoid:Move(r.heading * (motion.speed / walk), false)
     end
-    local function startMoving(model, humanoid)
+    local function startMoving(model, root, humanoid)
         r.character, r.humanoid = model, humanoid
+        r.motion = {root = root, started = os.clock(), excess = 0, speed = 0}
         if run and type(run.BindToRenderStep) == "function" then
             local owner = r
             -- Run after the default character input, without changing the camera.
@@ -3971,17 +3996,40 @@ do
         end)
     end
     local function enter(now, button)
-        local model, root, humanoid = character()
-        if not model then r.spawn = nil; return end
-        if r.spawn ~= model or not r.heading then
-            r.heading, r.spawn, r.readyAt = heading(root), model, now + READY
+        -- The lobby and Raid HUD may overlap while Start is loading.
+        if path(playerGui, "SamuraiRaidLobby", "Scene", "Body", "Panel", "Content", "Foot", "Start", "Reach") then
+            r.spawn = nil
+            return
         end
-        if not r.heading or now < r.readyAt then return end
+        local model, root, humanoid = character()
+        local facing = root and heading(root)
+        if not facing or interrupted() then r.spawn = nil; return end
+        -- The Raid HUD can appear before the same character is moved and
+        -- turned from its lobby pose. Wait for the final pose before any
+        -- attack or movement can rotate the character.
+        local sample = r.spawn
+        if not sample or sample.root ~= root or sample.model ~= model or sample.humanoid ~= humanoid
+            or sample.hud ~= button or now - sample.last > .5 then
+            r.spawn = {model = model, root = root, humanoid = humanoid, hud = button,
+                started = now, stable = now, last = now, direction = facing, position = root.Position,
+                changes = 0}
+            return
+        end
+        sample.last = now
+        local alignment = sample.direction.X * facing.X + sample.direction.Z * facing.Z
+        if alignment < MIN_ALIGNMENT or (root.Position - sample.position).Magnitude > 2 then
+            sample.stable, sample.direction, sample.position = now, facing, root.Position
+            sample.changes = sample.changes + 1
+            return
+        end
+        if now - sample.started < ENTRY_WAIT or now - sample.stable < STABLE_FOR then return end
+        r.heading = facing
+        r.entrySeconds, r.poseChanges = math.floor((now - sample.started) * 100 + .5) / 100, sample.changes
         r.round = r.round + 1
         r.nextAttack, r.nextSkill = now, now
         r.hud, r.candidate, r.spawn, r.missingAt = button, nil, nil, nil
         state("fighting", "raid-hud")
-        startMoving(model, humanoid)
+        startMoving(model, root, humanoid)
     end
     local function tick()
         local now = os.clock()
@@ -4031,7 +4079,7 @@ do
             if button then enter(now, button) else r.spawn = nil end
             return
         end
-        local model, _, humanoid = character()
+        local model, root, humanoid = character()
         if not model or not button then
             release()
             r.missingAt = r.missingAt or now
@@ -4039,9 +4087,9 @@ do
             return
         end
         r.missingAt, r.hud = nil, button
-        if r.humanoid ~= humanoid then
+        if r.humanoid ~= humanoid or not r.motion or r.motion.root ~= root then
             release()
-            startMoving(model, humanoid) -- a new character during a wave keeps this round's heading
+            startMoving(model, root, humanoid) -- a new character during a wave keeps this round's heading
         end
         if r.skillPending and now - r.skillPending > TIMEOUT then Raid.stop("skill-timeout"); return end
         combat(now)
@@ -4072,7 +4120,8 @@ do
 
     function Raid.description()
         if r.down then return Raid.releaseError end
-        if r.phase == "waiting" or r.phase == "entering" then return "Waiting for Raid · Bạn tự chọn độ khó và vào trận." end
+        if r.phase == "waiting" then return "Waiting for Raid · Bạn tự chọn độ khó và vào trận." end
+        if r.phase == "entering" or r.spawn then return "Đang chờ hướng xuất phát ổn định." end
         if r.phase == "fighting" then
             local issue = r.attackStatus == "blocked" and " · Cần vùng trống" or
                 r.attackStatus == "unavailable" and " · Không gửi được chạm" or ""
@@ -4091,6 +4140,8 @@ do
     end
     function Raid.report()
         return {phase = r.phase, round = r.round, completed = r.completed, reason = r.reason,
+            entrySeconds = r.entrySeconds, poseChanges = r.poseChanges,
+            targetSpeed = r.motion and math.floor(r.motion.speed * 100 + .5) / 100 or 0,
             retries = r.retries, attacks = r.attacks, skills = r.skills,
             attackStatus = r.attackStatus, skillStatus = r.skillStatus, held = r.down ~= nil,
             seconds = r.started and math.floor((r.ended or os.clock()) - r.started) or 0}
@@ -5096,7 +5147,7 @@ print('[SASP Hub] Loaded. No external script downloads. All toggles OFF by defau
 
 end
 
--- Roblox Hub runtime v2.6.1. Build with tools/release.py package-hub.
+-- Roblox Hub runtime v2.6.2. Build with tools/release.py package-hub.
 -- HUB_VERSION, HUB_CATALOG and HUB_MODULES are injected at build time.
 -- All modules are local. Only explicit Telegram delivery uses outbound HTTP.
 
