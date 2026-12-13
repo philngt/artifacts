@@ -1,6 +1,6 @@
 -- Generated Roblox Hub; modules are pinned and bundled locally.
-local HUB_VERSION = "v2.6.5"
-local HUB_CATALOG = {{["name"] = "+1 Samurai Adventure", ["placeIds"] = {120076752101491}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "executor", ["guiName"] = "__SAMURAI_AFK_REBIRTH_V1", ["hideMethod"] = "CancelSelection", ["key"] = "__SAMURAI_AFK_REBIRTH_V1", ["logMethod"] = "ExportLogs", ["preserveFields"] = {"OpenPath", "LearnedProfile"}, ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "e620908fd3059f0f7678908040a30b0a6b87ab20b0f4110adb26f6c6796908ea", ["sharedVersion"] = "v1.2.0", ["slug"] = "one-plus-samurai-adventure", ["sourcePath"] = "games/one-plus-samurai-adventure/versions/v1.8.5/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v1.8.5"}, {["name"] = "Steal a Superpower!", ["placeIds"] = {74183246285569}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "global", ["guiName"] = "SASPSelfContainedHub", ["key"] = "SASPHubState", ["logMethod"] = "ExportLogs", ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "d36bc830905101f0fa753e50ed77a3f87a357d824071078126d04128865ff545", ["slug"] = "steal-a-superpower", ["sourcePath"] = "games/steal-a-superpower/versions/v0.2.0/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v0.2.0"}}
+local HUB_VERSION = "v2.6.6"
+local HUB_CATALOG = {{["name"] = "+1 Samurai Adventure", ["placeIds"] = {120076752101491}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "executor", ["guiName"] = "__SAMURAI_AFK_REBIRTH_V1", ["hideMethod"] = "CancelSelection", ["key"] = "__SAMURAI_AFK_REBIRTH_V1", ["logMethod"] = "ExportLogs", ["preserveFields"] = {"OpenPath", "LearnedProfile"}, ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "ed5d7ae3218af7de6ff1c602d3875736521a2f866e52c22ebec4046250afe394", ["sharedVersion"] = "v1.2.0", ["slug"] = "one-plus-samurai-adventure", ["sourcePath"] = "games/one-plus-samurai-adventure/versions/v1.8.6/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v1.8.6"}, {["name"] = "Steal a Superpower!", ["placeIds"] = {74183246285569}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "global", ["guiName"] = "SASPSelfContainedHub", ["key"] = "SASPHubState", ["logMethod"] = "ExportLogs", ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "d36bc830905101f0fa753e50ed77a3f87a357d824071078126d04128865ff545", ["slug"] = "steal-a-superpower", ["sourcePath"] = "games/steal-a-superpower/versions/v0.2.0/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v0.2.0"}}
 local HUB_MODULES = {}
 -- Hub shared tools v1.2.0. The packager embeds this factory once.
 -- All delivery is opt-in. Only the Telegram transport can read credentials.
@@ -785,13 +785,13 @@ end
 local HUB_TOOLS
 
 HUB_MODULES["one-plus-samurai-adventure"] = function(HUB_TOOLS)
--- +1 Samurai Adventure | Rebirth, Anti-AFK, Open 3, Auto Farm and Auto Raid | v1.8.5
+-- +1 Samurai Adventure | Rebirth, Anti-AFK, Open 3, Auto Farm and Auto Raid | v1.8.6
 -- Game: https://www.roblox.com/games/120076752101491
 -- Build the standalone module with tools/release.py to include the shared factory.
 -- The hub passes its own instance. Telegram delivery requires explicit opt-in.
 --
 -- HOW TO USE
--- Run through Roblox Hub v2.6.5 for all shared controls. Automation starts
+-- Run through Roblox Hub v2.6.6 for all shared controls. Automation starts
 -- OFF; Record events starts ON and observes only natural mouse/touch gestures.
 -- The embedded hub offers guided setup and compacts its board while the user
 -- touches the real game icon. Natural learning and explicit manual selection
@@ -801,6 +801,8 @@ HUB_MODULES["one-plus-samurai-adventure"] = function(HUB_TOOLS)
 -- Only its visible numeric gauge can authorize a free confirmation.
 -- Retry a missed free confirmation only if the same open gauge exceeds
 -- the level at the latest dispatch. Growth never counts as a reset.
+-- Auto mode tries another available event or a hit-tested click on the
+-- same free button. Never send a second action in the same attempt.
 -- Remember Auto Fight for this cycle only; restore it after a level reset.
 -- For an unknown icon, click the game's real Rebirth menu normally once while
 -- its popup is closed. A unique visible popup with a readable Level bar teaches
@@ -877,7 +879,7 @@ local S = {
     OpenInput = nil, OpenNext = "Activated", OpenFailures = 0,
     Learning = false, LearnConnections = {}, LearnEpoch = 0,
     Pick = nil, PickGesture = nil,
-    Epoch = 0, Version = "1.8.5", Embedded = false,
+    Epoch = 0, Version = "1.8.6", Embedded = false,
     ObserverEpoch = 0, ObserverState = "waiting", ObserverReason = "Click the normal Rebirth icon once to learn it.",
     Observation = nil,
     LearnedProfile = rememberedProfile, ObserverCallbacks = setmetatable({}, {__mode = "k"}),
@@ -1017,6 +1019,7 @@ end
 -- Only explicit cancellation may discard a pending confirmation.
 function Recovery.cancel()
     disconnectReset()
+    if Recovery.down then Recovery.releaseInput() end
     Recovery.pending, Recovery.status, Recovery.retryAt = nil, nil, nil
     Recovery.backoff, Recovery.opening, S.OpenSnapshot = nil, nil, nil
 end
@@ -1081,7 +1084,7 @@ S.Collapsed = false
 make("UICorner", panel, {CornerRadius = UDim.new(0, 10)})
 local title = make("TextLabel", panel, {
     Size = UDim2.new(1, -44, 0, 32), Position = UDim2.fromOffset(8, 0),
-    Text = "SAMURAI v1.8.5 | Auto Rebirth", Active = true,
+    Text = "SAMURAI v1.8.6 | Auto Rebirth", Active = true,
     BackgroundTransparency = 1, TextColor3 = Color3.new(1, 1, 1),
     Font = Enum.Font.GothamBold, TextSize = 13,
     TextXAlignment = Enum.TextXAlignment.Left,
@@ -1143,7 +1146,7 @@ local function refresh()
     openEventButton.Text = "Mo: " .. S.OpenMode
     learnButton.Text = S.Learning and "Huy chon" or "Chon nut mo"
     pickerLayer.Visible = S.Learning and (S.Embedded or not S.Collapsed)
-    title.Text = S.Collapsed and "SAMURAI v1.8.5" or "SAMURAI v1.8.5 | Auto Rebirth"
+    title.Text = S.Collapsed and "SAMURAI v1.8.6" or "SAMURAI v1.8.6 | Auto Rebirth"
     collapseButton.Text = S.Collapsed and "+" or "-"
     saveButton.BackgroundColor3 = S.Learning and S.Pick
         and Color3.fromRGB(45, 110, 77) or Color3.fromRGB(55, 66, 85)
@@ -2633,6 +2636,8 @@ local function afterRebirth(epoch, pending)
     local before = pending.before
     S.RebirthBusy = true
     while rebirthActive(epoch) and Recovery.pending == pending do
+        -- Finish an interrupted release even when the level is stationary.
+        if Recovery.down and not Recovery.releaseInput() then return 0.25 end
         local now = os.clock()
         if not pending.resetAt then
             local reset = pending.readReset(epoch)
@@ -2724,13 +2729,92 @@ local function confirmationTarget(r)
     if enabledButton(reach) then return reach end
 end
 
--- Every send uses the same guarded action. Latch its baseline before a
--- callback can yield and arm retries only after it returns normally.
+-- A callback can return without activating the game UI. For a retry, use
+-- the exact button's current layout and verify what would receive the click.
+-- Never follow the opener binding, click a child, or reuse old coordinates.
+function Recovery.tapPlan(r, button, previous)
+    if r.Scope ~= resolvePath(POPUP_CONTENT) or (r.Reach and r.Reach ~= button) then
+        return nil, "ambiguous-target"
+    end
+    local service, camera = game:GetService("GuiService"), workspace.CurrentCamera
+    if not camera or service.MenuIsOpen or UIS:GetFocusedTextBox() or tools.Held or Recovery.down then
+        return nil, "input-busy"
+    end
+    local pos, size, inset = button.AbsolutePosition, button.AbsoluteSize, service:GetGuiInset()
+    local point = Vector2.new(math.floor(pos.X + size.X / 2 + inset.X), math.floor(pos.Y + size.Y / 2 + inset.Y))
+    if size.X <= 0 or size.Y <= 0 or point.X < 0 or point.Y < 0
+        or point.X >= camera.ViewportSize.X or point.Y >= camera.ViewportSize.Y then
+        return nil, "off-screen"
+    end
+    local hit, reason = passiveCandidate({Position = point})
+    if hit ~= button then return nil, reason or "different-hit" end
+    local ok, user = pcall(function()
+        local vu = game:GetService("VirtualUser")
+        if type(vu.ClickButton1) == "function" then return vu end
+    end)
+    local click = ok and user and {event = "VirtualUser.ClickButton1", user = user,
+        point = point, camera = camera.CFrame}
+    if click and previous ~= click.event then return click end
+    local created, input = pcall(function() return UIS:CreateVirtualInput() end)
+    if created and input and type(input.SendMouseButton) == "function" then
+        return {event = "VirtualInput.SendMouseButton", input = input, point = point}
+    end
+    if click then return click end
+    return nil, "input-unavailable"
+end
+
+function Recovery.releaseInput()
+    local tap = Recovery.down
+    if not tap then return true end
+    for _ = 1, 2 do
+        local ok, result = pcall(function()
+            return tap.input:SendMouseButton(tap.point, Enum.UserInputType.MouseButton1, false, 0)
+        end)
+        if ok and result ~= false then Recovery.down = nil; return true end
+    end
+    return false
+end
+
+function Recovery.tap(tap)
+    if tap.user then
+        local ok, result = pcall(function() return tap.user:ClickButton1(tap.point, tap.camera) end)
+        return ok and result ~= false
+    end
+    Recovery.down = tap
+    local ok, result = pcall(function()
+        return tap.input:SendMouseButton(tap.point, Enum.UserInputType.MouseButton1, true, 0)
+    end)
+    return Recovery.releaseInput() and ok and result ~= false
+end
+
+-- Every send shares the reset watcher. Arm it before a callback or a
+-- simulated click can update the gauge, even during the same frame.
 function Recovery.submit(epoch, cycle, r, button, current, required, source, path)
     local attempt = {current = current, required = required, auto = cycle.before or "unknown", source = source,
         target = button == r.Reach and "Rebirth/Reach" or "Rebirth", event = S.Mode,
-        result = "dispatching", at = os.clock() - S.LogStarted, retryOf = cycle.id}
-    local sent, detail = press(button, S.Mode, S.LastInput, nil, epoch, "rebirth", nil, function(id, event)
+        result = "dispatching", at = os.clock() - S.LogStarted, retryOf = cycle.id, previousEvent = cycle.lastEvent}
+    local preferred, tap
+    if cycle.id and S.Mode == "Auto" then
+        preferred = cycle.lastCallback == "Activated" and "MouseButton1Click" or "Activated"
+        local inspected, handlers = pcall(callbacks, button[preferred])
+        local alternate = inspected and #handlers > 0 and (preferred ~= "Activated" or S.LastInput ~= nil)
+        attempt.alternateAvailable = alternate
+        -- Give both supported callbacks a chance before a native click.
+        -- If only one exists, try the click on the first eligible retry.
+        if cycle.callbacksSinceTap >= 2 or (cycle.callbacksSinceTap == 1 and not alternate) then
+            local ok, plan, reason = pcall(Recovery.tapPlan, r, button, cycle.lastTap)
+            if ok then tap = plan end
+            attempt.tapStatus = tap and "hit-verified" or reason or "input-check-failed"
+        end
+        if not alternate then preferred = cycle.lastCallback end
+    end
+    local function dispatched(id, event)
+        cycle.lastEvent = event
+        if tap then
+            cycle.lastTap, cycle.callbacksSinceTap = event, 0
+        else
+            cycle.lastCallback, cycle.callbacksSinceTap = event, (cycle.callbacksSinceTap or 0) + 1
+        end
         cycle.sentAt = os.clock()
         S.NextRebirthAt = cycle.sentAt + CONFIG.RebirthMinGap
         S.Attempts = S.Attempts + 1
@@ -2744,7 +2828,27 @@ function Recovery.submit(epoch, cycle, r, button, current, required, source, pat
         cycle.readReset = watchReset(epoch, path, r.Bar, current, required, cycle.hudLevel, cycle)
         attempt.attempt, attempt.dispatchId, attempt.event, attempt.result = S.Attempts, id, event, "waiting-reset"
         interaction("rebirth.attempt", attempt)
-    end)
+    end
+    local sent, detail
+    if tap then
+        if not rebirthActive(epoch) or Recovery.pending ~= cycle or not enabledButton(button)
+            or cycle.readReset(epoch) then return end
+        S.DispatchSerial = S.DispatchSerial + 1
+        dispatched(S.DispatchSerial, tap.event)
+        S.DispatchUntil = os.clock() + CONFIG.OpenWait
+        S.DispatchDepth = S.DispatchDepth + 1
+        local accepted = Recovery.tap(tap)
+        S.DispatchDepth = math.max(0, S.DispatchDepth - 1)
+        -- Even an input error can follow a delivered click. Keep watching
+        -- for a reset and never fall through to a callback in this attempt.
+        if not accepted then
+            attempt.tapStatus = Recovery.down and "release-failed" or "input-error"
+            interaction("rebirth.input_error", {attempt = cycle.id, event = tap.event, reason = attempt.tapStatus})
+        end
+        sent = true
+    else
+        sent, detail = press(button, S.Mode, S.LastInput, preferred, epoch, "rebirth", nil, dispatched)
+    end
     if not rebirthActive(epoch) then return end
     if not sent then
         if not cycle.id then
@@ -2770,6 +2874,11 @@ end
 function Recovery.recheck(epoch, cycle, now)
     local check = cycle.check
     if now < check.retryAt or not check.level or check.level <= check.sentLevel then return end
+    local pointer = S.LastInput and S.LastInput.UserInputState
+    if pointer and (pointer == Enum.UserInputState.Begin or pointer == Enum.UserInputState.Change) then
+        check.readyAt = nil
+        return
+    end
     local records = actionRecords(true)
     local r = records[1]
     local original = check.record
@@ -4394,6 +4503,10 @@ S.GetFeatures = function()
         if definition.id == "auto-rebirth" and feature.enabled and Recovery.status then
             feature.description = Recovery.status.message
         end
+        if definition.id == "auto-rebirth" and feature.enabled and Recovery.pending
+            and not Recovery.pending.resetAt and S.RebirthAttempt and S.RebirthAttempt.tapStatus == "own-ui" then
+            feature.description = "Hub đang che nút Rebirth. Thu gọn Hub để thử lại."
+        end
         if definition.id == "auto-raid" then feature.description = Raid.description() or feature.description end
         if Raid.busy and feature.enabled and (definition.id == "auto-farm" or definition.id == "auto-rebirth") then
             feature.description = "Tạm nghỉ trong Raid"
@@ -5152,7 +5265,7 @@ print('[SASP Hub] Loaded. No external script downloads. All toggles OFF by defau
 
 end
 
--- Roblox Hub runtime v2.6.5. Build with tools/release.py package-hub.
+-- Roblox Hub runtime v2.6.6. Build with tools/release.py package-hub.
 -- HUB_VERSION, HUB_CATALOG and HUB_MODULES are injected at build time.
 -- All modules are local. Only explicit Telegram delivery uses outbound HTTP.
 
