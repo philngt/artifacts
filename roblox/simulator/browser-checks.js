@@ -88,7 +88,7 @@ async function loaded(session, slug) {
 }
 
 const SHARED_IDS = ['anti-afk', 'telegram-settings', 'telegram-events', 'record-events',
-  'copy-event-report', 'telegram-report', 'clear-event-log', 'auto-relocate'];
+  'copy-event-report', 'telegram-report', 'clear-event-log', 'auto-relocate', 'force-landscape'];
 
 function sharedDefaults(state) {
   const {features, shared} = state.hub;
@@ -100,6 +100,9 @@ function sharedDefaults(state) {
   const relocate = feature(state, 'auto-relocate');
   requireThat(relocate.kind === 'toggle' && relocate.enabled === false,
     'Auto Relocate should start OFF in every place');
+  const landscape = feature(state, 'force-landscape');
+  requireThat(landscape.kind === 'toggle' && landscape.available && !landscape.enabled && !shared.forceLandscape,
+    'Force Landscape should start OFF in every place');
   const report = feature(state, 'telegram-report');
   requireThat(sharedIds.indexOf('telegram-report') === sharedIds.indexOf('copy-event-report') + 1
     && report.kind === 'action' && report.available === false,
@@ -124,6 +127,17 @@ async function sharedTools(session) {
   state = await clickNamed(session, 'AutoHubTab_shared');
   requireThat(state.hub.tab === 'shared' && visibleFeatures(state).every(id => SHARED_IDS.includes(id)),
     'The shared tab included a game-specific control');
+  const {viewport} = state;
+  await search(session, 'force-landscape');
+  state = await clickNamed(session, 'AutoHubFeature_force-landscape');
+  const orientation = state.hub.shared.landscape;
+  requireThat(orientation.enabled && orientation.requested === 'LandscapeRight'
+    && orientation.current === (viewport.width > viewport.height ? 'LandscapeRight' : 'Portrait')
+    && sameData(state.viewport, viewport), 'The requested orientation must be distinct from the fixed viewport');
+  state = await clickNamed(session, 'AutoHubFeature_force-landscape');
+  requireThat(!state.hub.shared.forceLandscape && state.hub.shared.landscape.requested === 'Sensor',
+    'Force Landscape did not restore the initial orientation preference');
+  await search(session, '');
   await clickNamed(session, 'AutoHubFavorite_anti-afk');
   state = await clickNamed(session, 'AutoHubTab_favorites');
   requireThat(sameData(visibleFeatures(state), ['anti-afk']), 'Cannot save a shared favorite');

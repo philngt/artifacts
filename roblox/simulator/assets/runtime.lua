@@ -362,6 +362,10 @@ function M.new(options)
     local executor,globals={},{}
     sim.executor,sim.globals=executor,globals
     local enum=setmetatable({},{__index=function(t,k)local values=setmetatable({},{__index=function(v,n)local e=k..'.'..n;rawset(v,n,e);return e end});rawset(t,k,values);return values end})
+    -- Let scripts request a rotation while keeping the fixture's actual
+    -- viewport fixed, as on a cloud device that ignores the preference.
+    pg.ScreenOrientation=enum.ScreenOrientation.Sensor
+    pg.CurrentScreenOrientation=sim.width>sim.height and enum.ScreenOrientation.LandscapeRight or enum.ScreenOrientation.Portrait
     local safeTable=shallow(table);safeTable.find=function(t,v)for i,x in ipairs(t)do if x==v then return i end end end;safeTable.clear=function(t)for k in pairs(t)do t[k]=nil end end
     local safeMath=shallow(math);safeMath.clamp=clamp
     local E={_G=globals,assert=assert,error=error,ipairs=ipairs,pairs=pairs,next=next,pcall=pcall,xpcall=xpcall,select=select,tonumber=tonumber,tostring=tostring,type=type,rawequal=rawequal,rawget=rawget,rawset=rawset,setmetatable=setmetatable,getmetatable=getmetatable,table=safeTable,string=shallow(string),math=safeMath,coroutine=shallow(coroutine),utf8=shallow(utf8)}
@@ -1145,6 +1149,10 @@ function M.new(options)
                 interactionEvents=events,recentEventCount=#events}
             if type(shared.RelocateReport)=='function' then
                 result.hub.shared.relocate=safeRecord(shared.RelocateReport())
+            end
+            if type(shared.LandscapeReport)=='function' then
+                result.hub.shared.forceLandscape=shared.ForceLandscape==true
+                result.hub.shared.landscape=safeRecord(shared.LandscapeReport())
             end
             if type(shared.Telegram)=='table' and type(shared.Telegram.Status)=='function'then
                 local ok,status=pcall(shared.Telegram.Status)
