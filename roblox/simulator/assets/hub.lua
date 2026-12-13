@@ -1,6 +1,6 @@
 -- Generated Roblox Hub; modules are pinned and bundled locally.
-local HUB_VERSION = "v2.6.0"
-local HUB_CATALOG = {{["name"] = "+1 Samurai Adventure", ["placeIds"] = {120076752101491}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "executor", ["guiName"] = "__SAMURAI_AFK_REBIRTH_V1", ["hideMethod"] = "CancelSelection", ["key"] = "__SAMURAI_AFK_REBIRTH_V1", ["logMethod"] = "ExportLogs", ["preserveFields"] = {"OpenPath", "LearnedProfile"}, ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "7008038f12a789c47d4dc694af80990fcac33f45a7cd0139167df0d1f99c926c", ["sharedVersion"] = "v1.2.0", ["slug"] = "one-plus-samurai-adventure", ["sourcePath"] = "games/one-plus-samurai-adventure/versions/v1.8.0/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v1.8.0"}, {["name"] = "Steal a Superpower!", ["placeIds"] = {74183246285569}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "global", ["guiName"] = "SASPSelfContainedHub", ["key"] = "SASPHubState", ["logMethod"] = "ExportLogs", ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "d36bc830905101f0fa753e50ed77a3f87a357d824071078126d04128865ff545", ["slug"] = "steal-a-superpower", ["sourcePath"] = "games/steal-a-superpower/versions/v0.2.0/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v0.2.0"}}
+local HUB_VERSION = "v2.6.1"
+local HUB_CATALOG = {{["name"] = "+1 Samurai Adventure", ["placeIds"] = {120076752101491}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "executor", ["guiName"] = "__SAMURAI_AFK_REBIRTH_V1", ["hideMethod"] = "CancelSelection", ["key"] = "__SAMURAI_AFK_REBIRTH_V1", ["logMethod"] = "ExportLogs", ["preserveFields"] = {"OpenPath", "LearnedProfile"}, ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "89b7e8d619e8ab388eb1b6185dea111cf23169c2d73fb188efb0b023b53992b5", ["sharedVersion"] = "v1.2.0", ["slug"] = "one-plus-samurai-adventure", ["sourcePath"] = "games/one-plus-samurai-adventure/versions/v1.8.1/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v1.8.1"}, {["name"] = "Steal a Superpower!", ["placeIds"] = {74183246285569}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "global", ["guiName"] = "SASPSelfContainedHub", ["key"] = "SASPHubState", ["logMethod"] = "ExportLogs", ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "d36bc830905101f0fa753e50ed77a3f87a357d824071078126d04128865ff545", ["slug"] = "steal-a-superpower", ["sourcePath"] = "games/steal-a-superpower/versions/v0.2.0/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v0.2.0"}}
 local HUB_MODULES = {}
 -- Hub shared tools v1.2.0. The packager embeds this factory once.
 -- All delivery is opt-in. Only the Telegram transport can read credentials.
@@ -785,13 +785,13 @@ end
 local HUB_TOOLS
 
 HUB_MODULES["one-plus-samurai-adventure"] = function(HUB_TOOLS)
--- +1 Samurai Adventure | Rebirth, Anti-AFK, Open 3, Auto Farm and Auto Raid | v1.8.0
+-- +1 Samurai Adventure | Rebirth, Anti-AFK, Open 3, Auto Farm and Auto Raid | v1.8.1
 -- Game: https://www.roblox.com/games/120076752101491
 -- Build the standalone module with tools/release.py to include the shared factory.
 -- The hub passes its own instance. Telegram delivery requires explicit opt-in.
 --
 -- HOW TO USE
--- Run through Roblox Hub v2.6.0 for all shared controls. Automation starts
+-- Run through Roblox Hub v2.6.1 for all shared controls. Automation starts
 -- OFF; Record events starts ON and observes only natural mouse/touch gestures.
 -- The embedded hub offers guided setup and compacts its board while the user
 -- touches the real game icon. Natural learning and explicit manual selection
@@ -799,6 +799,8 @@ HUB_MODULES["one-plus-samurai-adventure"] = function(HUB_TOOLS)
 -- Known Rebirth controls can be recognized from the existing popup structure.
 -- A full Rebirth badge and live HUD level can open a stale or lazy panel.
 -- Only its visible numeric gauge can authorize a free confirmation.
+-- A stalled free confirmation can be retried once on fresh evidence of
+-- continued progress in the original popup. Growth never counts as a reset.
 -- Remember Auto Fight for this cycle only; restore it after a level reset.
 -- For an unknown icon, click the game's real Rebirth menu normally once while
 -- its popup is closed. A unique visible popup with a readable Level bar teaches
@@ -875,7 +877,7 @@ local S = {
     OpenInput = nil, OpenNext = "Activated", OpenFailures = 0,
     Learning = false, LearnConnections = {}, LearnEpoch = 0,
     Pick = nil, PickGesture = nil,
-    Epoch = 0, Version = "1.8.0", Embedded = false,
+    Epoch = 0, Version = "1.8.1", Embedded = false,
     ObserverEpoch = 0, ObserverState = "waiting", ObserverReason = "Click the normal Rebirth icon once to learn it.",
     Observation = nil,
     LearnedProfile = rememberedProfile, ObserverCallbacks = setmetatable({}, {__mode = "k"}),
@@ -1079,7 +1081,7 @@ S.Collapsed = false
 make("UICorner", panel, {CornerRadius = UDim.new(0, 10)})
 local title = make("TextLabel", panel, {
     Size = UDim2.new(1, -44, 0, 32), Position = UDim2.fromOffset(8, 0),
-    Text = "SAMURAI v1.8.0 | Auto Rebirth", Active = true,
+    Text = "SAMURAI v1.8.1 | Auto Rebirth", Active = true,
     BackgroundTransparency = 1, TextColor3 = Color3.new(1, 1, 1),
     Font = Enum.Font.GothamBold, TextSize = 13,
     TextXAlignment = Enum.TextXAlignment.Left,
@@ -1141,7 +1143,7 @@ local function refresh()
     openEventButton.Text = "Mo: " .. S.OpenMode
     learnButton.Text = S.Learning and "Huy chon" or "Chon nut mo"
     pickerLayer.Visible = S.Learning and (S.Embedded or not S.Collapsed)
-    title.Text = S.Collapsed and "SAMURAI v1.8.0" or "SAMURAI v1.8.0 | Auto Rebirth"
+    title.Text = S.Collapsed and "SAMURAI v1.8.1" or "SAMURAI v1.8.1 | Auto Rebirth"
     collapseButton.Text = S.Collapsed and "+" or "-"
     saveButton.BackgroundColor3 = S.Learning and S.Pick
         and Color3.fromRGB(45, 110, 77) or Color3.fromRGB(55, 66, 85)
@@ -2542,10 +2544,21 @@ end
 -- The gauge can reset and level up again between two polls, even while the
 -- confirmation handler is yielding. Latch the first qualifying reading only.
 -- A callback return, a closed panel or a level increase is not a reset.
-local function watchReset(epoch, path, initialBar, current, previousRequired, previousHud)
+local function watchReset(epoch, path, initialBar, current, previousRequired, previousHud, cycle)
     local watched, hit, candidate
     local function sample(bar, source)
         local level, required = levels(bar)
+        -- The public menu may show the previous requirement. Track only the
+        -- actual gauge used to authorize the first free confirmation.
+        local check = cycle.check
+        if check then
+            if bar ~= initialBar or not level or required ~= previousRequired
+                or level < check.last or not visible(bar) then
+                cycle.check = nil
+            elseif level > check.last then
+                check.last, check.rises = level, check.rises + 1
+            end
+        end
         if not level then candidate = nil; return end
         local now = os.clock()
         S.LastLevel = {Current = level, Required = required, At = now - S.LogStarted}
@@ -2590,6 +2603,7 @@ local function watchReset(epoch, path, initialBar, current, previousRequired, pr
     bind(initialBar)
     return function(activeEpoch)
         local resumed = epoch ~= activeEpoch
+        if resumed then cycle.check = nil end
         epoch = activeEpoch
         if not hit then
             local bar = resolvePath(path)
@@ -2613,8 +2627,8 @@ local function watchReset(epoch, path, initialBar, current, previousRequired, pr
     end
 end
 
--- Retain a single in-flight cycle across pauses and errors. A timeout only
--- lowers the polling frequency. Between late polls other features can run.
+-- Retain a single in-flight cycle across pauses and errors. Between late
+-- polls other features can run. A timeout alone cannot trigger an action.
 local function afterRebirth(epoch, pending)
     local before = pending.before
     S.RebirthBusy = true
@@ -2624,7 +2638,7 @@ local function afterRebirth(epoch, pending)
             local reset = pending.readReset(epoch)
             if reset then
                 disconnectReset()
-                Recovery.status = nil
+                Recovery.status, pending.check = nil, nil
                 pending.resetAt, pending.deadline = now, now + CONFIG.FightWait
                 S.LastLevel = {Current = reset.after, Required = reset.required, At = reset.observedAt}
                 if S.RebirthAttempt then
@@ -2666,11 +2680,16 @@ local function afterRebirth(epoch, pending)
             end
         end
         if now >= pending.deadline then
+            if not pending.resetAt and pending.check and Recovery.recheck(epoch, pending, now) then
+                return 0.05
+            end
+            if not rebirthActive(epoch) or Recovery.pending ~= pending then return 0.25 end
             local reason = pending.resetAt and "auto-timeout" or "reset-timeout"
             if not Recovery.status or Recovery.status.reason ~= reason then
                 fightResult(before, pending.lastState, reason)
                 local message = pending.resetAt and "Đang chờ xác nhận Auto Fight sau Rebirth."
-                    or "Đang chờ Level đặt lại. Hub sẽ không bấm Rebirth lần nữa."
+                    or pending.retryOf and "Đã thử lại một lần. Chờ Level đặt lại, hãy kiểm tra popup."
+                    or "Đang chờ Level đặt lại và kiểm tra lại điều kiện Rebirth."
                 Recovery.wait(reason, message)
                 if not pending.warned then
                     pending.warned = true
@@ -2703,6 +2722,80 @@ local function confirmationTarget(r)
         end
     end
     if enabledButton(reach) then return reach end
+end
+
+-- Both sends use the same guarded action and latch the request before a
+-- callback can yield. The retry belongs to the original Auto Fight cycle.
+function Recovery.submit(epoch, cycle, r, button, current, required, source, path)
+    local attempt = {current = current, required = required, auto = cycle.before or "unknown", source = source,
+        target = button == r.Reach and "Rebirth/Reach" or "Rebirth", event = S.Mode,
+        result = "dispatching", at = os.clock() - S.LogStarted, retryOf = cycle.id}
+    local sent, detail = press(button, S.Mode, S.LastInput, nil, epoch, "rebirth", nil, function(id, event)
+        S.NextRebirthAt = os.clock() + CONFIG.RebirthMinGap
+        S.Attempts = S.Attempts + 1
+        cycle.retryOf, cycle.id = cycle.id, S.Attempts
+        cycle.deadline = os.clock() + CONFIG.RebirthWait
+        Recovery.pending, Recovery.status = cycle, nil
+        S.RebirthAttempt, S.RebirthFight = attempt, nil
+        -- A retry can start millions of levels above the first attempt.
+        -- Measure any subsequent drop against the most recent dispatch.
+        cycle.readReset = watchReset(epoch, path, r.Bar, current, required, cycle.hudLevel, cycle)
+        attempt.attempt, attempt.dispatchId, attempt.event, attempt.result = S.Attempts, id, event, "waiting-reset"
+        interaction("rebirth.attempt", attempt)
+    end)
+    if not rebirthActive(epoch) then return end
+    if not sent then
+        if not cycle.id then
+            S.RebirthAttempt = attempt
+            S.RebirthGate.reason, attempt.result, attempt.detail = "not-dispatched", "not-dispatched", detail
+        end
+        report(detail)
+        return
+    end
+    if Recovery.pending ~= cycle then return end
+    cycle.deadline = os.clock() + CONFIG.RebirthWait
+    if not cycle.retryOf then
+        -- Do not arm this if the first callback threw or was interrupted.
+        cycle.check = {record = r, button = button, path = path, initial = current,
+            required = required, last = current, rises = 0}
+        tools.Telegram.Notify("Đã bấm Rebirth ở Level " .. current .. ". Chưa xác nhận kết quả.")
+        report("Da bam Rebirth. Cho Level dat lai...")
+    else
+        report("Đã thử lại Rebirth một lần. Chờ Level đặt lại.")
+    end
+    return true
+end
+
+function Recovery.recheck(epoch, cycle, now)
+    local check = cycle.check
+    if check.rises < 2 or check.last - check.initial < check.required then return end
+    local records = actionRecords(true)
+    local r = records[1]
+    local original = check.record
+    if #records ~= 1 or r.Bar ~= original.Bar or r.Scope ~= original.Scope
+        or r.Button ~= original.Button or r.Reach ~= original.Reach
+        or resolvePath(check.path) ~= r.Bar or confirmationTarget(r) ~= check.button
+        or blockedButton(check.button) then
+        cycle.check = nil
+        return
+    end
+    local current, required = levels(r.Bar)
+    local reach = hudReach()
+    local percent, conflict = menuPercent(reach)
+    local level, ambiguous
+    if percent == 100 then level, ambiguous = liveHudLevel(reach) end
+    local fight = Farm.readFight()
+    if current ~= check.last or required ~= check.required or conflict or ambiguous
+        or (percent and percent ~= 100) or (level and level < required)
+        or (cycle.before and fight and fight ~= cycle.before) then
+        cycle.check = nil
+        return
+    end
+    -- Two separate, fully validated polls give delayed UI changes priority.
+    if not check.readyAt then check.readyAt = now + 1; return end
+    if now < check.readyAt or not rebirthActive(epoch) or Recovery.pending ~= cycle then return end
+    cycle.check = nil
+    return Recovery.submit(epoch, cycle, r, check.button, current, required, "stalled-popup", check.path)
 end
 
 local function tickRebirth(epoch)
@@ -2766,30 +2859,8 @@ local function tickRebirth(epoch)
     before = before or Farm.readFight()
     S.OpenSnapshot = nil
     if gate.percent == 100 and gate.hudLevel then S.BadgeUsed = {level = gate.hudLevel} end
-    local readReset = watchReset(epoch, path, r.Bar, current, required, gate.hudLevel)
-    local attempt = {current = current, required = required, auto = before or "unknown", source = gate.reason,
-        target = button == r.Reach and "Rebirth/Reach" or "Rebirth", event = S.Mode,
-        result = "dispatching", at = os.clock() - S.LogStarted}
-    S.RebirthAttempt = attempt
-    S.NextRebirthAt = os.clock() + CONFIG.RebirthMinGap
-    local cycle = {before = before, readReset = readReset}
-    local sent, detail = press(button, S.Mode, S.LastInput, nil, epoch, "rebirth", nil, function(id, event)
-        -- Fallback if the callback throws or a Raid interrupts this tick.
-        cycle.deadline = os.clock() + CONFIG.RebirthWait
-        Recovery.pending = cycle
-        S.Attempts = S.Attempts + 1
-        attempt.attempt, attempt.dispatchId, attempt.event, attempt.result = S.Attempts, id, event, "waiting-reset"
-        interaction("rebirth.attempt", attempt)
-    end)
-    if not rebirthActive(epoch) then return end
-    if not sent then
-        gate.reason, attempt.result, attempt.detail = "not-dispatched", "not-dispatched", detail
-        report(detail)
-        return
-    end
-    cycle.deadline = os.clock() + CONFIG.RebirthWait
-    tools.Telegram.Notify("Đã bấm Rebirth ở Level " .. current .. ". Chưa xác nhận kết quả.")
-    report("Da bam Rebirth. Cho Level dat lai...")
+    local cycle = {before = before, hudLevel = gate.hudLevel}
+    if not Recovery.submit(epoch, cycle, r, button, current, required, gate.reason, path) then return end
     return afterRebirth(epoch, cycle)
 end
 
@@ -5025,7 +5096,7 @@ print('[SASP Hub] Loaded. No external script downloads. All toggles OFF by defau
 
 end
 
--- Roblox Hub runtime v2.6.0. Build with tools/release.py package-hub.
+-- Roblox Hub runtime v2.6.1. Build with tools/release.py package-hub.
 -- HUB_VERSION, HUB_CATALOG and HUB_MODULES are injected at build time.
 -- All modules are local. Only explicit Telegram delivery uses outbound HTTP.
 
