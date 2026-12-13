@@ -87,8 +87,8 @@ async function loaded(session, slug) {
   return state;
 }
 
-const SHARED_IDS = ['anti-afk', 'record-events', 'copy-event-report', 'clear-event-log',
-  'telegram-settings', 'telegram-events'];
+const SHARED_IDS = ['anti-afk', 'telegram-settings', 'telegram-events', 'record-events',
+  'copy-event-report', 'telegram-report', 'clear-event-log'];
 
 function sharedDefaults(state) {
   const {features, shared} = state.hub;
@@ -96,6 +96,11 @@ function sharedDefaults(state) {
   requireThat(features.every(f => f.scope === (SHARED_IDS.includes(f.id) ? 'shared' : 'game')),
     'A feature has the wrong owner');
   requireThat(SHARED_IDS.every(id => feature(state, id).group === 'Dùng chung'), 'Shared tools are missing their group');
+  const sharedIds = features.filter(f => f.scope === 'shared').map(f => f.id);
+  const report = feature(state, 'telegram-report');
+  requireThat(sharedIds.indexOf('telegram-report') === sharedIds.indexOf('copy-event-report') + 1
+    && report.kind === 'action' && report.available === false,
+    'Expected a disabled Telegram report action after Copy event report before setup');
   requireThat(!shared.antiAfk && shared.recordEvents && !shared.telegram.enabled,
     'Only passive recording should start enabled');
   requireThat(state.hub.passiveCount === 1 && nodeNamed(state, 'AutoHubActiveCount').text.startsWith('0 '),
@@ -166,6 +171,9 @@ async function sharedTools(session) {
 async function sharedTelegram(session) {
   await loaded(session, 'one-plus-samurai-adventure');
   await clickNamed(session, 'AutoHubTab_shared');
+  await search(session, 'copy-event-report');
+  const copied = (await clickNamed(session, 'AutoHubFeature_copy-event-report')).clipboard;
+  requireThat(!JSON.parse(copied).state.telegram.configured, 'Expected a local report captured before Telegram setup');
   await search(session, 'telegram-settings');
   let state = await clickNamed(session, 'AutoHubFeature_telegram-settings');
   requireThat(state.hub.shared.telegram.demo && !state.nodes.some(n => n.isTextBox && n.name.startsWith('AutoHubTelegram')),
@@ -177,21 +185,29 @@ async function sharedTelegram(session) {
   requireThat(telegram.configured && telegram.sent === 1 && !telegram.enabled,
     'Demo test must run once without subscribing to events');
   await clickNamed(session, 'AutoHubTelegramClose');
+  state = await search(session, 'telegram-report');
+  requireThat(feature(state, 'telegram-report').available, 'Report requires more than saved settings');
+  await clickNamed(session, 'AutoHubFeature_telegram-report');
+  state = await session.command({action: 'advance', seconds: 2});
+  const sent = state.hub.shared.telegram;
+  requireThat(sent.sent === telegram.sent + 1 && sent.pending === 0 && sent.status.includes('JSON')
+    && !sent.enabled, 'One JSON file should be simulated with event notifications still OFF');
+  requireThat(state.clipboard === copied, 'Sending a report overwrote the local clipboard');
   await search(session, 'telegram-events');
   state = await clickNamed(session, 'AutoHubFeature_telegram-events');
   requireThat(state.hub.shared.telegram.enabled, 'Could not enable demo events');
   await search(session, 'anti-afk');
   await clickNamed(session, 'AutoHubFeature_anti-afk');
   state = await session.command({action: 'advance', seconds: 2});
-  requireThat(state.hub.shared.telegram.sent === 2, 'Anti-AFK ON did not send one demo event');
+  requireThat(state.hub.shared.telegram.sent === 3, 'Anti-AFK ON did not send one demo event');
   state = await clickNamed(session, 'AutoHubFeature_anti-afk');
   requireThat(state.hub.shared.telegram.pending > 0, 'Anti-AFK OFF was not queued');
   await clickNamed(session, 'AutoHubStopAll');
   state = await session.command({action: 'advance', seconds: 3});
   const stopped = state.hub.shared.telegram;
-  requireThat(!stopped.enabled && stopped.pending === 0 && stopped.sent === 2,
+  requireThat(!stopped.enabled && stopped.pending === 0 && stopped.sent === 3,
     'Stop All left demo events enabled or delivered a pending event');
-  return 'Telegram demo runs locally and requires an explicit switch for event notifications.';
+  return 'The Telegram demo sends one JSON file locally, preserves the clipboard and leaves notifications OFF until enabled.';
 }
 
 async function samuraiDefaults(session) {
@@ -244,13 +260,18 @@ async function levelGate(session) {
   let state = await clickNamed(session, 'AutoHubFeature_auto-rebirth');
   requireThat(moduleState(state).autoRebirth === true, 'Real GUI click did not enable Rebirth');
   state = await session.command({ action: 'advance', seconds: 8 });
-  requireThat(metric(state, 'popupOpens') >= 1, 'Automation did not open the fixture popup');
+  requireThat(metric(state, 'popupOpens') === 0 && !state.controls.popupVisible,
+    'Automation opened the popup below the required level');
   requireThat(metric(state, 'rebirths') === 0, 'Rebirth occurred below the required level');
+  requireThat(state.controls.farmAuto === false, 'Auto Fight should start OFF');
   await session.command({ action: 'configure', values: { level: 100 } });
   state = await session.command({ action: 'advance', seconds: 8 });
-  requireThat(metric(state, 'rebirths') >= 1, 'Eligible fixture level did not produce a simulated rebirth');
+  requireThat(metric(state, 'popupOpens') === 1 && metric(state, 'rebirths') === 1
+    && !state.controls.popupVisible, 'Expected one popup and one rebirth, then a closed popup');
+  requireThat(state.controls.farmAuto === false && metric(state, 'farmToggles') === 0,
+    'Rebirth toggled Auto Fight even though it was already OFF');
   requireThat(metric(state, 'paidActions') === 0, 'Automation activated the paid sentinel');
-  return 'Real module opens the popup, waits below the threshold, then completes a fixture rebirth without paid input.';
+  return 'The popup opens once at the required level. Auto Fight stays OFF through the reset.';
 }
 
 async function samuraiLayout(session) {
@@ -263,17 +284,23 @@ async function samuraiLayout(session) {
   state = await clickNamed(session, 'AutoHubFeature_auto-rebirth');
   requireThat(moduleState(state).autoRebirth === true, 'Nested Rebirth icon still requires manual setup');
   state = await session.command({action: 'advance', seconds: 5});
-  requireThat(metric(state, 'popupOpens') === 1 && state.logs.includes('PlayerGui/SamuraiHud/Left/Rebirth/Reach'),
-    'The hub did not open the popup once through Reach');
-  requireThat(nodeNamed(state, 'Level').text === 'Level 1234/1235' && state.logs.includes('Last read level: 1234/1235')
-    && state.logs.includes('PlayerGui/SamuraiRebirth/Scene/Body/Panel/Content/Rebirth'),
-    'Nested Rebirth action or Gauge/Level was not recognized');
+  const bar = nodeNamed(state, 'Level', false);
+  requireThat(metric(state, 'popupOpens') === 0 && !bar.visible, 'Reach opened one level early');
+  requireThat(bar.text === 'Level 1234/1235' && state.logs.includes('Last read level: 1234/1235'),
+    'The hidden Gauge/Level was not recognized');
+  requireThat(state.controls.farmAuto === true && metric(state, 'farmToggles') === 0,
+    'Auto Fight must stay ON before rebirth');
   requireThat(moduleState(state).attempts === 0 && metric(state, 'rebirths') === 0, 'A below-level confirmation was attempted');
   await session.command({action: 'configure', values: {level: 1235}});
-  state = await session.command({action: 'advance', seconds: 4});
+  state = await session.command({action: 'advance', seconds: 10});
+  requireThat(metric(state, 'popupOpens') === 1 && state.logs.includes('PlayerGui/SamuraiHud/Left/Rebirth/Reach')
+    && state.logs.includes('PlayerGui/SamuraiRebirth/Scene/Body/Panel/Content/Rebirth'),
+    'Expected one eligible opening via Reach and the nested confirmation');
   requireThat(metric(state, 'rebirths') === 1 && moduleState(state).attempts === 1 && metric(state, 'paidActions') === 0
     && !state.lastError, 'Expected one eligible free rebirth with no runtime errors');
-  return 'In a crowded HUD, the hub opens the nested Reach control without a saved binding, reads Gauge/Level and waits for eligibility.';
+  requireThat(state.controls.farmAuto === true && metric(state, 'farmToggles') === 1,
+    'Expected one Auto Fight restoration after the delayed HUD reset');
+  return 'In a crowded HUD, the hidden gauge gates Reach and Auto Fight returns to ON after rebirth.';
 }
 
 async function unreadableLevel(session) {
@@ -281,10 +308,12 @@ async function unreadableLevel(session) {
   await loaded(session, 'one-plus-samurai-adventure');
   await clickNamed(session, 'AutoHubFeature_auto-rebirth');
   let state = await session.command({ action: 'advance', seconds: 8 });
-  requireThat(metric(state, 'rebirths') === 0, 'Unreadable level text triggered a rebirth');
+  requireThat(metric(state, 'popupOpens') === 0 && metric(state, 'rebirths') === 0,
+    'Unreadable level text triggered a popup or rebirth');
   await session.command({ action: 'configure', values: { readable: true } });
   state = await session.command({ action: 'advance', seconds: 8 });
-  requireThat(metric(state, 'rebirths') >= 1, 'Readable level did not resume the existing module');
+  requireThat(metric(state, 'popupOpens') === 1 && metric(state, 'rebirths') === 1,
+    'Expected one rebirth once the level became readable');
   requireThat(metric(state, 'paidActions') === 0, 'Unreadable-level handling invoked the paid sentinel');
   return 'Loading/unreadable text pauses the action; restoring the label lets the same module continue.';
 }
@@ -466,10 +495,12 @@ async function passiveLearning(session) {
   const beforeOpens = metric(state, 'popupOpens');
   await clickNamed(session, 'AutoHubFeature_auto-rebirth');
   state = await session.command({ action: 'advance', seconds: 8 });
-  requireThat(metric(state, 'popupOpens') > beforeOpens && metric(state, 'rebirths') === 0, 'The learned opener was not reused safely below the level threshold');
+  requireThat(metric(state, 'popupOpens') === beforeOpens && metric(state, 'rebirths') === 0,
+    'The learned opener was used below the level threshold');
   await session.command({action: 'configure', values: {level: 100}});
   state = await session.command({action: 'advance', seconds: 8});
-  requireThat(metric(state, 'rebirths') >= 1, 'The naturally learned opener did not drive an eligible fixture rebirth');
+  requireThat(metric(state, 'popupOpens') === beforeOpens + 1 && metric(state, 'rebirths') === 1,
+    'Expected one eligible rebirth via the naturally learned opener');
   requireThat(metric(state, 'paidActions') === 0, 'Passive learning selected a paid action');
   return 'A natural unknown-icon click creates an evidence-backed profile without Choose/Save; Reload preserves it and automation still obeys the level gate.';
 }
@@ -756,11 +787,11 @@ async function guidedRebirth(session) {
   state = await clickNamed(session, 'AutoHubGuideAction1');
   requireThat(moduleState(state).autoRebirth === true, 'The guide enable control did not enable Auto Rebirth');
   state = await session.command({action: 'advance', seconds: 8});
-  requireThat(metric(state, 'popupOpens') > 1 && metric(state, 'rebirths') === 0,
-    'Guided automation did not reopen safely below the required level');
+  requireThat(metric(state, 'popupOpens') === 1 && metric(state, 'rebirths') === 0,
+    'Guided automation reopened below the required level');
   await session.command({action: 'configure', values: {level: 100}});
   state = await session.command({action: 'advance', seconds: 8});
-  requireThat(metric(state, 'rebirths') >= 1 && metric(state, 'paidActions') === 0,
+  requireThat(metric(state, 'popupOpens') === 2 && metric(state, 'rebirths') === 1 && metric(state, 'paidActions') === 0,
     'Guided automation did not perform the eligible free rebirth');
   requireThat(nodeNamed(state, 'AutoHubGuideAction1').text === 'Xong', 'The enabled guide lacks a completion control');
   state = await clickNamed(session, 'AutoHubGuideAction1');
@@ -804,9 +835,10 @@ const CHECKS = [
   ['shared-sasp', 'Shared tools in Steal a Superpower!', 'sasp', {}, sharedTools],
   ['shared-unsupported', 'Shared tools without a game module', 'unsupported', {width: 390, height: 844}, sharedTools],
   ['shared-telegram', 'Telegram demo in the shared tab', 'samurai', {width: 390, height: 844}, sharedTelegram],
-  ['level-gate', 'Samurai: actual GUI and level gate', 'samurai', {}, levelGate],
-  ['samurai-layout', 'Samurai: nested Reach and Gauge/Level in a crowded HUD', 'samurai',
-    {controls: {level: 1234, requiredLevel: 1235}}, samuraiLayout],
+  ['level-gate', 'Samurai: level gate and Auto Fight OFF', 'samurai',
+    {controls: {farmMode: 'off'}}, levelGate],
+  ['samurai-layout', 'Samurai: nested Reach, Gauge/Level and Auto Fight ON', 'samurai',
+    {controls: {level: 1234, requiredLevel: 1235, farmMode: 'samurai-alert'}}, samuraiLayout],
   ['unreadable-level', 'Samurai: unreadable level pause/resume', 'samurai', {}, unreadableLevel],
   ['idle-balance', 'Anti-AFK: balanced idle input and Stop', 'samurai', {}, idleBalance],
   ['proactive-afk', 'Anti-AFK: 75-second timer while collapsed', 'samurai', {}, proactiveAfk],

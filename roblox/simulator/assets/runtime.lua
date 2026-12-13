@@ -527,7 +527,11 @@ function M.new(options)
             local function rebirth()
                 if popup._destroyed or not popup.Visible then sim:event('fixture.rejected','Hidden rebirth button rejected');return end
                 if not sim.controls.readable or sim.controls.level<sim.controls.requiredLevel then sim:event('fixture.rejected','Insufficient simulated level');return end
+                -- Switching to noop while the popup is already open models a
+                -- successful callback with no visible change from the game.
+                if sim.controls.openerMode=='noop'then sim:event('fixture.unconfirmed','Rebirth had no effect');return end
                 sim.metrics.rebirths=sim.metrics.rebirths+1;sim.controls.level=1;popup.Visible=false;sim:updateFixture();sim:event('fixture.rebirth','Simulated rebirth accepted; level reset to 1')
+                if sim.farm and sim.farm.resetAfterRebirth then sim.farm.resetAfterRebirth()end
             end
             local ambiguous=sim.controls.openerMode=='ambiguous'
             local confirm=fixtureButton('Confirm','Rebirth',buttons,0,0,ambiguous and 86 or 132,42,rebirth,'MouseButton1Click')
@@ -690,7 +694,7 @@ function M.new(options)
             if self.farm then
                 if self.farm.mode==mode then return end
                 cancelFarmJob(self.farm.pending);cancelFarmJob(self.farm.movement);cancelFarmJob(self.farm.warming)
-                cancelFarmJob(self.farm.expiry)
+                cancelFarmJob(self.farm.expiry);cancelFarmJob(self.farm.rebirthReset)
                 if self.farm.extraBoss then self.farm.extraBoss:Destroy()end
                 if self.farm.teleport then self.characterRoot.CFrame=cf(0,0,0)end
                 if nested and self.farm.live then
@@ -755,6 +759,16 @@ function M.new(options)
                     end)
                 end
                 setAuto(mode~='samurai-off')
+                -- A fresh button appears after the level reset. Keep the old
+                -- HUD visible for one second so an immediate read is stale.
+                function farm.resetAfterRebirth()
+                    cancelFarmJob(farm.rebirthReset)
+                    farm.rebirthReset=enqueue(function()
+                        farm.rebirthReset=nil
+                        setAuto(false)
+                        self:event('fixture.rebirthAuto','Auto Fight control recreated in the Off state')
+                    end,{},1)
+                end
                 farm.boss=frame(farm.hud,'Boss',self.width/2-144,7,288,44)
                 farm.live=frame(farm.boss,'EventLive',0,0,288,44)
                 farm.live.Visible=false
