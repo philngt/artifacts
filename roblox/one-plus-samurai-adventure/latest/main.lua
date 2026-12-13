@@ -780,13 +780,13 @@ end
 -- Standalone builds use a private instance. A hub wrapper shadows this local.
 local HUB_TOOLS
 
--- +1 Samurai Adventure | Rebirth, Anti-AFK, Open 3, Auto Farm and Auto Raid | v1.8.4
+-- +1 Samurai Adventure | Rebirth, Anti-AFK, Open 3, Auto Farm and Auto Raid | v1.8.5
 -- Game: https://www.roblox.com/games/120076752101491
 -- Build the standalone module with tools/release.py to include the shared factory.
 -- The hub passes its own instance. Telegram delivery requires explicit opt-in.
 --
 -- HOW TO USE
--- Run through Roblox Hub v2.6.4 for all shared controls. Automation starts
+-- Run through Roblox Hub v2.6.5 for all shared controls. Automation starts
 -- OFF; Record events starts ON and observes only natural mouse/touch gestures.
 -- The embedded hub offers guided setup and compacts its board while the user
 -- touches the real game icon. Natural learning and explicit manual selection
@@ -794,8 +794,8 @@ local HUB_TOOLS
 -- Known Rebirth controls can be recognized from the existing popup structure.
 -- A full Rebirth badge and live HUD level can open a stale or lazy panel.
 -- Only its visible numeric gauge can authorize a free confirmation.
--- A stalled free confirmation can be retried once on fresh evidence of
--- continued progress in the original popup. Growth never counts as a reset.
+-- Retry a missed free confirmation only if the same open gauge exceeds
+-- the level at the latest dispatch. Growth never counts as a reset.
 -- Remember Auto Fight for this cycle only; restore it after a level reset.
 -- For an unknown icon, click the game's real Rebirth menu normally once while
 -- its popup is closed. A unique visible popup with a readable Level bar teaches
@@ -823,7 +823,7 @@ local HUB_TOOLS
 -- cannot be kept running by this script. Live Roblox/Delta validation is pending.
 
 local CONFIG = {
-    RebirthRescan = 3, RebirthMinGap = 2,
+    RebirthRescan = 3, RebirthMinGap = 2, RebirthRetryWait = 5,
     AutoRebirth = false,
     OpenWait = 3, -- bounded popup observation window
     RebirthWait = 24, FightWait = 12, FightSettle = 1.5,
@@ -872,7 +872,7 @@ local S = {
     OpenInput = nil, OpenNext = "Activated", OpenFailures = 0,
     Learning = false, LearnConnections = {}, LearnEpoch = 0,
     Pick = nil, PickGesture = nil,
-    Epoch = 0, Version = "1.8.4", Embedded = false,
+    Epoch = 0, Version = "1.8.5", Embedded = false,
     ObserverEpoch = 0, ObserverState = "waiting", ObserverReason = "Click the normal Rebirth icon once to learn it.",
     Observation = nil,
     LearnedProfile = rememberedProfile, ObserverCallbacks = setmetatable({}, {__mode = "k"}),
@@ -1076,7 +1076,7 @@ S.Collapsed = false
 make("UICorner", panel, {CornerRadius = UDim.new(0, 10)})
 local title = make("TextLabel", panel, {
     Size = UDim2.new(1, -44, 0, 32), Position = UDim2.fromOffset(8, 0),
-    Text = "SAMURAI v1.8.4 | Auto Rebirth", Active = true,
+    Text = "SAMURAI v1.8.5 | Auto Rebirth", Active = true,
     BackgroundTransparency = 1, TextColor3 = Color3.new(1, 1, 1),
     Font = Enum.Font.GothamBold, TextSize = 13,
     TextXAlignment = Enum.TextXAlignment.Left,
@@ -1138,7 +1138,7 @@ local function refresh()
     openEventButton.Text = "Mo: " .. S.OpenMode
     learnButton.Text = S.Learning and "Huy chon" or "Chon nut mo"
     pickerLayer.Visible = S.Learning and (S.Embedded or not S.Collapsed)
-    title.Text = S.Collapsed and "SAMURAI v1.8.4" or "SAMURAI v1.8.4 | Auto Rebirth"
+    title.Text = S.Collapsed and "SAMURAI v1.8.5" or "SAMURAI v1.8.5 | Auto Rebirth"
     collapseButton.Text = S.Collapsed and "+" or "-"
     saveButton.BackgroundColor3 = S.Learning and S.Pick
         and Color3.fromRGB(45, 110, 77) or Color3.fromRGB(55, 66, 85)
@@ -2543,15 +2543,15 @@ local function watchReset(epoch, path, initialBar, current, previousRequired, pr
     local watched, hit, candidate
     local function sample(bar, source)
         local level, required = levels(bar)
-        -- The public menu may show the previous requirement. Track only the
-        -- actual gauge used to authorize the first free confirmation.
+        -- The menu can lag. Only the original visible gauge can authorize
+        -- a retry. Compare to the last dispatch, not an intermediate peak.
         local check = cycle.check
         if check then
-            if bar ~= initialBar or not level or required ~= previousRequired
-                or level < check.last or not visible(bar) then
+            if bar ~= initialBar or not level or required ~= previousRequired or not visible(bar) then
                 cycle.check = nil
-            elseif level > check.last then
-                check.last, check.rises = level, check.rises + 1
+            else
+                check.level = level
+                if level <= check.sentLevel then check.readyAt = nil end
             end
         end
         if not level then candidate = nil; return end
@@ -2646,6 +2646,10 @@ local function afterRebirth(epoch, pending)
                     break
                 end
                 report("Da thay Level dat lai. Cho Auto Fight on dinh...")
+            elseif pending.check and Recovery.recheck(epoch, pending, now) then
+                -- A reset observed during the new callback takes priority at
+                -- the next poll. Keep the original Auto Fight snapshot.
+                return 0.05
             end
         end
         -- Count only the last half second of the settle window. Replacing
@@ -2675,16 +2679,12 @@ local function afterRebirth(epoch, pending)
             end
         end
         if now >= pending.deadline then
-            if not pending.resetAt and pending.check and Recovery.recheck(epoch, pending, now) then
-                return 0.05
-            end
             if not rebirthActive(epoch) or Recovery.pending ~= pending then return 0.25 end
             local reason = pending.resetAt and "auto-timeout" or "reset-timeout"
             if not Recovery.status or Recovery.status.reason ~= reason then
                 fightResult(before, pending.lastState, reason)
                 local message = pending.resetAt and "Đang chờ xác nhận Auto Fight sau Rebirth."
-                    or pending.retryOf and "Đã thử lại một lần. Chờ Level đặt lại, hãy kiểm tra popup."
-                    or "Đang chờ Level đặt lại và kiểm tra lại điều kiện Rebirth."
+                    or "Đang chờ Level đặt lại. Hub chỉ gửi lại khi Level tăng trên cùng popup hợp lệ."
                 Recovery.wait(reason, message)
                 if not pending.warned then
                     pending.warned = true
@@ -2719,17 +2719,19 @@ local function confirmationTarget(r)
     if enabledButton(reach) then return reach end
 end
 
--- Both sends use the same guarded action and latch the request before a
--- callback can yield. The retry belongs to the original Auto Fight cycle.
+-- Every send uses the same guarded action. Latch its baseline before a
+-- callback can yield and arm retries only after it returns normally.
 function Recovery.submit(epoch, cycle, r, button, current, required, source, path)
     local attempt = {current = current, required = required, auto = cycle.before or "unknown", source = source,
         target = button == r.Reach and "Rebirth/Reach" or "Rebirth", event = S.Mode,
         result = "dispatching", at = os.clock() - S.LogStarted, retryOf = cycle.id}
     local sent, detail = press(button, S.Mode, S.LastInput, nil, epoch, "rebirth", nil, function(id, event)
-        S.NextRebirthAt = os.clock() + CONFIG.RebirthMinGap
+        cycle.sentAt = os.clock()
+        S.NextRebirthAt = cycle.sentAt + CONFIG.RebirthMinGap
         S.Attempts = S.Attempts + 1
-        cycle.retryOf, cycle.id = cycle.id, S.Attempts
-        cycle.deadline = os.clock() + CONFIG.RebirthWait
+        cycle.id = S.Attempts
+        -- Repeated misses must not keep other features busy indefinitely.
+        cycle.deadline = cycle.deadline or cycle.sentAt + CONFIG.RebirthWait
         Recovery.pending, Recovery.status = cycle, nil
         S.RebirthAttempt, S.RebirthFight = attempt, nil
         -- A retry can start millions of levels above the first attempt.
@@ -2748,46 +2750,47 @@ function Recovery.submit(epoch, cycle, r, button, current, required, source, pat
         return
     end
     if Recovery.pending ~= cycle then return end
-    cycle.deadline = os.clock() + CONFIG.RebirthWait
-    if not cycle.retryOf then
-        -- Do not arm this if the first callback threw or was interrupted.
-        cycle.check = {record = r, button = button, path = path, initial = current,
-            required = required, last = current, rises = 0}
+    cycle.check = {record = r, button = button, path = path, sentLevel = current,
+        required = required, retryAt = math.max(S.NextRebirthAt, cycle.sentAt + CONFIG.RebirthRetryWait)}
+    if not attempt.retryOf then
+        cycle.deadline = os.clock() + CONFIG.RebirthWait
         tools.Telegram.Notify("Đã bấm Rebirth ở Level " .. current .. ". Chưa xác nhận kết quả.")
         report("Da bam Rebirth. Cho Level dat lai...")
     else
-        report("Đã thử lại Rebirth một lần. Chờ Level đặt lại.")
+        report("Đã gửi lại Rebirth ở Level " .. current .. ". Chờ Level đặt lại.")
     end
     return true
 end
 
 function Recovery.recheck(epoch, cycle, now)
     local check = cycle.check
-    if check.rises < 2 or check.last - check.initial < check.required then return end
+    if now < check.retryAt or not check.level or check.level <= check.sentLevel then return end
     local records = actionRecords(true)
     local r = records[1]
     local original = check.record
     if #records ~= 1 or r.Bar ~= original.Bar or r.Scope ~= original.Scope
         or r.Button ~= original.Button or r.Reach ~= original.Reach
-        or resolvePath(check.path) ~= r.Bar or confirmationTarget(r) ~= check.button
-        or blockedButton(check.button) then
+        or resolvePath(check.path) ~= r.Bar or blockedButton(check.button) then
         cycle.check = nil
         return
     end
+    -- The game can briefly disable its button while processing a request.
+    -- Never switch targets, and validate again once the button is ready.
+    if confirmationTarget(r) ~= check.button then check.readyAt = nil; return end
     local current, required = levels(r.Bar)
     local reach = hudReach()
     local percent, conflict = menuPercent(reach)
     local level, ambiguous
     if percent == 100 then level, ambiguous = liveHudLevel(reach) end
     local fight = Farm.readFight()
-    if current ~= check.last or required ~= check.required or conflict or ambiguous
+    if current ~= check.level or required ~= check.required or conflict or ambiguous
         or (percent and percent ~= 100) or (level and level < required)
         or (cycle.before and fight and fight ~= cycle.before) then
         cycle.check = nil
         return
     end
     -- Two separate, fully validated polls give delayed UI changes priority.
-    if not check.readyAt then check.readyAt = now + 1; return end
+    if not check.readyAt then check.readyAt = now + 0.25; return end
     if now < check.readyAt or not rebirthActive(epoch) or Recovery.pending ~= cycle then return end
     cycle.check = nil
     return Recovery.submit(epoch, cycle, r, check.button, current, required, "stalled-popup", check.path)

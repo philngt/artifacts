@@ -1,8 +1,9 @@
 {
   "schemaVersion": 1,
   "game": "hub",
-  "latest": "v2.6.4",
+  "latest": "v2.6.5",
   "versions": [
+    "v2.6.5",
     "v2.6.4",
     "v2.6.3",
     "v2.6.2",
