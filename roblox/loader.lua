@@ -1,6 +1,6 @@
 -- Generated Roblox Hub; modules are pinned and bundled locally.
-local HUB_VERSION = "v2.6.3"
-local HUB_CATALOG = {{["name"] = "+1 Samurai Adventure", ["placeIds"] = {120076752101491}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "executor", ["guiName"] = "__SAMURAI_AFK_REBIRTH_V1", ["hideMethod"] = "CancelSelection", ["key"] = "__SAMURAI_AFK_REBIRTH_V1", ["logMethod"] = "ExportLogs", ["preserveFields"] = {"OpenPath", "LearnedProfile"}, ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "37259f764a27b9c3b2dd1a77a35846fab569d0dcaa17f283134a01b2d5be950b", ["sharedVersion"] = "v1.2.0", ["slug"] = "one-plus-samurai-adventure", ["sourcePath"] = "games/one-plus-samurai-adventure/versions/v1.8.3/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v1.8.3"}, {["name"] = "Steal a Superpower!", ["placeIds"] = {74183246285569}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "global", ["guiName"] = "SASPSelfContainedHub", ["key"] = "SASPHubState", ["logMethod"] = "ExportLogs", ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "d36bc830905101f0fa753e50ed77a3f87a357d824071078126d04128865ff545", ["slug"] = "steal-a-superpower", ["sourcePath"] = "games/steal-a-superpower/versions/v0.2.0/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v0.2.0"}}
+local HUB_VERSION = "v2.6.4"
+local HUB_CATALOG = {{["name"] = "+1 Samurai Adventure", ["placeIds"] = {120076752101491}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "executor", ["guiName"] = "__SAMURAI_AFK_REBIRTH_V1", ["hideMethod"] = "CancelSelection", ["key"] = "__SAMURAI_AFK_REBIRTH_V1", ["logMethod"] = "ExportLogs", ["preserveFields"] = {"OpenPath", "LearnedProfile"}, ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "da4b14970b559d989e577338a6d82cba5f609749b5b3958c2b8a2c653399b4a1", ["sharedVersion"] = "v1.2.0", ["slug"] = "one-plus-samurai-adventure", ["sourcePath"] = "games/one-plus-samurai-adventure/versions/v1.8.4/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v1.8.4"}, {["name"] = "Steal a Superpower!", ["placeIds"] = {74183246285569}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "global", ["guiName"] = "SASPSelfContainedHub", ["key"] = "SASPHubState", ["logMethod"] = "ExportLogs", ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "d36bc830905101f0fa753e50ed77a3f87a357d824071078126d04128865ff545", ["slug"] = "steal-a-superpower", ["sourcePath"] = "games/steal-a-superpower/versions/v0.2.0/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v0.2.0"}}
 local HUB_MODULES = {}
 -- Hub shared tools v1.2.0. The packager embeds this factory once.
 -- All delivery is opt-in. Only the Telegram transport can read credentials.
@@ -785,13 +785,13 @@ end
 local HUB_TOOLS
 
 HUB_MODULES["one-plus-samurai-adventure"] = function(HUB_TOOLS)
--- +1 Samurai Adventure | Rebirth, Anti-AFK, Open 3, Auto Farm and Auto Raid | v1.8.3
+-- +1 Samurai Adventure | Rebirth, Anti-AFK, Open 3, Auto Farm and Auto Raid | v1.8.4
 -- Game: https://www.roblox.com/games/120076752101491
 -- Build the standalone module with tools/release.py to include the shared factory.
 -- The hub passes its own instance. Telegram delivery requires explicit opt-in.
 --
 -- HOW TO USE
--- Run through Roblox Hub v2.6.3 for all shared controls. Automation starts
+-- Run through Roblox Hub v2.6.4 for all shared controls. Automation starts
 -- OFF; Record events starts ON and observes only natural mouse/touch gestures.
 -- The embedded hub offers guided setup and compacts its board while the user
 -- touches the real game icon. Natural learning and explicit manual selection
@@ -877,7 +877,7 @@ local S = {
     OpenInput = nil, OpenNext = "Activated", OpenFailures = 0,
     Learning = false, LearnConnections = {}, LearnEpoch = 0,
     Pick = nil, PickGesture = nil,
-    Epoch = 0, Version = "1.8.3", Embedded = false,
+    Epoch = 0, Version = "1.8.4", Embedded = false,
     ObserverEpoch = 0, ObserverState = "waiting", ObserverReason = "Click the normal Rebirth icon once to learn it.",
     Observation = nil,
     LearnedProfile = rememberedProfile, ObserverCallbacks = setmetatable({}, {__mode = "k"}),
@@ -1081,7 +1081,7 @@ S.Collapsed = false
 make("UICorner", panel, {CornerRadius = UDim.new(0, 10)})
 local title = make("TextLabel", panel, {
     Size = UDim2.new(1, -44, 0, 32), Position = UDim2.fromOffset(8, 0),
-    Text = "SAMURAI v1.8.3 | Auto Rebirth", Active = true,
+    Text = "SAMURAI v1.8.4 | Auto Rebirth", Active = true,
     BackgroundTransparency = 1, TextColor3 = Color3.new(1, 1, 1),
     Font = Enum.Font.GothamBold, TextSize = 13,
     TextXAlignment = Enum.TextXAlignment.Left,
@@ -1143,7 +1143,7 @@ local function refresh()
     openEventButton.Text = "Mo: " .. S.OpenMode
     learnButton.Text = S.Learning and "Huy chon" or "Chon nut mo"
     pickerLayer.Visible = S.Learning and (S.Embedded or not S.Collapsed)
-    title.Text = S.Collapsed and "SAMURAI v1.8.3" or "SAMURAI v1.8.3 | Auto Rebirth"
+    title.Text = S.Collapsed and "SAMURAI v1.8.4" or "SAMURAI v1.8.4 | Auto Rebirth"
     collapseButton.Text = S.Collapsed and "+" or "-"
     saveButton.BackgroundColor3 = S.Learning and S.Pick
         and Color3.fromRGB(45, 110, 77) or Color3.fromRGB(55, 66, 85)
@@ -3666,7 +3666,7 @@ end
 do
     local POLL, RETRY_DELAY, TIMEOUT = 0.1, 0.6, 15
     local ENTRY_WAIT, STABLE_FOR, MIN_ALIGNMENT = 1, .45, math.cos(math.rad(4))
-    local RAMP_SECONDS, WALK_FRACTION, MAX_SPEED = 1, .625, 10
+    local RAMP_SECONDS, MAX_SPEED = 1, 14
     local BINDING = KEY .. "_RaidForward"
     local run = game:GetService("RunService")
     local function fresh()
@@ -3921,7 +3921,7 @@ do
         local now, position = os.clock(), motion.root.Position
         motion.started = motion.started or now
         local ramp = math.min(1, (now - motion.started) / RAMP_SECONDS)
-        local speed = math.min(walk * WALK_FRACTION, MAX_SPEED) * ramp
+        local speed = math.min(walk, MAX_SPEED) * ramp
         -- Some controllers amplify small inputs. If actual forward travel
         -- exceeds the requested pace, coast until it catches up. A motor
         -- can take one tick to respond after coasting. Keep at most that
@@ -5149,7 +5149,7 @@ print('[SASP Hub] Loaded. No external script downloads. All toggles OFF by defau
 
 end
 
--- Roblox Hub runtime v2.6.3. Build with tools/release.py package-hub.
+-- Roblox Hub runtime v2.6.4. Build with tools/release.py package-hub.
 -- HUB_VERSION, HUB_CATALOG and HUB_MODULES are injected at build time.
 -- All modules are local. Only explicit Telegram delivery uses outbound HTTP.
 
