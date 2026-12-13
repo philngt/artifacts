@@ -1,6 +1,6 @@
 -- Generated Roblox Hub; modules are pinned and bundled locally.
-local HUB_VERSION = "v2.7.0"
-local HUB_CATALOG = {{["name"] = "+1 Samurai Adventure", ["placeIds"] = {120076752101491}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "executor", ["guiName"] = "__SAMURAI_AFK_REBIRTH_V1", ["hideMethod"] = "CancelSelection", ["key"] = "__SAMURAI_AFK_REBIRTH_V1", ["logMethod"] = "ExportLogs", ["preserveFields"] = {"OpenPath", "LearnedProfile"}, ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "132267c58c4e821457d81e4069cf4e2f8d7736b11c59ea2ecdc0d4fb32d04abc", ["sharedVersion"] = "v1.3.0", ["slug"] = "one-plus-samurai-adventure", ["sourcePath"] = "games/one-plus-samurai-adventure/versions/v1.9.0/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v1.9.0"}, {["name"] = "Steal a Superpower!", ["placeIds"] = {74183246285569}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "global", ["guiName"] = "SASPSelfContainedHub", ["key"] = "SASPHubState", ["logMethod"] = "ExportLogs", ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "d36bc830905101f0fa753e50ed77a3f87a357d824071078126d04128865ff545", ["slug"] = "steal-a-superpower", ["sourcePath"] = "games/steal-a-superpower/versions/v0.2.0/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v0.2.0"}}
+local HUB_VERSION = "v2.7.1"
+local HUB_CATALOG = {{["name"] = "+1 Samurai Adventure", ["placeIds"] = {120076752101491}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "executor", ["guiName"] = "__SAMURAI_AFK_REBIRTH_V1", ["hideMethod"] = "CancelSelection", ["key"] = "__SAMURAI_AFK_REBIRTH_V1", ["logMethod"] = "ExportLogs", ["preserveFields"] = {"OpenPath", "LearnedProfile"}, ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "3283ef2418c6afc013c86b3d78f9f2ba1f7f5ef0c516115c96e674e1954e5bc1", ["sharedVersion"] = "v1.3.0", ["slug"] = "one-plus-samurai-adventure", ["sourcePath"] = "games/one-plus-samurai-adventure/versions/v1.9.1/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v1.9.1"}, {["name"] = "Steal a Superpower!", ["placeIds"] = {74183246285569}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "global", ["guiName"] = "SASPSelfContainedHub", ["key"] = "SASPHubState", ["logMethod"] = "ExportLogs", ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "d36bc830905101f0fa753e50ed77a3f87a357d824071078126d04128865ff545", ["slug"] = "steal-a-superpower", ["sourcePath"] = "games/steal-a-superpower/versions/v0.2.0/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v0.2.0"}}
 local HUB_MODULES = {}
 -- Hub shared tools v1.3.0. The packager embeds this factory once.
 -- All delivery is opt-in. Only the Telegram transport can read credentials.
@@ -897,13 +897,13 @@ end
 local HUB_TOOLS
 
 HUB_MODULES["one-plus-samurai-adventure"] = function(HUB_TOOLS)
--- +1 Samurai Adventure | Rebirth, Anti-AFK, Open 3, Auto Farm and Auto Raid | v1.9.0
+-- +1 Samurai Adventure | Rebirth, Anti-AFK, Open 3, Auto Farm and Auto Raid | v1.9.1
 -- Game: https://www.roblox.com/games/120076752101491
 -- Build the standalone module with tools/release.py to include the shared factory.
 -- The hub passes its own instance. Telegram delivery requires explicit opt-in.
 --
 -- HOW TO USE
--- Run through Roblox Hub v2.7.0 for all shared controls. Automation starts
+-- Run through Roblox Hub v2.7.1 for all shared controls. Automation starts
 -- OFF; Record events starts ON and observes only natural mouse/touch gestures.
 -- The embedded hub offers guided setup and compacts its board while the user
 -- touches the real game icon. Natural learning and explicit manual selection
@@ -991,7 +991,7 @@ local S = {
     OpenInput = nil, OpenNext = "Activated", OpenFailures = 0,
     Learning = false, LearnConnections = {}, LearnEpoch = 0,
     Pick = nil, PickGesture = nil,
-    Epoch = 0, Version = "1.9.0", Embedded = false,
+    Epoch = 0, Version = "1.9.1", Embedded = false,
     ObserverEpoch = 0, ObserverState = "waiting", ObserverReason = "Click the normal Rebirth icon once to learn it.",
     Observation = nil,
     LearnedProfile = rememberedProfile, ObserverCallbacks = setmetatable({}, {__mode = "k"}),
@@ -1131,6 +1131,8 @@ end
 -- Only explicit cancellation may discard a pending confirmation.
 function Recovery.cancel()
     disconnectReset()
+    if Recovery.clearTouch then Recovery.clearTouch() end
+    Recovery.verifiedReach = nil
     if Recovery.down then Recovery.releaseInput() end
     Recovery.pending, Recovery.status, Recovery.retryAt = nil, nil, nil
     Recovery.backoff, Recovery.opening, S.OpenSnapshot = nil, nil, nil
@@ -1196,7 +1198,7 @@ S.Collapsed = false
 make("UICorner", panel, {CornerRadius = UDim.new(0, 10)})
 local title = make("TextLabel", panel, {
     Size = UDim2.new(1, -44, 0, 32), Position = UDim2.fromOffset(8, 0),
-    Text = "SAMURAI v1.9.0 | Auto Rebirth", Active = true,
+    Text = "SAMURAI v1.9.1 | Auto Rebirth", Active = true,
     BackgroundTransparency = 1, TextColor3 = Color3.new(1, 1, 1),
     Font = Enum.Font.GothamBold, TextSize = 13,
     TextXAlignment = Enum.TextXAlignment.Left,
@@ -1258,7 +1260,7 @@ local function refresh()
     openEventButton.Text = "Mo: " .. S.OpenMode
     learnButton.Text = S.Learning and "Huy chon" or "Chon nut mo"
     pickerLayer.Visible = S.Learning and (S.Embedded or not S.Collapsed)
-    title.Text = S.Collapsed and "SAMURAI v1.9.0" or "SAMURAI v1.9.0 | Auto Rebirth"
+    title.Text = S.Collapsed and "SAMURAI v1.9.1" or "SAMURAI v1.9.1 | Auto Rebirth"
     collapseButton.Text = S.Collapsed and "+" or "-"
     saveButton.BackgroundColor3 = S.Learning and S.Pick
         and Color3.fromRGB(45, 110, 77) or Color3.fromRGB(55, 66, 85)
@@ -2357,6 +2359,10 @@ connect(UIS.InputBegan, function(input)
     local pointer = input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch
     if S.Observation then finishObservation("intervening-input", false); return end
     if not pointer or not S.Running or not tools.RecordEvents or S.Learning then return end
+    if Recovery.pending and Recovery.pending.needsTouch then
+        Recovery.observeTouch(input, Recovery.pending)
+        return
+    end
     if Raid.busy or S.FarmBusy or S.RebirthBusy or S.DispatchDepth > 0 or os.clock() < S.DispatchUntil then return end
     local buttonObject, reason, metadata, path = passiveCandidate(input)
     if not buttonObject then
@@ -2478,11 +2484,17 @@ tools.OnAfk = function()
 end
 tools.OnRecording = function(value)
     if not S.Running then return end
-    if not value then S.CancelObservation("recorder-disabled") end
+    if not value then
+        S.CancelObservation("recorder-disabled")
+        Recovery.clearTouch()
+        Recovery.verifiedReach = nil
+    end
     S.ObserverState = value and (S.LearnedProfile and "learned" or "waiting") or "disabled"
     S.ObserverReason = value and "Waiting for a normal game click." or "Passive recording is OFF."
 end
 tools.OnClear = function()
+    Recovery.clearTouch()
+    Recovery.verifiedReach = nil
     S.RebirthPace = {resets = 0}
     S.RebirthAttempt, S.RebirthGate = nil, nil
     S.CancelObservation("event-log-cleared")
@@ -2755,6 +2767,7 @@ local function afterRebirth(epoch, pending)
             local reset = pending.readReset(epoch)
             if reset then
                 disconnectReset()
+                Recovery.finishTouch(pending, reset)
                 Recovery.status, pending.check = nil, nil
                 pending.resetAt, pending.deadline = now, now + CONFIG.FightWait
                 S.LastLevel = {Current = reset.after, Required = reset.required, At = reset.observedAt}
@@ -2800,6 +2813,13 @@ local function afterRebirth(epoch, pending)
                 end
             end
         end
+        if not pending.resetAt and pending.needsTouch then
+            if pending.check then return 0.5 end
+            -- The original gauge disappeared, changed or lost eligibility.
+            -- Never retain a prompt to touch a replacement control.
+            Recovery.clearTouch()
+            pending.needsTouch, Recovery.status = nil, nil
+        end
         if now >= pending.deadline then
             if not rebirthActive(epoch) or Recovery.pending ~= pending then return 0.25 end
             local reason = pending.resetAt and "auto-timeout" or "reset-timeout"
@@ -2815,6 +2835,8 @@ local function afterRebirth(epoch, pending)
             end
             return 1
         end
+        -- A fresh response window must not keep other tools locked out.
+        if not pending.resetAt and now >= pending.busyUntil then return 1 end
         task.wait(pending.resetAt and 0.1 or 0.25)
     end
     if not rebirthActive(epoch) or Recovery.pending ~= pending then return 0.25 end
@@ -2841,13 +2863,94 @@ local function confirmationTarget(r)
     if enabledButton(reach) then return reach end
 end
 
--- A callback can return without activating the game UI. For a retry, use
--- the exact button's current layout and verify what would receive the click.
--- Never follow the opener binding, click a child, or reuse old coordinates.
-function Recovery.tapPlan(r, button, previous)
-    if r.Scope ~= resolvePath(POPUP_CONTENT) or (r.Reach and r.Reach ~= button) then
-        return nil, "ambiguous-target"
+-- The direct Reach layer can cover the free control. Never trust its name
+-- alone. Refuse opaque bindings, and distinguish independent actions from
+-- an empty touch surface or the exact same action on both layers.
+function Recovery.reachBinding(r)
+    local child, parent = r.Reach, r.Button
+    if not child or child == parent or child.Parent ~= parent or parent.Parent ~= r.Scope
+        or not enabledButton(child) or not enabledButton(parent)
+        or blockedButton(parent) or blockedButton(child) then return end
+    local binding = {child = child, parent = parent, bar = r.Bar, handlers = {}}
+    local route = "passive-reach"
+    local learned = Recovery.verifiedReach
+    local same = learned and learned.child == child and learned.parent == parent and learned.bar == r.Bar
+    for _, name in ipairs({"Activated", "MouseButton1Click", "InputBegan", "InputEnded",
+        "MouseButton1Down", "MouseButton1Up", "TouchTap"}) do
+        local signal = child[name]
+        if signal then
+            local list, counts = callbacks(signal)
+            if counts.foreign > 0 or counts.unreadable > 0 or #list > 1 then return end
+            if #list == 1 then
+                local fn = list[1].Function
+                binding.handlers[name] = fn
+                local owners = callbacks(parent[name])
+                if #owners ~= 1 or owners[1].Function ~= fn then
+                    route = "independent-reach"
+                elseif route == "passive-reach" then
+                    route = "shared-reach"
+                end
+            end
+        end
+        same = same and learned.handlers[name] == binding.handlers[name]
     end
+    if route == "passive-reach" and child.BackgroundTransparency ~= 1 then return end
+    if same then route = "observed-reach" end
+    return binding, route
+end
+
+-- A distinct handler needs an actual user activation followed by a reset.
+-- Keep one temporary listener. Never store a pointer, a UI path or code in
+-- the profile. Replacing the control or its handlers invalidates the match.
+function Recovery.clearTouch()
+    local touch = Recovery.touch
+    Recovery.touch = nil
+    if touch and touch.connection then touch.connection:Disconnect() end
+end
+
+function Recovery.observeTouch(input, cycle)
+    Recovery.clearTouch()
+    local check = cycle.check
+    if not check or not rebirthActive(S.Epoch) or S.DispatchDepth > 0 or os.clock() < S.DispatchUntil
+        or tools.Held or Recovery.down or S.Mode ~= "Auto" then return end
+    local records = actionRecords(true)
+    local r = records[1]
+    if #records ~= 1 or r.Scope ~= resolvePath(POPUP_CONTENT) or r.Scope ~= check.record.Scope
+        or r.Bar ~= check.record.Bar or r.Button ~= check.button or r.Reach ~= check.record.Reach
+        or not r.Reach or passiveCandidate(input) ~= r.Reach then return end
+    local level, required = eligibleLevel(r)
+    if not level or required ~= check.required or level <= check.sentLevel then return end
+    local ok, binding, route = pcall(Recovery.reachBinding, r)
+    if not ok or not binding or route ~= "independent-reach" then return end
+    local touch = {cycle = cycle, binding = binding, epoch = S.Epoch}
+    local function observed(which)
+        if Recovery.touch ~= touch or input ~= which or Recovery.pending ~= cycle
+            or S.DispatchDepth > 0 or not rebirthActive(touch.epoch) then return end
+        touch.at = os.clock() - S.LogStarted
+    end
+    S.ObserverCallbacks[observed] = true
+    touch.connection = r.Reach.Activated:Connect(observed)
+    Recovery.touch = touch
+    task.delay(CONFIG.OpenWait, function()
+        if Recovery.touch == touch then Recovery.clearTouch() end
+    end)
+end
+
+function Recovery.finishTouch(cycle, reset)
+    local touch = Recovery.touch
+    Recovery.clearTouch()
+    if touch and touch.cycle == cycle and touch.epoch == S.Epoch and touch.at and tools.RecordEvents
+        and reset.observedAt >= touch.at and reset.observedAt - touch.at <= 1.5 then
+        Recovery.verifiedReach = touch.binding
+        interaction("rebirth.reach_verified", {attempt = cycle.id, target = "Rebirth/Reach"})
+    end
+    cycle.needsTouch = nil
+end
+
+-- Hit-test the original button center, even if a Reach child exists. A
+-- hidden/non-covering child must not veto the verified parent hit.
+function Recovery.tapPlan(r, button, previous, attempt)
+    if r.Scope ~= resolvePath(POPUP_CONTENT) then return nil, "noncanonical-popup" end
     local service, camera = game:GetService("GuiService"), workspace.CurrentCamera
     if not camera or service.MenuIsOpen or UIS:GetFocusedTextBox() or tools.Held or Recovery.down then
         return nil, "input-busy"
@@ -2859,7 +2962,15 @@ function Recovery.tapPlan(r, button, previous)
         return nil, "off-screen"
     end
     local hit, reason = passiveCandidate({Position = point})
-    if hit ~= button then return nil, reason or "different-hit" end
+    if hit and hit == r.Reach and hit ~= button and button == r.Button then
+        local binding, route = Recovery.reachBinding(r)
+        if not binding then return nil, "reach-blocked" end
+        if route == "independent-reach" then return nil, "reach-unverified" end
+        attempt.tapRoute = route
+    elseif hit ~= button then
+        return nil, reason or "different-hit"
+    end
+    attempt.tapTarget = hit == r.Reach and "Rebirth/Reach" or "Rebirth"
     local ok, user = pcall(function()
         local vu = game:GetService("VirtualUser")
         if type(vu.ClickButton1) == "function" then return vu end
@@ -2914,9 +3025,19 @@ function Recovery.submit(epoch, cycle, r, button, current, required, source, pat
         -- Give both supported callbacks a chance before a native click.
         -- If only one exists, try the click on the first eligible retry.
         if cycle.callbacksSinceTap >= 2 or (cycle.callbacksSinceTap == 1 and not alternate) then
-            local ok, plan, reason = pcall(Recovery.tapPlan, r, button, cycle.lastTap)
+            local ok, plan, reason = pcall(Recovery.tapPlan, r, button, cycle.lastTap, attempt)
             if ok then tap = plan end
             attempt.tapStatus = tap and "hit-verified" or reason or "input-check-failed"
+            if attempt.tapStatus == "reach-unverified" then
+                -- No new dispatch. Keep the old reset watcher and recheck
+                -- layout in case the overlay moves away on its own.
+                if not cycle.needsTouch then
+                    cycle.needsTouch = true
+                    if S.RebirthAttempt then S.RebirthAttempt.tapStatus = attempt.tapStatus end
+                    Recovery.wait(attempt.tapStatus, "Bật Record events rồi chạm Rebirth miễn phí một lần để xác nhận vùng chạm.")
+                end
+                return false, "wait-touch"
+            end
         end
         if not alternate then preferred = cycle.lastCallback end
     end
@@ -2931,8 +3052,11 @@ function Recovery.submit(epoch, cycle, r, button, current, required, source, pat
         S.NextRebirthAt = cycle.sentAt + CONFIG.RebirthMinGap
         S.Attempts = S.Attempts + 1
         cycle.id = S.Attempts
-        -- Repeated misses must not keep other features busy indefinitely.
-        cycle.deadline = cycle.deadline or cycle.sentAt + CONFIG.RebirthWait
+        Recovery.clearTouch()
+        cycle.needsTouch = nil
+        -- Limit the busy loop per cycle. Timeouts belong to each send.
+        cycle.deadline = cycle.sentAt + CONFIG.RebirthWait
+        cycle.busyUntil = cycle.busyUntil or cycle.deadline
         Recovery.pending, Recovery.status = cycle, nil
         S.RebirthAttempt, S.RebirthFight = attempt, nil
         -- A retry can start millions of levels above the first attempt.
@@ -2973,8 +3097,8 @@ function Recovery.submit(epoch, cycle, r, button, current, required, source, pat
     if Recovery.pending ~= cycle then return end
     cycle.check = {record = r, button = button, path = path, sentLevel = current,
         required = required, retryAt = math.max(S.NextRebirthAt, cycle.sentAt + CONFIG.RebirthRetryWait)}
+    cycle.deadline = os.clock() + CONFIG.RebirthWait
     if not attempt.retryOf then
-        cycle.deadline = os.clock() + CONFIG.RebirthWait
         tools.Telegram.Notify("Đã bấm Rebirth ở Level " .. current .. ". Chưa xác nhận kết quả.")
         report("Da bam Rebirth. Cho Level dat lai...")
     else
@@ -3019,7 +3143,12 @@ function Recovery.recheck(epoch, cycle, now)
     if not check.readyAt then check.readyAt = now + 0.25; return end
     if now < check.readyAt or not rebirthActive(epoch) or Recovery.pending ~= cycle then return end
     cycle.check = nil
-    return Recovery.submit(epoch, cycle, r, check.button, current, required, "stalled-popup", check.path)
+    local sent, why = Recovery.submit(epoch, cycle, r, check.button, current, required, "stalled-popup", check.path)
+    if why == "wait-touch" and Recovery.pending == cycle then
+        check.readyAt, check.retryAt = nil, now + 1
+        cycle.check = check
+    end
+    return sent
 end
 
 local function tickRebirth(epoch)
@@ -3071,6 +3200,10 @@ local function tickRebirth(epoch)
         return
     end
     S.KnownRequirement = required
+    -- The opening decision may have used a stale hidden gauge. Report
+    -- the live requirement used for the action as well as the opening one.
+    if gate.required and gate.required ~= required then gate.openRequired = gate.required end
+    gate.current, gate.required = current, required
     local path = objectPath(r.Bar)
     if resolvePath(path) ~= r.Bar then report("Thanh Level Rebirth khong duy nhat."); return end
     local button = confirmationTarget(r)
@@ -5377,7 +5510,7 @@ print('[SASP Hub] Loaded. No external script downloads. All toggles OFF by defau
 
 end
 
--- Roblox Hub runtime v2.7.0. Build with tools/release.py package-hub.
+-- Roblox Hub runtime v2.7.1. Build with tools/release.py package-hub.
 -- HUB_VERSION, HUB_CATALOG and HUB_MODULES are injected at build time.
 -- All modules are local. Only explicit Telegram delivery uses outbound HTTP.
 
