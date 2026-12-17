@@ -535,6 +535,11 @@ function M.new(options)
             return (mode=='lazy'or mode=='ambiguous'or mode=='unrelated')and mode or 'regular'
         end
         local function updateLevel()
+            -- The icon keeps updating even when the popup label is still loading.
+            if sim.opener and sim.progress and sim.progress.Parent==sim.opener then
+                local percent=math.floor(100.0*sim.controls.level/math.max(1,sim.controls.requiredLevel))
+                sim.progress.Text=math.min(100,percent)..'%'
+            end
             if sim.levelBar and not sim.levelBar._destroyed then
                 sim.levelBar.Text=sim.controls.readable and ('Level '..tostring(sim.controls.level)..'/'..tostring(sim.controls.requiredLevel))or 'Loading...'
             end
@@ -546,7 +551,7 @@ function M.new(options)
             local buttons=make('Frame','Buttons',popup,{Position=pos(12,106),Size=size(276,56),BackgroundTransparency=1})
             local function rebirth()
                 if popup._destroyed or not popup.Visible then sim:event('fixture.rejected','Hidden rebirth button rejected');return end
-                if not sim.controls.readable or sim.controls.level<sim.controls.requiredLevel then sim:event('fixture.rejected','Insufficient simulated level');return end
+                if sim.controls.level<sim.controls.requiredLevel then sim:event('fixture.rejected','Insufficient simulated level');return end
                 -- Switching to noop while the popup is already open models a
                 -- successful callback with no visible change from the game.
                 if sim.controls.openerMode=='noop'then sim:event('fixture.unconfirmed','Rebirth had no effect');return end
@@ -605,6 +610,8 @@ function M.new(options)
         local function createOpener()
             sim.opener=fixtureButton('Rebirth','Rebirth',nested and nested.wrapper or menu,0,0,160,42)
             if nested then sim.opener.Name='Reach';sim.opener.Text='';sim.opener.BackgroundTransparency=1 end
+            sim.progress=make('TextLabel','Progress',sim.opener,{Position=pos(111,0),Size=size(48,20),
+                BackgroundTransparency=1,TextColor3=color(.75,.95,1),TextSize=13,Active=false})
             bindOpener()
         end
         function sim:updateFixture()

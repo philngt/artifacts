@@ -271,15 +271,15 @@ async function unsupported(session) {
   return 'Unknown PlaceId executes no module; the real diagnostics Copy log includes its place identity.';
 }
 
-async function levelGate(session) {
+async function progressGate(session) {
   await session.command({ action: 'configure', values: { level: 10, requiredLevel: 100, readable: true } });
   await loaded(session, 'one-plus-samurai-adventure');
   let state = await clickNamed(session, 'AutoHubFeature_auto-rebirth');
   requireThat(moduleState(state).autoRebirth === true, 'Real GUI click did not enable Rebirth');
   state = await session.command({ action: 'advance', seconds: 8 });
   requireThat(metric(state, 'popupOpens') === 0 && !state.controls.popupVisible,
-    'Automation opened the popup below the required level');
-  requireThat(metric(state, 'rebirths') === 0, 'Rebirth occurred below the required level');
+    'Automation opened the popup before the Rebirth icon reached 100%');
+  requireThat(metric(state, 'rebirths') === 0, 'Rebirth occurred before the Rebirth icon reached 100%');
   requireThat(state.controls.farmAuto === false, 'Auto Fight should start OFF');
   await session.command({ action: 'configure', values: { level: 100 } });
   state = await session.command({ action: 'advance', seconds: 8 });
@@ -288,7 +288,7 @@ async function levelGate(session) {
   requireThat(state.controls.farmAuto === false && metric(state, 'farmToggles') === 0,
     'Rebirth toggled Auto Fight even though it was already OFF');
   requireThat(metric(state, 'paidActions') === 0, 'Automation activated the paid sentinel');
-  return 'The popup opens once at the required level. Auto Fight stays OFF through the reset.';
+  return 'The popup opens once at 100%. Auto Fight stays OFF through the reset.';
 }
 
 async function samuraiLayout(session) {
@@ -302,12 +302,12 @@ async function samuraiLayout(session) {
   requireThat(moduleState(state).autoRebirth === true, 'Nested Rebirth icon still requires manual setup');
   state = await session.command({action: 'advance', seconds: 5});
   const bar = nodeNamed(state, 'Level', false);
-  requireThat(metric(state, 'popupOpens') === 0 && !bar.visible, 'Reach opened one level early');
-  requireThat(bar.text === 'Level 1234/1235' && state.logs.includes('Last read level: 1234/1235'),
-    'The hidden Gauge/Level was not recognized');
+  requireThat(metric(state, 'popupOpens') === 0 && !bar.visible, 'Reach opened at 99%');
+  requireThat(bar.text === 'Level 1234/1235' && nodeNamed(state, 'Progress').text === '99%',
+    'The nested icon must show 99% at 1234/1235');
   requireThat(state.controls.farmAuto === true && metric(state, 'farmToggles') === 0,
     'Auto Fight must stay ON before rebirth');
-  requireThat(moduleState(state).attempts === 0 && metric(state, 'rebirths') === 0, 'A below-level confirmation was attempted');
+  requireThat(moduleState(state).attempts === 0 && metric(state, 'rebirths') === 0, 'A confirmation was attempted at 99%');
   await session.command({action: 'configure', values: {level: 1235}});
   state = await session.command({action: 'advance', seconds: 10});
   requireThat(metric(state, 'popupOpens') === 1 && state.logs.includes('PlayerGui/SamuraiHud/Left/Rebirth/Reach')
@@ -317,22 +317,21 @@ async function samuraiLayout(session) {
     && !state.lastError, 'Expected one eligible free rebirth with no runtime errors');
   requireThat(state.controls.farmAuto === true && metric(state, 'farmToggles') === 1,
     'Expected one Auto Fight restoration after the delayed HUD reset');
-  return 'In a crowded HUD, the hidden gauge gates Reach and Auto Fight returns to ON after rebirth.';
+  return 'In a crowded HUD, Reach waits for 100% and Auto Fight returns to ON after rebirth.';
 }
 
 async function unreadableLevel(session) {
-  await session.command({ action: 'configure', values: { level: 100, requiredLevel: 100, readable: false } });
+  let state = await session.command({ action: 'configure', values: { level: 101, requiredLevel: 100, readable: false } });
+  requireThat(nodeNamed(state, 'Progress').text === '100%' && nodeNamed(state, 'LevelBar', false).text === 'Loading...',
+    'Fixture must cap progress at 100% while the popup label is loading');
   await loaded(session, 'one-plus-samurai-adventure');
   await clickNamed(session, 'AutoHubFeature_auto-rebirth');
-  let state = await session.command({ action: 'advance', seconds: 8 });
-  requireThat(metric(state, 'popupOpens') === 0 && metric(state, 'rebirths') === 0,
-    'Unreadable level text triggered a popup or rebirth');
-  await session.command({ action: 'configure', values: { readable: true } });
   state = await session.command({ action: 'advance', seconds: 8 });
-  requireThat(metric(state, 'popupOpens') === 1 && metric(state, 'rebirths') === 1,
-    'Expected one rebirth once the level became readable');
+  requireThat(metric(state, 'popupOpens') === 1 && metric(state, 'rebirths') === 1
+    && moduleState(state).attempts === 1 && nodeNamed(state, 'Progress').text === '1%',
+    'Expected one free Rebirth and a progress reset without readable level text');
   requireThat(metric(state, 'paidActions') === 0, 'Unreadable-level handling invoked the paid sentinel');
-  return 'Loading/unreadable text pauses the action; restoring the label lets the same module continue.';
+  return 'The 100% badge triggers a single free Rebirth while the Level label is loading.';
 }
 
 async function idleBalance(session) {
@@ -513,13 +512,13 @@ async function passiveLearning(session) {
   await clickNamed(session, 'AutoHubFeature_auto-rebirth');
   state = await session.command({ action: 'advance', seconds: 8 });
   requireThat(metric(state, 'popupOpens') === beforeOpens && metric(state, 'rebirths') === 0,
-    'The learned opener was used below the level threshold');
+    'The learned opener was used before the icon reached 100%');
   await session.command({action: 'configure', values: {level: 100}});
   state = await session.command({action: 'advance', seconds: 8});
   requireThat(metric(state, 'popupOpens') === beforeOpens + 1 && metric(state, 'rebirths') === 1,
     'Expected one eligible rebirth via the naturally learned opener');
   requireThat(metric(state, 'paidActions') === 0, 'Passive learning selected a paid action');
-  return 'A natural unknown-icon click creates an evidence-backed profile without Choose/Save; Reload preserves it and automation still obeys the level gate.';
+  return 'A natural unknown-icon click creates an evidence-backed profile without Choose/Save; Reload preserves it and automation waits for 100%.';
 }
 
 async function saspFarm(session) {
@@ -818,7 +817,7 @@ async function guidedRebirth(session) {
   requireThat(moduleState(state).autoRebirth === true, 'The guide enable control did not enable Auto Rebirth');
   state = await session.command({action: 'advance', seconds: 8});
   requireThat(metric(state, 'popupOpens') === 1 && metric(state, 'rebirths') === 0,
-    'Guided automation reopened below the required level');
+    'Guided automation reopened before the Rebirth icon reached 100%');
   await session.command({action: 'configure', values: {level: 100}});
   state = await session.command({action: 'advance', seconds: 8});
   requireThat(metric(state, 'popupOpens') === 2 && metric(state, 'rebirths') === 1 && metric(state, 'paidActions') === 0,
@@ -829,7 +828,7 @@ async function guidedRebirth(session) {
     'Finishing setup expanded the full hub or stopped the enabled automation');
   requireThat(!nodeNamed(state, 'AutoHubGuide', false).visible, 'Completed onboarding remained visible');
   nodeNamed(state, 'AutoHubLauncher');
-  return 'The compact touch guide exposes the actual game icon, learns its real popup transition, requires explicit enable, and runs the level-gated loop before finishing as an icon.';
+  return 'The compact touch guide exposes the actual game icon, learns its real popup transition, requires explicit enable, and waits for 100% before finishing as an icon.';
 }
 
 async function guidedManualPicker(session) {
@@ -865,11 +864,11 @@ const CHECKS = [
   ['shared-sasp', 'Shared tools in Steal a Superpower!', 'sasp', {}, sharedTools],
   ['shared-unsupported', 'Shared tools without a game module', 'unsupported', {width: 390, height: 844}, sharedTools],
   ['shared-telegram', 'Telegram demo in the shared tab', 'samurai', {width: 390, height: 844}, sharedTelegram],
-  ['level-gate', 'Samurai: level gate and Auto Fight OFF', 'samurai',
-    {controls: {farmMode: 'off'}}, levelGate],
-  ['samurai-layout', 'Samurai: nested Reach, Gauge/Level and Auto Fight ON', 'samurai',
+  ['level-gate', 'Samurai: 100% progress and Auto Fight OFF', 'samurai',
+    {controls: {farmMode: 'off'}}, progressGate],
+  ['samurai-layout', 'Samurai: nested Reach, 99% to 100% and Auto Fight ON', 'samurai',
     {controls: {level: 1234, requiredLevel: 1235, farmMode: 'samurai-alert'}}, samuraiLayout],
-  ['unreadable-level', 'Samurai: unreadable level pause/resume', 'samurai', {}, unreadableLevel],
+  ['unreadable-level', 'Samurai: 100% with unreadable level', 'samurai', {}, unreadableLevel],
   ['idle-balance', 'Anti-AFK: balanced idle input and Stop', 'samurai', {}, idleBalance],
   ['proactive-afk', 'Anti-AFK: 75-second timer while collapsed', 'samurai', {}, proactiveAfk],
   ['samurai-farm', 'Auto Farm: World Boss recovery at Home', 'samurai', {controls: {farmMode: 'stuck'}}, samuraiFarm],
@@ -899,7 +898,7 @@ const CHECKS = [
   ['lazy-learning', 'Samurai: natural click with a newly created popup', 'samurai', {}, lazyLearning],
   ['recorder-report', 'Recorder: OFF behavior and private JSON export', 'samurai', {}, recorderReport],
   ['open-three', 'Samurai: exact Open 3, bounded cadence and Stop All', 'samurai', {}, openThree],
-  ['guided-rebirth', 'Onboarding: compact touch guide and level-gated activation', 'samurai', {width: 390, height: 844}, guidedRebirth],
+  ['guided-rebirth', 'Onboarding: compact touch guide and activation at 100%', 'samurai', {width: 390, height: 844}, guidedRebirth],
   ['guided-manual', 'Onboarding: compact manual picker and Save', 'samurai', {width: 844, height: 320}, guidedManualPicker],
   ['worker-isolation', 'Browser: independent workers preserve the current session', 'samurai', {}, workerIsolation],
   ['export-replay', 'Browser: bundle hash and exact report replay', 'sasp', {}, exportedReplay],
