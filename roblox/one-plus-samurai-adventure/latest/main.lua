@@ -903,21 +903,21 @@ end
 -- Standalone builds use a private instance. A hub wrapper shadows this local.
 local HUB_TOOLS
 
--- +1 Samurai Adventure | Rebirth, Anti-AFK, Open 3, Auto Farm and Auto Raid | v1.9.3
+-- +1 Samurai Adventure | Rebirth, Anti-AFK, Open 3, Auto Farm and Auto Raid | v1.9.4
 -- Game: https://www.roblox.com/games/120076752101491
 -- Build the standalone module with tools/release.py to include the shared factory.
 -- The hub passes its own instance. Telegram delivery requires explicit opt-in.
 --
 -- HOW TO USE
--- Run through Roblox Hub v2.7.3 for all shared controls. Automation starts
+-- Run through Roblox Hub v2.7.4 for all shared controls. Automation starts
 -- OFF; Record events starts ON and observes only natural mouse/touch gestures.
 -- The embedded hub offers guided setup and compacts its board while the user
 -- touches the real game icon. Natural learning and explicit manual selection
 -- both finish with a separate Enable action; saving an icon never enables auto.
 -- Known Rebirth controls can be recognized from the existing popup structure.
 -- Only the Rebirth icon's own 100% badge authorizes opening and confirming.
--- Level readings are optional diagnostics. Retry at most twice on the same
--- free control while the badge is full. A drop below 100% ends the cycle.
+-- Level readings are optional diagnostics. Retry the original free control
+-- after 1 s, then 2 s, then every 3 s while the same full popup is valid.
 -- Auto mode tries another available event or a hit-tested click on the
 -- same free button. Never send a second action in the same attempt.
 -- Remember Auto Fight for this cycle only; restore it after a progress reset.
@@ -947,7 +947,8 @@ local HUB_TOOLS
 -- cannot be kept running by this script. Live Roblox/Delta validation is pending.
 
 local CONFIG = {
-    RebirthRescan = 3, RebirthMinGap = 2, RebirthRetryWait = 5, RebirthMaxRetries = 2,
+    RebirthRescan = 3, RebirthMinGap = 2, RebirthRetryDelays = {1, 2, 3},
+    RetryValidation = 0.25, FastResetWindow = 5,
     AutoRebirth = false, InputSettle = 0.10, InputHold = 0.15, StillSpeed = 0.5,
     OpenWait = 3, -- bounded popup observation window
     RebirthWait = 24, FightWait = 12, FightSettle = 1.5,
@@ -996,7 +997,7 @@ local S = {
     OpenInput = nil, OpenNext = "Activated", OpenFailures = 0,
     Learning = false, LearnConnections = {}, LearnEpoch = 0,
     Pick = nil, PickGesture = nil,
-    Epoch = 0, Version = "1.9.3", Embedded = false,
+    Epoch = 0, Version = "1.9.4", Embedded = false,
     ObserverEpoch = 0, ObserverState = "waiting", ObserverReason = "Click the normal Rebirth icon once to learn it.",
     Observation = nil,
     LearnedProfile = rememberedProfile, ObserverCallbacks = setmetatable({}, {__mode = "k"}),
@@ -1205,7 +1206,7 @@ S.Collapsed = false
 make("UICorner", panel, {CornerRadius = UDim.new(0, 10)})
 local title = make("TextLabel", panel, {
     Size = UDim2.new(1, -44, 0, 32), Position = UDim2.fromOffset(8, 0),
-    Text = "SAMURAI v1.9.3 | Auto Rebirth", Active = true,
+    Text = "SAMURAI v1.9.4 | Auto Rebirth", Active = true,
     BackgroundTransparency = 1, TextColor3 = Color3.new(1, 1, 1),
     Font = Enum.Font.GothamBold, TextSize = 13,
     TextXAlignment = Enum.TextXAlignment.Left,
@@ -1267,7 +1268,7 @@ local function refresh()
     openEventButton.Text = "Mo: " .. S.OpenMode
     learnButton.Text = S.Learning and "Huy chon" or "Chon nut mo"
     pickerLayer.Visible = S.Learning and (S.Embedded or not S.Collapsed)
-    title.Text = S.Collapsed and "SAMURAI v1.9.3" or "SAMURAI v1.9.3 | Auto Rebirth"
+    title.Text = S.Collapsed and "SAMURAI v1.9.4" or "SAMURAI v1.9.4 | Auto Rebirth"
     collapseButton.Text = S.Collapsed and "+" or "-"
     saveButton.BackgroundColor3 = S.Learning and S.Pick
         and Color3.fromRGB(45, 110, 77) or Color3.fromRGB(55, 66, 85)
@@ -2570,7 +2571,7 @@ local function watchReset(epoch, cycle)
                 observedAt = os.clock() - S.LogStarted}
         elseif poll and percent == 100 and label == cycle.label and visible(label)
             and cycle.fightButton and not cycle.fightButton:IsDescendantOf(playerGui)
-            and os.clock() - cycle.sentAt <= CONFIG.RebirthRetryWait then
+            and os.clock() - cycle.sentAt <= CONFIG.FastResetWindow then
             -- With a very fast refill, the first rendered frame can already
             -- show 100%. Require BOTH the original panel closing and the
             -- game replacing its Auto Fight control. A close alone is not a reset.
@@ -2608,6 +2609,17 @@ local function watchReset(epoch, cycle)
         end
         return hit
     end
+end
+
+-- Wake for both validation samples even when the cycle has yielded the
+-- busy loop to other tools. Never replay missed intervals in a burst.
+function Recovery.nextPoll(cycle, now, interval)
+    local check = cycle.check
+    if check then
+        local due = check.readyAt or (check.retryAt - CONFIG.RetryValidation)
+        if due > now + 1e-6 then return math.max(0.05, math.min(interval, due - now)) end
+    end
+    return interval
 end
 
 -- Retain a single in-flight cycle across pauses and errors. Between late
@@ -2699,11 +2711,11 @@ local function afterRebirth(epoch, pending)
                     tools.Telegram.Notify(message)
                 end
             end
-            return 1
+            return Recovery.nextPoll(pending, now, 1)
         end
         -- A fresh response window must not keep other tools locked out.
-        if not pending.resetAt and now >= pending.busyUntil then return 1 end
-        task.wait(pending.resetAt and 0.1 or 0.25)
+        if not pending.resetAt and now >= pending.busyUntil then return Recovery.nextPoll(pending, now, 1) end
+        task.wait(Recovery.nextPoll(pending, now, pending.resetAt and 0.1 or 0.25))
     end
     if not rebirthActive(epoch) or Recovery.pending ~= pending then return 0.25 end
     Recovery.pending, Recovery.status = nil, nil
@@ -2966,6 +2978,9 @@ function Recovery.submit(epoch, cycle, r, button, current, required, source, pat
         Recovery.pending, Recovery.status = cycle, nil
         S.RebirthAttempt, S.RebirthFight = attempt, nil
         cycle.sends = (cycle.sends or 0) + 1
+        local delays = CONFIG.RebirthRetryDelays
+        attempt.retryDelaySeconds = delays[math.min(cycle.sends, #delays)]
+        attempt.retryCount = cycle.sends - 1
         cycle.record = r
         cycle.readReset = watchReset(epoch, cycle)
         attempt.attempt, attempt.dispatchId, attempt.event, attempt.result = S.Attempts, id, event, "waiting-reset"
@@ -3001,24 +3016,32 @@ function Recovery.submit(epoch, cycle, r, button, current, required, source, pat
         return
     end
     if Recovery.pending ~= cycle then return end
-    -- A stuck 100% badge must not cause an endless stream of clicks.
-    if cycle.sends <= CONFIG.RebirthMaxRetries then
-        cycle.check = {record = r, button = button, path = path,
-            retryAt = math.max(S.NextRebirthAt, cycle.sentAt + CONFIG.RebirthRetryWait * cycle.sends)}
-    end
-    cycle.deadline = os.clock() + CONFIG.RebirthWait
+    -- Only a normally returned action on this popup can rearm a retry.
+    -- The two-second minimum applies to new cycles, not rejected sends.
+    local returnedAt = os.clock()
+    cycle.check = {record = r, button = button, path = path,
+        retryAt = returnedAt + attempt.retryDelaySeconds}
+    cycle.deadline = returnedAt + CONFIG.RebirthWait
     if not attempt.retryOf then
         tools.Telegram.Notify("Đã bấm Rebirth ở 100%. Chưa xác nhận kết quả.")
         report("Đã bấm Rebirth. Chờ tiến độ đặt lại.")
     else
-        report("Đã gửi lại Rebirth ở 100%. Chờ tiến độ đặt lại.")
+        report("Đã thử lại Rebirth lần " .. attempt.retryCount .. ". Chờ tiến độ đặt lại.")
     end
     return true
 end
 
 function Recovery.recheck(epoch, cycle, now)
     local check = cycle.check
-    if now < check.retryAt then return end
+    if now + 1e-6 < check.retryAt - CONFIG.RetryValidation then return end
+    if check.readyAt and now + 1e-6 >= check.readyAt then
+        -- A response scheduled for this same frame wins over another send.
+        -- Recheck cancellation, the reset and all UI evidence after yielding.
+        task.wait()
+        if not rebirthActive(epoch) or Recovery.pending ~= cycle or cycle.check ~= check then return end
+        if cycle.readReset(epoch) then return true end
+        now = os.clock()
+    end
     if not Recovery.inputReady(now) then
         check.readyAt = nil
         return
@@ -3040,16 +3063,23 @@ function Recovery.recheck(epoch, cycle, now)
     -- The game can briefly disable its button while processing a request.
     -- Never switch targets, and validate again once the button is ready.
     if confirmationTarget(r) ~= check.button then check.readyAt = nil; return end
-    local percent, _, label = menuPercent(progressButton())
-    local fight = Farm.readFight()
-    if percent ~= 100 or label ~= cycle.label or (cycle.before and fight and fight ~= cycle.before) then
+    local percent, _, label = menuPercent(progressButton(), cycle.label)
+    if percent ~= 100 or label ~= cycle.label then
         cycle.check = nil
         return
     end
-    -- Two separate, fully validated polls give delayed UI changes priority.
-    if not check.readyAt then check.readyAt = now + 0.25; return end
-    if now < check.readyAt or not rebirthActive(epoch) or Recovery.pending ~= cycle then return end
+    -- An Auto Fight transition alone neither confirms Rebirth nor cancels
+    -- the loop. Require two stable samples and keep the pre-popup state.
+    local fight, fightButton = Farm.readFight()
+    if not check.readyAt or check.fight ~= fight or check.fightButton ~= fightButton then
+        check.fight, check.fightButton = fight, fightButton
+        check.readyAt = math.max(check.retryAt, now + CONFIG.RetryValidation)
+        return
+    end
+    if now + 1e-6 < check.readyAt or not rebirthActive(epoch) or Recovery.pending ~= cycle then return end
     cycle.check = nil
+    -- A rebuild observed before this send cannot confirm this send later.
+    cycle.fightButton = fightButton or cycle.fightButton
     local current, required = logLevel(r)
     local sent, why = Recovery.submit(epoch, cycle, r, check.button, current, required, "stalled-popup", check.path)
     if why == "wait-touch" and Recovery.pending == cycle then
