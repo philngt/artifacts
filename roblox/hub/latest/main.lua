@@ -1,6 +1,6 @@
 -- Generated Roblox Hub; modules are pinned and bundled locally.
-local HUB_VERSION = "v2.7.1"
-local HUB_CATALOG = {{["name"] = "+1 Samurai Adventure", ["placeIds"] = {120076752101491}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "executor", ["guiName"] = "__SAMURAI_AFK_REBIRTH_V1", ["hideMethod"] = "CancelSelection", ["key"] = "__SAMURAI_AFK_REBIRTH_V1", ["logMethod"] = "ExportLogs", ["preserveFields"] = {"OpenPath", "LearnedProfile"}, ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "3283ef2418c6afc013c86b3d78f9f2ba1f7f5ef0c516115c96e674e1954e5bc1", ["sharedVersion"] = "v1.3.0", ["slug"] = "one-plus-samurai-adventure", ["sourcePath"] = "games/one-plus-samurai-adventure/versions/v1.9.1/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v1.9.1"}, {["name"] = "Steal a Superpower!", ["placeIds"] = {74183246285569}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "global", ["guiName"] = "SASPSelfContainedHub", ["key"] = "SASPHubState", ["logMethod"] = "ExportLogs", ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "d36bc830905101f0fa753e50ed77a3f87a357d824071078126d04128865ff545", ["slug"] = "steal-a-superpower", ["sourcePath"] = "games/steal-a-superpower/versions/v0.2.0/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v0.2.0"}}
+local HUB_VERSION = "v2.7.2"
+local HUB_CATALOG = {{["name"] = "+1 Samurai Adventure", ["placeIds"] = {120076752101491}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "executor", ["guiName"] = "__SAMURAI_AFK_REBIRTH_V1", ["hideMethod"] = "CancelSelection", ["key"] = "__SAMURAI_AFK_REBIRTH_V1", ["logMethod"] = "ExportLogs", ["preserveFields"] = {"OpenPath", "LearnedProfile"}, ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "0ca5d5d092e0310813f1ce7e47cf7e8366a1e1bc608743a33f490278d87e36d8", ["sharedVersion"] = "v1.3.0", ["slug"] = "one-plus-samurai-adventure", ["sourcePath"] = "games/one-plus-samurai-adventure/versions/v1.9.2/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v1.9.2"}, {["name"] = "Steal a Superpower!", ["placeIds"] = {74183246285569}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "global", ["guiName"] = "SASPSelfContainedHub", ["key"] = "SASPHubState", ["logMethod"] = "ExportLogs", ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "d36bc830905101f0fa753e50ed77a3f87a357d824071078126d04128865ff545", ["slug"] = "steal-a-superpower", ["sourcePath"] = "games/steal-a-superpower/versions/v0.2.0/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v0.2.0"}}
 local HUB_MODULES = {}
 -- Hub shared tools v1.3.0. The packager embeds this factory once.
 -- All delivery is opt-in. Only the Telegram transport can read credentials.
@@ -897,27 +897,26 @@ end
 local HUB_TOOLS
 
 HUB_MODULES["one-plus-samurai-adventure"] = function(HUB_TOOLS)
--- +1 Samurai Adventure | Rebirth, Anti-AFK, Open 3, Auto Farm and Auto Raid | v1.9.1
+-- +1 Samurai Adventure | Rebirth, Anti-AFK, Open 3, Auto Farm and Auto Raid | v1.9.2
 -- Game: https://www.roblox.com/games/120076752101491
 -- Build the standalone module with tools/release.py to include the shared factory.
 -- The hub passes its own instance. Telegram delivery requires explicit opt-in.
 --
 -- HOW TO USE
--- Run through Roblox Hub v2.7.1 for all shared controls. Automation starts
+-- Run through Roblox Hub v2.7.2 for all shared controls. Automation starts
 -- OFF; Record events starts ON and observes only natural mouse/touch gestures.
 -- The embedded hub offers guided setup and compacts its board while the user
 -- touches the real game icon. Natural learning and explicit manual selection
 -- both finish with a separate Enable action; saving an icon never enables auto.
 -- Known Rebirth controls can be recognized from the existing popup structure.
--- A full Rebirth badge and live HUD level can open a stale or lazy panel.
--- Only its visible numeric gauge can authorize a free confirmation.
--- Retry a missed free confirmation only if the same open gauge exceeds
--- the level at the latest dispatch. Growth never counts as a reset.
+-- Only the Rebirth icon's own 100% badge authorizes opening and confirming.
+-- Level readings are optional diagnostics. Retry at most twice on the same
+-- free control while the badge is full. A drop below 100% ends the cycle.
 -- Auto mode tries another available event or a hit-tested click on the
 -- same free button. Never send a second action in the same attempt.
--- Remember Auto Fight for this cycle only; restore it after a level reset.
+-- Remember Auto Fight for this cycle only; restore it after a progress reset.
 -- For an unknown icon, click the game's real Rebirth menu normally once while
--- its popup is closed. A unique visible popup with a readable Level bar teaches
+-- its popup is closed. A unique visible popup with a free action teaches
 -- that opener automatically. No Choose/Save step is required for this workflow.
 -- Advanced Choose/Save remains available when passive learning cannot confirm
 -- the transition. It selects a binding without claiming that its callback works.
@@ -942,7 +941,7 @@ HUB_MODULES["one-plus-samurai-adventure"] = function(HUB_TOOLS)
 -- cannot be kept running by this script. Live Roblox/Delta validation is pending.
 
 local CONFIG = {
-    RebirthRescan = 3, RebirthMinGap = 2, RebirthRetryWait = 5,
+    RebirthRescan = 3, RebirthMinGap = 2, RebirthRetryWait = 5, RebirthMaxRetries = 2,
     AutoRebirth = false,
     OpenWait = 3, -- bounded popup observation window
     RebirthWait = 24, FightWait = 12, FightSettle = 1.5,
@@ -991,7 +990,7 @@ local S = {
     OpenInput = nil, OpenNext = "Activated", OpenFailures = 0,
     Learning = false, LearnConnections = {}, LearnEpoch = 0,
     Pick = nil, PickGesture = nil,
-    Epoch = 0, Version = "1.9.1", Embedded = false,
+    Epoch = 0, Version = "1.9.2", Embedded = false,
     ObserverEpoch = 0, ObserverState = "waiting", ObserverReason = "Click the normal Rebirth icon once to learn it.",
     Observation = nil,
     LearnedProfile = rememberedProfile, ObserverCallbacks = setmetatable({}, {__mode = "k"}),
@@ -1198,7 +1197,7 @@ S.Collapsed = false
 make("UICorner", panel, {CornerRadius = UDim.new(0, 10)})
 local title = make("TextLabel", panel, {
     Size = UDim2.new(1, -44, 0, 32), Position = UDim2.fromOffset(8, 0),
-    Text = "SAMURAI v1.9.1 | Auto Rebirth", Active = true,
+    Text = "SAMURAI v1.9.2 | Auto Rebirth", Active = true,
     BackgroundTransparency = 1, TextColor3 = Color3.new(1, 1, 1),
     Font = Enum.Font.GothamBold, TextSize = 13,
     TextXAlignment = Enum.TextXAlignment.Left,
@@ -1260,7 +1259,7 @@ local function refresh()
     openEventButton.Text = "Mo: " .. S.OpenMode
     learnButton.Text = S.Learning and "Huy chon" or "Chon nut mo"
     pickerLayer.Visible = S.Learning and (S.Embedded or not S.Collapsed)
-    title.Text = S.Collapsed and "SAMURAI v1.9.1" or "SAMURAI v1.9.1 | Auto Rebirth"
+    title.Text = S.Collapsed and "SAMURAI v1.9.2" or "SAMURAI v1.9.2 | Auto Rebirth"
     collapseButton.Text = S.Collapsed and "+" or "-"
     saveButton.BackgroundColor3 = S.Learning and S.Pick
         and Color3.fromRGB(45, 110, 77) or Color3.fromRGB(55, 66, 85)
@@ -1435,24 +1434,6 @@ local function exactRebirth(buttonObject)
     return matched
 end
 
--- Require a nearby level bar to distinguish the action from the menu opener.
-local function nearbyBar(buttonObject, requireVisible)
-    local parent = buttonObject.Parent
-    for _ = 1, 3 do
-        if not parent or parent == playerGui or parent:IsA("ScreenGui") then break end
-        local found
-        for _, node in ipairs(parent:GetDescendants()) do
-            if (not requireVisible or visible(node)) and levels(node) then
-                if found then return nil end
-                found = node
-            end
-        end
-        if found then return found, parent end
-        parent = parent.Parent
-    end
-    return nil
-end
-
 -- Use names and classes together. A duplicate at any level invalidates the
 -- lookup, even when one of the matching buttons would otherwise be usable.
 local function resolvePath(path, root)
@@ -1528,59 +1509,47 @@ local function freeControl(content, requireVisible)
     return button, reach
 end
 
+-- Optional diagnostic only. Do not wait for the panel to render Level.
 local function popupGauge(content)
-    local gauge, duplicate = oneChild(content, "Gauge")
-    if duplicate or (gauge and not gauge:IsA("GuiObject")) then return nil, "ambiguous-gauge" end
-    if not gauge then return nil, "missing-gauge" end
-    local holder, repeated = oneChild(gauge, "Level")
-    if repeated then return nil, "ambiguous-level" end
-    if not holder then return nil, "missing-gauge" end
-    -- A frame can wrap the numeric text. Only accept one actual level in
-    -- this gauge, and never search the whole panel for a number.
-    local bar
-    for _, node in ipairs(gauge:GetDescendants()) do
-        if levels(node) then
-            if bar or not (node == holder or node:IsDescendantOf(holder)) then
-                return nil, "ambiguous-level"
-            end
-            bar = node
+    local gauge = oneChild(content, "Gauge")
+    local holder = gauge and oneChild(gauge, "Level")
+    if not holder or isText(holder) then return holder end
+    local label
+    for _, node in ipairs(holder:GetDescendants()) do
+        if isText(node) then
+            if label then return end
+            label = node
         end
     end
-    if not bar then return nil, "unreadable-gauge" end
-    return bar
+    return label
 end
 
 local function actionRecords(requireVisible)
     if playerGui:FindFirstChild("SamuraiRebirth") or hudReach() then
-        local content = resolvePath(POPUP_CONTENT)
-        if not content then
-            local parent = playerGui
-            for _, part in ipairs(POPUP_CONTENT) do
-                local child, duplicate = oneChild(parent, part.Name)
-                if duplicate or (child and child.ClassName ~= part.ClassName) then
-                    return {}, "ambiguous-popup"
-                end
-                if not child then break end
-                parent = child
+        local content = playerGui
+        for _, part in ipairs(POPUP_CONTENT) do
+            local child, duplicate = oneChild(content, part.Name)
+            if duplicate or (child and child.ClassName ~= part.ClassName) then
+                return {}, "ambiguous-popup"
             end
-            return {}, "missing-panel"
+            if not child then return {}, "missing-panel" end
+            content = child
         end
         local action, reach = freeControl(content, requireVisible)
         if not action then return {}, "invalid-action" end
-        local bar, reason = popupGauge(content)
+        local bar = popupGauge(content)
         -- A nested title on Reach is part of this same action. A second
         -- Rebirth button elsewhere in the panel still blocks dispatch.
         for _, node in ipairs(content.Parent:GetDescendants()) do
             if node ~= action and node ~= reach and node:IsA("GuiButton")
                 and (not requireVisible or visible(node)) and exactRebirth(node) then
-                if not bar then return {}, "ambiguous-popup" end
                 return {{Button = action, Bar = bar, Scope = content}, {Button = node, Bar = bar, Scope = content}}
             end
         end
-        if not bar then return {}, reason end
-        if requireVisible and not visible(bar) then return {}, "hidden-gauge" end
         return {{Button = action, Reach = reach, Bar = bar, Scope = content}}
     end
+    -- A menu icon can have the same title as the action. Restrict the
+    -- legacy search to a nearby popup, never to the entire game screen.
     local found, seen = {}, {}
     for _, node in ipairs(playerGui:GetDescendants()) do
         if isText(node) and clean(node.Text) == "rebirth" and not ownedUI(node)
@@ -1588,23 +1557,20 @@ local function actionRecords(requireVisible)
             local b = nearestButton(node)
             if b and not seen[b] and exactRebirth(b) then
                 seen[b] = true
-                local bar, scope = nearbyBar(b, requireVisible)
-                if bar then table.insert(found, {Button = b, Bar = bar, Scope = scope}) end
+                local scope = b.Parent
+                for _ = 1, 3 do
+                    if not scope or scope == playerGui or scope:IsA("ScreenGui") then break end
+                    local bar = oneChild(scope, "LevelBar")
+                    if bar or scope.Name == "Popup" or scope.Name == "RebirthPopup" then
+                        table.insert(found, {Button = b, Bar = bar, Scope = scope})
+                        break
+                    end
+                    scope = scope.Parent
+                end
             end
         end
     end
-    -- A toolbar button may share a broad ancestor with the popup's level bar.
-    -- Prefer the action associated with the more specific container of that bar.
-    local localRecords = {}
-    for _, r in ipairs(found) do
-        local broad = false
-        for _, other in ipairs(found) do
-            if other ~= r and other.Bar == r.Bar and other.Scope ~= r.Scope
-                and other.Scope:IsDescendantOf(r.Scope) then broad = true; break end
-        end
-        if not broad then table.insert(localRecords, r) end
-    end
-    return localRecords
+    return found
 end
 
 local rememberPopupContext
@@ -1685,7 +1651,7 @@ end
 
 rememberPopupContext = function(record)
     local actionPath, levelPath, popupPath = safeObjectPath(record.Button), safeObjectPath(record.Bar), safeObjectPath(record.Scope)
-    if not actionPath or not levelPath or not popupPath then return end
+    if not actionPath or not popupPath then return end
     S.ValidatedActionPath = actionPath
     if type(S.LearnedProfile) == "table" then
         S.LearnedProfile.actionPath, S.LearnedProfile.levelPath, S.LearnedProfile.popupPath = actionPath, levelPath, popupPath
@@ -1716,7 +1682,7 @@ local function findOpener()
                 and #actionRecords(false) <= 1 then return reach end
             return nil, "Khong xac dinh duoc duy nhat icon Rebirth dang hoat dong."
         end
-        -- Preserve the known structural route. A readable existing popup and one
+        -- Preserve the known structural route. An existing popup and one
         -- semantic Rebirth opener are required; unknown icons are never probed.
         local records = actionRecords(false)
         local names = OPENER_NAMES
@@ -1763,7 +1729,7 @@ local function findOpener()
 end
 
 local function awaitingKnownStructure()
-    -- A known semantic control may exist before its level label has loaded.
+    -- A known semantic control may exist before its popup has loaded.
     -- Keep the old waiting loop in that case. This is not an opener binding and
     -- grants no dispatch: ensureOpen still uses findOpener's complete structure.
     if S.OpenPath or playerGui:FindFirstChild("SamuraiHud") or #actionRecords(false) > 0 then return false end
@@ -1783,7 +1749,7 @@ local function awaitingKnownStructure()
 end
 
 local function popupPending(opener)
-    -- The panel can already be open while its level label is still loading.
+    -- The panel may appear before the free action is fully rendered.
     local content = resolvePath(POPUP_CONTENT)
     if content and visible(content) then return true end
     local function knownVisible(buttonObject)
@@ -1796,7 +1762,7 @@ local function popupPending(opener)
     if type(profile) == "table" and type(profile.actionPath) == "table"
         and knownVisible(resolvePath(profile.actionPath)) then return true end
     -- A menu label or shared visible container is not proof of an open popup.
-    -- Only a previously validated confirmation may pause us while its level loads.
+    -- Only a previously validated confirmation may pause us while it loads.
     return false
 end
 
@@ -2028,7 +1994,7 @@ local function saveOpener()
         return false, reason
     end
     -- Saving records an explicit user choice, not a closed-to-open transition.
-    -- Level parsing and callback compatibility are checked during automation.
+    -- Progress and callback compatibility are checked during automation.
     rememberOpener(b, pick.Input, pick.Path)
     S.LearnedProfile = {schemaVersion = 1, origin = "manual", placeId = game.PlaceId,
         moduleVersion = S.Version, path = serializable(S.OpenPath), evidence = {event = "explicit-selection", buttonClass = b.ClassName}}
@@ -2066,14 +2032,14 @@ end
 
 local function ensureOpen(epoch, snapshot)
     local r, count = visibleAction()
-    if r then S.LastPopup = "visible_readable"; return r end
+    if r then S.LastPopup = "visible-action"; return r end
     if count > 1 then S.LastPopup = "ambiguous"; report("Nhieu popup Rebirth. Chi de mot popup."); return nil end
     if popupPending(nil) then
-        S.LastPopup = "visible_waiting_level"
-        report("Popup da mo; cho thanh Level cap nhat.")
+        S.LastPopup = "visible_waiting_action"
+        report("Popup đã mở. Chờ nút Rebirth miễn phí.")
         return nil
     end
-    S.LastPopup = "closed_or_unreadable"
+    S.LastPopup = "closed"
     local opener, reason = findOpener()
     if not opener then S.RebirthGate.reason = "missing-opener"; report(reason); return nil end
     -- A badge belongs to this exact icon, never to another saved binding.
@@ -2082,28 +2048,24 @@ local function ensureOpen(epoch, snapshot)
         report("Icon đã lưu khác icon Rebirth 100%. Hãy chọn lại icon.")
         return nil
     end
-    if popupPending(opener) then S.LastPopup = "visible_waiting_level"; report("Popup da mo; cho thanh Level cap nhat."); return nil end
+    if popupPending(opener) then S.LastPopup = "visible_waiting_action"; report("Popup đã mở. Chờ nút Rebirth miễn phí."); return nil end
     S.LastPopup = "opening"
     report("Dang mo popup Rebirth...")
     local sent, used = press(opener, S.OpenMode, S.OpenInput, S.OpenNext, epoch, "opener")
     if not sent then S.RebirthGate.reason = "opener-not-dispatched"; report(used); return nil end
-    if snapshot.badge then
-        S.BadgeUsed = {level = snapshot.hudLevel}
-        snapshot.badge = nil
-    end
     -- A delayed popup may arrive after this poll's open timeout. Preserve
-    -- the pre-open state only for that gauge, epoch and next retry window.
+    -- the pre-open state only for that action, epoch and next retry window.
     snapshot.expires = os.clock() + CONFIG.OpenWait + CONFIG.RebirthRescan + 1
     S.OpenSnapshot = snapshot
     for _ = 0, math.ceil(CONFIG.OpenWait / 0.15) do
         if not S.Running or not S.AutoRebirth or S.Learning or S.Observation or S.Epoch ~= epoch then return nil end
         r, count = visibleAction()
         if r then
-            S.LastPopup = "visible_readable"
+            S.LastPopup = "visible-action"
             logEvent("popup.opened", {button = pathText(objectPath(opener)), event = used})
             rememberOpener(opener, S.OpenInput)
             S.OpenNext = used
-            -- Let the game's opener initialize/update its level UI, then reacquire.
+            -- Let the panel finish opening, then reacquire its free action.
             task.wait(0.3)
             if not S.Running or not S.AutoRebirth or S.Learning or S.Observation or S.Epoch ~= epoch then return nil end
             return visibleAction()
@@ -2112,14 +2074,12 @@ local function ensureOpen(epoch, snapshot)
         task.wait(0.15)
     end
     if not S.Running or S.Learning or S.Observation or S.Epoch ~= epoch then return nil end
-    if popupPending(opener) then S.LastPopup = "visible_waiting_level"; report("Popup da mo; cho thanh Level cap nhat."); return nil end
+    if popupPending(opener) then S.LastPopup = "visible_waiting_action"; report("Popup đã mở. Chờ nút Rebirth miễn phí."); return nil end
     -- Retry the alternate event on a LATER cycle, after checking visibility again.
     -- An immediate second click could toggle a slowly opening popup closed.
     S.OpenNext = used == "Activated" and "MouseButton1Click" or "Activated"
     S.OpenFailures = S.OpenFailures + 1
     -- A true open timeout may try the alternate input on a later cycle.
-    -- A visible but insufficient panel never takes this retry path.
-    S.BadgeUsed = nil
     S.LastPopup = "open_timeout"
     logEvent("popup.timeout", {button = pathText(objectPath(opener)), event = used, failures = S.OpenFailures, waitSeconds = CONFIG.OpenWait})
     if S.OpenFailures >= 3 then
@@ -2299,7 +2259,7 @@ local function evaluateObservation(observation)
         return
     end
     if not observation.Released or observation.Dragged then return end
-    if snapshot.count ~= 1 or not snapshot.currentLevel or not snapshot.requiredLevel then
+    if snapshot.count ~= 1 then
         observation.Stable = 0
         return
     end
@@ -2325,7 +2285,7 @@ local function evaluateObservation(observation)
         finishObservation("candidate-changed-or-invalid", false); return
     end
     local actionPath, levelPath, popupPath = safeObjectPath(action), safeObjectPath(snapshot.record.Bar), safeObjectPath(snapshot.record.Scope)
-    if not actionPath or not levelPath or not popupPath or resolvePath(actionPath) ~= action then
+    if not actionPath or not popupPath or resolvePath(actionPath) ~= action then
         finishObservation("confirmation-context-unavailable", false); return
     end
     local family, familyEvidence = replayFamily(observation)
@@ -2505,10 +2465,10 @@ tools.OnClear = function()
     S.RefreshLogCount(0)
 end
 
--- LastLevel is diagnostic only. Always re-read the visible gauge to confirm.
-local function eligibleLevel(r)
+-- Optional diagnostics for logs and reports, never an eligibility check.
+local function logLevel(r)
     local current, required = levels(r.Bar)
-    if not current then report("Cho doc duoc Level hien tai/yeu cau."); return end
+    if not current then S.LastLevel = nil; return end
     local source = visible(r.Bar) and "visible" or "hidden"
     if S.LastLevel and S.LastLevel.Current ~= current then
         logEvent("level.change", {before = S.LastLevel.Current, after = current, required = required, source = source})
@@ -2516,10 +2476,6 @@ local function eligibleLevel(r)
     S.LastLevel = {Current = current, Required = required, At = os.clock() - S.LogStarted}
     S.LastTargetPath = pathText(objectPath(r.Button))
     logEvent("level.read", {current = current, required = required, button = S.LastTargetPath, source = source}, "level.read")
-    if current < required then
-        report("Cho du level: " .. current .. "/" .. required)
-        return
-    end
     return current, required
 end
 
@@ -2528,126 +2484,45 @@ local function rebirthActive(epoch)
         and not S.Observation and not S.FarmBusy and not (S.Guidance and not S.Guidance.Enabled)
 end
 
--- The progress badge can keep updating even when the closed popup does
--- not. Read it only under the game's own free menu icon. Do not match
--- progress bars on quests, boss alerts, boosts, or another button.
-local function menuPercent(reach)
-    if not enabledButton(reach) or blockedOpener(reach) then return end
-    local icon, percent = reach.Parent, nil
+-- Scope the badge to the canonical icon, or to the resolved opener in
+-- older layouts. Never scan unrelated quests, boosts or sibling buttons.
+local function progressButton()
+    if playerGui:FindFirstChild("SamuraiHud") then return hudReach() end
+    if S.OpenPath then return resolvePath(S.OpenPath) end
+    return findOpener()
+end
+
+local function menuPercent(button, captured)
+    if not button or blockedOpener(button) then return nil, "missing-badge" end
+    local icon = button == hudReach() and button.Parent or button
+    local percent, label
     local nodes = icon:GetDescendants()
     table.insert(nodes, icon)
     for _, node in ipairs(nodes) do
-        if isText(node) and visible(node) then
+        -- Opening a popup can hide the HUD. Only the same badge seen at
+        -- 100% immediately before opening may be read through a hidden HUD.
+        if isText(node) and (visible(node) or (node == captured and node.Visible and not visible(button))) then
             local owner = nearestButton(node)
-            local value = clean(node.Text):match("^(%d+%.?%d*)%s*%%$")
-            if value and (owner == icon or owner == reach) then
-                if percent then return nil, "ambiguous-badge" end
-                percent = tonumber(value)
+            local text = clean(node.Text)
+            local value = text:match("^(%d+)%s*%%$") or text:match("^(%d+%.%d+)%s*%%$")
+            if value and (owner == icon or owner == button) then
+                if label then return nil, "ambiguous-badge" end
+                percent, label = tonumber(value), node
             end
         end
     end
-    return percent
+    if not label then return nil, "missing-badge" end
+    return percent, nil, label
 end
 
-local function liveHudLevel(reach)
-    local hud = reach.Parent.Parent.Parent
-    local value
-    for _, node in ipairs(hud:GetDescendants()) do
-        if isText(node) and visible(node) and not node:IsDescendantOf(reach.Parent)
-            and not ownedUI(node) then
-            local digits = clean(node.Text):match("^level%s*:?%s*(%d[%d,]*)$")
-            if digits and not digits:find(",,") and not digits:match(",$") then
-                if value then return nil, "ambiguous-hud-level" end
-                value = tonumber((digits:gsub(",", "")))
-            end
-        end
-    end
-    return value
-end
-
--- A visible popup always takes precedence. Only an actual HUD threshold
--- crossing or an independently ready gauge can re-arm a consumed badge.
-local function openingGate(candidate, problem)
-    local gate = {reason = problem or "waiting-level"}
+local function openingGate()
+    local gate = {}
     S.RebirthGate = gate
-    if candidate then
-        gate.current, gate.required = levels(candidate.Bar)
-        S.KnownRequirement = gate.required
-        local ready = eligibleLevel(candidate)
-        if visible(candidate.Bar) then
-            gate.reason = ready and "visible-ready" or "visible-below"
-            -- The player may have opened the panel by hand while the HUD
-            -- still shows 100%. Consume that badge on confirmation too.
-            if ready then
-                local reach = hudReach()
-                gate.percent = menuPercent(reach)
-                if gate.percent == 100 then gate.hudLevel = liveHudLevel(reach) end
-            end
-            return ready
-        end
-    elseif problem ~= "missing-panel" and problem ~= "missing-gauge" and problem ~= "unreadable-gauge" then
-        return
-    end
-    if popupPending(nil) then gate.reason = "visible-loading"; return end
-    local reach = hudReach()
-    local percent, conflict = menuPercent(reach)
+    local button = progressButton()
+    local percent, conflict, label = menuPercent(button)
     gate.percent = percent
-    gate.required = gate.required or S.KnownRequirement
-    if conflict then gate.reason = conflict; return end
-    if percent and percent ~= 100 then
-        if percent < 100 then S.BadgeUsed = nil end
-        gate.reason = "badge-incomplete"
-        return
-    end
-    if percent then
-        gate.hudLevel, conflict = liveHudLevel(reach)
-        if conflict then gate.reason = conflict; return end
-        if gate.hudLevel and gate.hudLevel < (gate.required or 1) then
-            gate.reason = "hud-below"
-            return
-        end
-    end
-    if gate.current and gate.current >= gate.required then
-        gate.reason = "hidden-ready"
-        return true
-    end
-    if not percent then
-        if candidate then gate.reason = "hidden-below" end
-        return
-    end
-    if not gate.hudLevel then gate.reason = "missing-hud-level"; return end
-    local used = S.BadgeUsed
-    if used and not (used.reset and gate.hudLevel ~= used.level) then
-        gate.reason = "badge-consumed"
-        return
-    end
-    gate.reason = "hud-ready"
-    return true, reach
-end
-
--- Estimate the next sample from recent gains on one gauge. A full, fresh
--- lookup must still authorize every popup and confirmation.
-local function waitForLevel(epoch, bar)
-    local started = os.clock()
-    local at, previous, delay = started, levels(bar), 0.25
-    local reach = not visible(bar) and hudReach()
-    local initial = reach and menuPercent(reach)
-    while rebirthActive(epoch) and os.clock() - started < CONFIG.RebirthRescan do
-        task.wait(delay)
-        if not rebirthActive(epoch) then return 0.25 end
-        local now = os.clock()
-        local level, required = levels(bar)
-        if not level or level >= required then break end
-        if reach and menuPercent(reach) ~= initial then break end
-        if previous and level > previous then
-            local secondsLeft = (required - level) * (now - at) / (level - previous)
-            delay = math.max(0.05, math.min(0.25, secondsLeft))
-        else
-            delay = 0.25
-        end
-        previous, at = level, now
-    end
-    return 0.05
+    gate.reason = conflict or (percent == 100 and "hud-ready" or "badge-incomplete")
+    if percent == 100 then return button, label end
 end
 
 local function recordReset(reset)
@@ -2659,6 +2534,7 @@ local function recordReset(reset)
         pace.perMinute = 60 * (pace.resets - 1) / (at - pace.firstAt)
     end
     pace.lastAt = at
+    -- Preserve the event name used by existing report consumers.
     interaction("rebirth.level_reset", reset)
 end
 
@@ -2668,87 +2544,53 @@ local function fightResult(before, after, reason)
     interaction("rebirth.fight", S.RebirthFight)
 end
 
--- The gauge can reset and level up again between two polls, even while the
--- confirmation handler is yielding. Latch the first qualifying reading only.
--- A callback return, a closed panel or a level increase is not a reset.
-local function watchReset(epoch, path, initialBar, current, previousRequired, previousHud, cycle)
-    local watched, hit, candidate
-    local function sample(bar, source)
-        local level, required = levels(bar)
-        -- The menu can lag. Only the original visible gauge can authorize
-        -- a retry. Compare to the last dispatch, not an intermediate peak.
-        local check = cycle.check
-        if check then
-            if bar ~= initialBar or not level or required ~= previousRequired or not visible(bar) then
-                cycle.check = nil
-            else
-                check.level = level
-                if level <= check.sentLevel then check.readyAt = nil end
-            end
-        end
-        if not level then candidate = nil; return end
-        local now = os.clock()
-        S.LastLevel = {Current = level, Required = required, At = now - S.LogStarted}
-        if level < current and level < required and level < previousRequired then
-            hit = {before = current, after = level, required = required, source = source,
-                observedAt = now - S.LogStarted}
-        elseif level < current and required > previousRequired then
-            -- The first rendered sample may already exceed the *next*
-            -- requirement. Never infer a reset from growth or a changed
-            -- target alone. Reject transient or ambiguous replacements.
-            if not candidate or candidate.required ~= required then
-                candidate = {at = now, required = required}
-            elseif source == "poll" and now - candidate.at >= 0.5 then
-                local records = actionRecords(false)
-                if #records == 1 and records[1].Bar == bar then
-                    hit = {before = current, after = level, required = required,
-                        previousRequired = previousRequired, source = "level-drop-next-requirement",
-                        observedAt = candidate.at - S.LogStarted}
-                else
-                    candidate = nil
+-- Arm before dispatch, so even a reset followed by an immediate refill
+-- between polls is observed. Reacquire the badge if Roblox rebuilds the HUD.
+local function watchReset(epoch, cycle)
+    local watched, hit
+    local function sample(poll)
+        local button = progressButton()
+        local percent, _, label = menuPercent(button, cycle.label)
+        if percent and percent < 100 then
+            hit = {beforePercent = 100, afterPercent = percent, source = "badge-drop",
+                observedAt = os.clock() - S.LogStarted}
+        elseif poll and percent == 100 and label == cycle.label and visible(label)
+            and cycle.fightButton and not cycle.fightButton:IsDescendantOf(playerGui)
+            and os.clock() - cycle.sentAt <= CONFIG.RebirthRetryWait then
+            -- With a very fast refill, the first rendered frame can already
+            -- show 100%. Require BOTH the original panel closing and the
+            -- game replacing its Auto Fight control. A close alone is not a reset.
+            local scope = cycle.record.Scope
+            if scope == resolvePath(POPUP_CONTENT) and not scope.Visible and not popupPending(nil) then
+                local state, replacement = Farm.readFight()
+                if state and replacement and replacement ~= cycle.fightButton and enabledButton(replacement) then
+                    hit = {beforePercent = 100, afterPercent = 100, source = "popup-closed-fight-rebuilt",
+                        observedAt = os.clock() - S.LogStarted}
                 end
             end
-        else
-            candidate = nil
         end
+        return label
     end
-    local function bind(bar)
+    local function bind(label)
         disconnectReset()
-        watched, candidate = bar, nil
-        if not bar then return end
-        -- Polling remains available in environments without property signals.
-        local ok, signal = pcall(function() return bar:GetPropertyChangedSignal("Text") end)
+        watched = label
+        if not label then return end
+        local ok, signal = pcall(function() return label:GetPropertyChangedSignal("Text") end)
         if not ok or not signal then return end
         local connection
         connection = signal:Connect(function()
-            if not hit and S.ResetListener == connection and rebirthActive(epoch) then
-                if resolvePath(path) == bar then sample(bar, "text") else candidate = nil end
-            end
+            if not hit and S.ResetListener == connection and rebirthActive(epoch) then sample() end
         end)
         S.ResetListener = connection
     end
-    bind(initialBar)
+    bind(cycle.label)
     return function(activeEpoch)
-        local resumed = epoch ~= activeEpoch
-        if resumed then cycle.check = nil end
+        if epoch ~= activeEpoch then cycle.check = nil end
         epoch = activeEpoch
         if not hit then
-            local bar = resolvePath(path)
-            if bar ~= watched or (resumed and bar and not S.ResetListener) then bind(bar) end
-            S.LastPopup = not bar and "waiting_level" or visible(bar) and "visible_readable" or "hidden_readable"
-            sample(bar, "poll")
-            -- Some panels stop updating as soon as they close. Only count
-            -- a drop on the live HUD if both the badge and level reversed.
-            if not hit and previousHud and previousHud >= previousRequired
-                and (not bar or not visible(bar)) and not popupPending(nil) then
-                local reach = hudReach()
-                local percent = menuPercent(reach)
-                local level = percent and percent < 100 and liveHudLevel(reach)
-                if level and level < previousRequired and level < current then
-                    hit = {before = current, after = level, required = previousRequired,
-                        source = "hud-level-drop", observedAt = os.clock() - S.LogStarted}
-                end
-            end
+            local label = sample(true)
+            if label ~= watched or (label and not S.ResetListener) then bind(label) end
+            logLevel(cycle.record)
         end
         return hit
     end
@@ -2760,7 +2602,7 @@ local function afterRebirth(epoch, pending)
     local before = pending.before
     S.RebirthBusy = true
     while rebirthActive(epoch) and Recovery.pending == pending do
-        -- Finish an interrupted release even when the level is stationary.
+        -- Finish an interrupted release even while waiting for a reset.
         if Recovery.down and not Recovery.releaseInput() then return 0.25 end
         local now = os.clock()
         if not pending.resetAt then
@@ -2770,17 +2612,16 @@ local function afterRebirth(epoch, pending)
                 Recovery.finishTouch(pending, reset)
                 Recovery.status, pending.check = nil, nil
                 pending.resetAt, pending.deadline = now, now + CONFIG.FightWait
-                S.LastLevel = {Current = reset.after, Required = reset.required, At = reset.observedAt}
+                logLevel(pending.record)
                 if S.RebirthAttempt then
                     S.RebirthAttempt.result, S.RebirthAttempt.resetSource = "waiting-auto", reset.source
                 end
                 recordReset(reset)
-                if S.BadgeUsed then S.BadgeUsed.reset = true end
                 if not before then
                     fightResult(nil, nil, "unknown-before")
                     break
                 end
-                report("Da thay Level dat lai. Cho Auto Fight on dinh...")
+                report("Tiến độ Rebirth đã đặt lại. Chờ Auto Fight ổn định...")
             elseif pending.check and Recovery.recheck(epoch, pending, now) then
                 -- A reset observed during the new callback takes priority at
                 -- the next poll. Keep the original Auto Fight snapshot.
@@ -2815,7 +2656,7 @@ local function afterRebirth(epoch, pending)
         end
         if not pending.resetAt and pending.needsTouch then
             if pending.check then return 0.5 end
-            -- The original gauge disappeared, changed or lost eligibility.
+            -- The original action is no longer eligible.
             -- Never retain a prompt to touch a replacement control.
             Recovery.clearTouch()
             pending.needsTouch, Recovery.status = nil, nil
@@ -2826,7 +2667,7 @@ local function afterRebirth(epoch, pending)
             if not Recovery.status or Recovery.status.reason ~= reason then
                 fightResult(before, pending.lastState, reason)
                 local message = pending.resetAt and "Đang chờ xác nhận Auto Fight sau Rebirth."
-                    or "Đang chờ Level đặt lại. Hub chỉ gửi lại khi Level tăng trên cùng popup hợp lệ."
+                    or "Đang chờ tiến độ Rebirth giảm dưới 100%."
                 Recovery.wait(reason, message)
                 if not pending.warned then
                     pending.warned = true
@@ -2871,10 +2712,10 @@ function Recovery.reachBinding(r)
     if not child or child == parent or child.Parent ~= parent or parent.Parent ~= r.Scope
         or not enabledButton(child) or not enabledButton(parent)
         or blockedButton(parent) or blockedButton(child) then return end
-    local binding = {child = child, parent = parent, bar = r.Bar, handlers = {}}
+    local binding = {child = child, parent = parent, scope = r.Scope, handlers = {}}
     local route = "passive-reach"
     local learned = Recovery.verifiedReach
-    local same = learned and learned.child == child and learned.parent == parent and learned.bar == r.Bar
+    local same = learned and learned.child == child and learned.parent == parent and learned.scope == r.Scope
     for _, name in ipairs({"Activated", "MouseButton1Click", "InputBegan", "InputEnded",
         "MouseButton1Down", "MouseButton1Up", "TouchTap"}) do
         local signal = child[name]
@@ -2916,10 +2757,9 @@ function Recovery.observeTouch(input, cycle)
     local records = actionRecords(true)
     local r = records[1]
     if #records ~= 1 or r.Scope ~= resolvePath(POPUP_CONTENT) or r.Scope ~= check.record.Scope
-        or r.Bar ~= check.record.Bar or r.Button ~= check.button or r.Reach ~= check.record.Reach
+        or r.Button ~= check.button or r.Reach ~= check.record.Reach
         or not r.Reach or passiveCandidate(input) ~= r.Reach then return end
-    local level, required = eligibleLevel(r)
-    if not level or required ~= check.required or level <= check.sentLevel then return end
+    if menuPercent(progressButton()) ~= 100 then return end
     local ok, binding, route = pcall(Recovery.reachBinding, r)
     if not ok or not binding or route ~= "independent-reach" then return end
     local touch = {cycle = cycle, binding = binding, epoch = S.Epoch}
@@ -3011,9 +2851,9 @@ function Recovery.tap(tap)
 end
 
 -- Every send shares the reset watcher. Arm it before a callback or a
--- simulated click can update the gauge, even during the same frame.
+-- simulated click can update the badge, even during the same frame.
 function Recovery.submit(epoch, cycle, r, button, current, required, source, path)
-    local attempt = {current = current, required = required, auto = cycle.before or "unknown", source = source,
+    local attempt = {percent = 100, current = current, required = required, auto = cycle.before or "unknown", source = source,
         target = button == r.Reach and "Rebirth/Reach" or "Rebirth", event = S.Mode,
         result = "dispatching", at = os.clock() - S.LogStarted, retryOf = cycle.id, previousEvent = cycle.lastEvent}
     local preferred, tap
@@ -3059,9 +2899,9 @@ function Recovery.submit(epoch, cycle, r, button, current, required, source, pat
         cycle.busyUntil = cycle.busyUntil or cycle.deadline
         Recovery.pending, Recovery.status = cycle, nil
         S.RebirthAttempt, S.RebirthFight = attempt, nil
-        -- A retry can start millions of levels above the first attempt.
-        -- Measure any subsequent drop against the most recent dispatch.
-        cycle.readReset = watchReset(epoch, path, r.Bar, current, required, cycle.hudLevel, cycle)
+        cycle.sends = (cycle.sends or 0) + 1
+        cycle.record = r
+        cycle.readReset = watchReset(epoch, cycle)
         attempt.attempt, attempt.dispatchId, attempt.event, attempt.result = S.Attempts, id, event, "waiting-reset"
         interaction("rebirth.attempt", attempt)
     end
@@ -3095,21 +2935,24 @@ function Recovery.submit(epoch, cycle, r, button, current, required, source, pat
         return
     end
     if Recovery.pending ~= cycle then return end
-    cycle.check = {record = r, button = button, path = path, sentLevel = current,
-        required = required, retryAt = math.max(S.NextRebirthAt, cycle.sentAt + CONFIG.RebirthRetryWait)}
+    -- A stuck 100% badge must not cause an endless stream of clicks.
+    if cycle.sends <= CONFIG.RebirthMaxRetries then
+        cycle.check = {record = r, button = button, path = path,
+            retryAt = math.max(S.NextRebirthAt, cycle.sentAt + CONFIG.RebirthRetryWait * cycle.sends)}
+    end
     cycle.deadline = os.clock() + CONFIG.RebirthWait
     if not attempt.retryOf then
-        tools.Telegram.Notify("Đã bấm Rebirth ở Level " .. current .. ". Chưa xác nhận kết quả.")
-        report("Da bam Rebirth. Cho Level dat lai...")
+        tools.Telegram.Notify("Đã bấm Rebirth ở 100%. Chưa xác nhận kết quả.")
+        report("Đã bấm Rebirth. Chờ tiến độ đặt lại.")
     else
-        report("Đã gửi lại Rebirth ở Level " .. current .. ". Chờ Level đặt lại.")
+        report("Đã gửi lại Rebirth ở 100%. Chờ tiến độ đặt lại.")
     end
     return true
 end
 
 function Recovery.recheck(epoch, cycle, now)
     local check = cycle.check
-    if now < check.retryAt or not check.level or check.level <= check.sentLevel then return end
+    if now < check.retryAt then return end
     local pointer = S.LastInput and S.LastInput.UserInputState
     if pointer and (pointer == Enum.UserInputState.Begin or pointer == Enum.UserInputState.Change) then
         check.readyAt = nil
@@ -3118,24 +2961,18 @@ function Recovery.recheck(epoch, cycle, now)
     local records = actionRecords(true)
     local r = records[1]
     local original = check.record
-    if #records ~= 1 or r.Bar ~= original.Bar or r.Scope ~= original.Scope
+    if #records ~= 1 or r.Scope ~= original.Scope
         or r.Button ~= original.Button or r.Reach ~= original.Reach
-        or resolvePath(check.path) ~= r.Bar or blockedButton(check.button) then
+        or resolvePath(check.path) ~= check.button or blockedButton(check.button) then
         cycle.check = nil
         return
     end
     -- The game can briefly disable its button while processing a request.
     -- Never switch targets, and validate again once the button is ready.
     if confirmationTarget(r) ~= check.button then check.readyAt = nil; return end
-    local current, required = levels(r.Bar)
-    local reach = hudReach()
-    local percent, conflict = menuPercent(reach)
-    local level, ambiguous
-    if percent == 100 then level, ambiguous = liveHudLevel(reach) end
+    local percent, _, label = menuPercent(progressButton())
     local fight = Farm.readFight()
-    if current ~= check.level or required ~= check.required or conflict or ambiguous
-        or (percent and percent ~= 100) or (level and level < required)
-        or (cycle.before and fight and fight ~= cycle.before) then
+    if percent ~= 100 or label ~= cycle.label or (cycle.before and fight and fight ~= cycle.before) then
         cycle.check = nil
         return
     end
@@ -3143,6 +2980,7 @@ function Recovery.recheck(epoch, cycle, now)
     if not check.readyAt then check.readyAt = now + 0.25; return end
     if now < check.readyAt or not rebirthActive(epoch) or Recovery.pending ~= cycle then return end
     cycle.check = nil
+    local current, required = logLevel(r)
     local sent, why = Recovery.submit(epoch, cycle, r, check.button, current, required, "stalled-popup", check.path)
     if why == "wait-touch" and Recovery.pending == cycle then
         check.readyAt, check.retryAt = nil, now + 1
@@ -3158,65 +2996,58 @@ local function tickRebirth(epoch)
     end
     if Recovery.pending then return afterRebirth(epoch, Recovery.pending) end
     if os.clock() < S.NextRebirthAt then return S.NextRebirthAt - os.clock() end
+    -- Poll just the icon while the meter is filling. Panel discovery and
+    -- optional Level diagnostics are unnecessary until a full badge appears.
+    local badge, label = openingGate()
+    local gate = S.RebirthGate
+    if not badge then
+        if gate.reason ~= "badge-incomplete" then report("Chờ Rebirth 100% (" .. gate.reason .. ").") end
+        S.OpenSnapshot = nil
+        return 0.25
+    end
     local records, problem = actionRecords(false)
-    if #records > 1 then
-        S.OpenSnapshot, S.LastPopup = nil, "ambiguous"
-        S.RebirthGate = {reason = "ambiguous-popup"}
-        report("Nhieu popup Rebirth. Chi de mot popup.")
+    if #records > 1 or (problem and problem ~= "missing-panel") then
+        S.OpenSnapshot = nil
+        gate.reason = problem or "ambiguous-popup"
+        S.LastPopup = gate.reason
+        report("Chờ một nút Rebirth miễn phí duy nhất.")
         return
     end
     local candidate = records[1]
-    S.LastPopup = not candidate and "waiting_level" or visible(candidate.Bar) and "visible_readable" or "hidden_readable"
-    local ready, badge = openingGate(candidate, problem)
-    local gate = S.RebirthGate
-    if not ready then
-        if not candidate then
-            report("Chờ Level hoặc nút Rebirth hợp lệ (" .. gate.reason .. ").")
-        elseif gate.reason == "hidden-below" or gate.reason == "visible-below" or gate.reason == "badge-incomplete" then
-            if gate.current < gate.required then return waitForLevel(epoch, candidate.Bar) end
-        end
-        if gate.percent or gate.reason == "visible-loading" then return 0.5 end
-        return
-    end
+    local opened = candidate and visible(candidate.Button)
+    S.LastPopup = opened and "visible-action" or "closed"
     S.RebirthBusy, S.RebirthFight = true, nil
     local pending = S.OpenSnapshot
-    local key = candidate and objectPathKey(candidate.Bar)
+    local key = candidate and objectPathKey(candidate.Button)
     if pending and (pending.epoch ~= epoch or not key or (pending.key and pending.key ~= key)
-        or os.clock() > pending.expires or not visible(candidate.Bar)) then
+        or os.clock() > pending.expires or not opened) then
         S.OpenSnapshot, pending = nil, nil
     end
     local before = pending and pending.before or Farm.readFight()
     Recovery.opening = true
-    local r = ensureOpen(epoch, {epoch = epoch, key = key, before = before, badge = badge, hudLevel = gate.hudLevel})
+    local r = ensureOpen(epoch, {epoch = epoch, key = key, before = before, badge = badge})
     Recovery.opening = nil
-    if not r or not rebirthActive(epoch) or not visible(r.Bar) then return end
+    if not r or not rebirthActive(epoch) then return end
     S.OpenFailures = 0
-    local current, required = eligibleLevel(r)
-    if not current then
-        gate.reason = "visible-below"
-        gate.current, gate.required = levels(r.Bar)
-        S.KnownRequirement = gate.required
+    -- A delayed popup must not spend a badge that is no longer full.
+    local percent, conflict, liveLabel = menuPercent(progressButton(), label)
+    if percent ~= 100 then
+        gate.percent, gate.reason = percent, conflict or "badge-incomplete"
         S.OpenSnapshot = nil
-        return
+        return 0.25
     end
-    S.KnownRequirement = required
-    -- The opening decision may have used a stale hidden gauge. Report
-    -- the live requirement used for the action as well as the opening one.
-    if gate.required and gate.required ~= required then gate.openRequired = gate.required end
-    gate.current, gate.required = current, required
-    local path = objectPath(r.Bar)
-    if resolvePath(path) ~= r.Bar then report("Thanh Level Rebirth khong duy nhat."); return end
     local button = confirmationTarget(r)
-    if not button then
+    local path = objectPath(button)
+    if not button or resolvePath(path) ~= button then
         gate.reason = "action-disabled"
         report("Chưa xác định được duy nhất nút Rebirth miễn phí.")
         return
     end
-    -- Some popups hide the HUD. Retain the pre-open value in that case.
-    before = before or Farm.readFight()
+    local current, required = logLevel(r)
+    gate.current, gate.required = current, required
     S.OpenSnapshot = nil
-    if gate.percent == 100 and gate.hudLevel then S.BadgeUsed = {level = gate.hudLevel} end
-    local cycle = {before = before, hudLevel = gate.hudLevel}
+    local fight, fightButton = Farm.readFight()
+    local cycle = {before = before or fight, fightButton = fightButton, label = liveLabel}
     if not Recovery.submit(epoch, cycle, r, button, current, required, gate.reason, path) then return end
     return afterRebirth(epoch, cycle)
 end
@@ -4567,25 +4398,17 @@ local function beginGuidance(reason, manual)
     refresh()
     return true, "Làm theo thanh hướng dẫn nhỏ để thiết lập Auto Rebirth."
 end
-local function currentGuideLevel()
-    local record = visibleAction()
-    if record then
-        local current, required = levels(record.Bar)
-        if current and required then return "Level " .. current .. "/" .. required .. ". " end
-    end
-    return ""
-end
 S.GetGuidance = function()
     local guide = S.Guidance
     if not S.Running or not guide then return nil end
     if guide.Enabled then
         if S.AutoRebirth then
             return guideView(guide, "enabled", "Auto Rebirth đã bật",
-                currentGuideLevel() .. "Chỉ mở popup khi đủ Level. Giữ trạng thái Auto Fight sau Rebirth. Bấm Xong để chơi.", "3/3",
+                "Tự bấm Rebirth miễn phí khi icon đạt 100%. Giữ trạng thái Auto Fight sau Rebirth. Bấm Xong để chơi.", "3/3",
                 {guideAction("done", "Xong"), guideAction("disable", "Tắt Auto Rebirth")})
         end
         return guideView(guide, "paused", "Auto Rebirth đang tạm dừng",
-            "Lần thử chưa hoàn tất. Kiểm tra lại icon hoặc Copy log để xem Level và sự kiện đã gọi.", "3/3",
+            "Lần thử chưa hoàn tất. Kiểm tra lại icon hoặc Copy log để xem tiến độ và thao tác đã gửi.", "3/3",
             {guideAction("retry", "Kiểm tra lại"), guideAction("copy-log", "Copy log")})
     end
     if S.Learning then
@@ -4613,8 +4436,8 @@ S.GetGuidance = function()
     if opener then
         local manual = S.LearnedProfile and S.LearnedProfile.origin == "manual"
         local message = manual
-            and "Đã lưu icon bạn chọn. Hub chỉ thử mở popup khi đọc được Level đủ yêu cầu."
-            or currentGuideLevel() .. "Đã xác định nút mở. Bật Auto Rebirth để tự mở popup khi đủ Level."
+            and "Đã lưu icon bạn chọn. Hub sẽ mở popup khi icon Rebirth đạt 100%."
+            or "Đã xác định nút mở. Bật Auto Rebirth để mở popup khi icon đạt 100%."
         return guideView(guide, "ready", "Sẵn sàng bật Auto Rebirth", message, "3/3",
             {guideAction("enable", "Bật Auto Rebirth"), guideAction("manual", "Chọn icon khác")})
     end
@@ -4631,7 +4454,7 @@ S.GetGuidance = function()
     end
     if S.Observation then
         return guideView(guide, "observing", "Đang kiểm tra popup Rebirth",
-            "Đợi popup hiện thanh Level. Script chỉ học khi xác nhận đúng lần chạm vừa rồi; Auto Rebirth vẫn OFF.", "2/3",
+            "Đợi nút Rebirth miễn phí xuất hiện. Script chỉ học khi xác nhận đúng lần chạm vừa rồi; Auto Rebirth vẫn OFF.", "2/3",
             {guideAction("waiting", "Đang kiểm tra", false), guideAction("manual", "Chọn thủ công")})
     end
     local _, count = visibleAction()
@@ -4640,7 +4463,7 @@ S.GetGuidance = function()
             "Đóng bảng Rebirth bằng nút của game. Sau đó chạm icon Rebirth ở menu một lần để học nút mở.", "1/3",
             {guideAction("manual", "Chọn thủ công"), guideAction("retry", "Kiểm tra lại")})
     end
-    local message = "Chạm icon Rebirth ở menu một lần rồi thả tay. Đợi popup và thanh Level xuất hiện; không cần Choose/Save."
+    local message = "Chạm icon Rebirth ở menu một lần rồi thả tay. Đợi popup Rebirth xuất hiện, không cần Choose/Save."
     local latest = tools.InteractionEvents[#tools.InteractionEvents]
     if latest and latest.seq > guide.StartSequence and latest.kind == "interaction.rejected" then
         local reason = latest.details and latest.details.reason
@@ -4649,7 +4472,7 @@ S.GetGuidance = function()
         elseif reason == "ambiguous-popup" then
             message = "Có nhiều nút Rebirth nên chưa thể học. Đóng các popup rồi thử lại icon Rebirth ở menu."
         else
-            message = "Chưa xác nhận được lần mở popup. Thử lại icon Rebirth ở menu, đợi thanh Level, hoặc dùng Chọn thủ công."
+            message = "Chưa xác nhận được lần mở popup. Thử lại icon Rebirth ở menu, đợi nút miễn phí xuất hiện, hoặc dùng Chọn thủ công."
         end
     end
     return guideView(guide, "observe", "Chạm icon Rebirth trong game", message, "1/3",
@@ -4710,7 +4533,7 @@ S.RunGuidanceAction = function(id)
 end
 
 local FEATURES = {
-    {id = "auto-rebirth", label = "Auto Rebirth", description = "Chỉ mở popup khi đủ Level. Giữ trạng thái Auto Fight sau Rebirth.", group = "Automation", kind = "toggle", field = "AutoRebirth"},
+    {id = "auto-rebirth", label = "Auto Rebirth", description = "Tự bấm Rebirth miễn phí khi icon đạt 100%. Giữ trạng thái Auto Fight sau Rebirth.", group = "Automation", kind = "toggle", field = "AutoRebirth"},
     {id = "setup-rebirth", label = "Thiết lập Auto Rebirth", description = "Hướng dẫn từng bước; hub thu nhỏ để chạm icon, học nút mở rồi bật Auto Rebirth.", group = "Bắt đầu", kind = "action"},
     {id = "auto-open-three", label = "Auto Open 3", description = "Attempt only one exact enabled Open 3 control in a visible egg popup; at least 1.5 seconds apart.", group = "Automation", kind = "toggle", field = "AutoOpenThree"},
     {id = "auto-farm", label = "Auto Farm", description = "Bật Auto Fight trong game. Kẹt 60s sẽ chờ lời mời World Boss để về Home.", group = "Automation", kind = "toggle", field = "AutoFarm"},
@@ -4740,8 +4563,9 @@ S.GetFeatures = function()
                 ["opener-not-dispatched"] = "Chưa mở được popup. Kiểm tra Opener event.",
                 ["opener-mismatch"] = "Icon đã lưu khác icon Rebirth 100%. Hãy chọn lại icon.",
                 ["ambiguous-popup"] = "Có nhiều mục tiêu Rebirth. Hãy đóng các popup thừa.",
-                ["missing-hud-level"] = "Rebirth 100% nhưng chưa đọc được Level. Hãy mở popup một lần.",
-                ["unreadable-gauge"] = "Đang chờ thanh Level trong popup cập nhật.",
+                ["missing-badge"] = "Chưa thấy phần trăm trên icon Rebirth.",
+                ["ambiguous-badge"] = "Có nhiều nhãn phần trăm trên icon Rebirth.",
+                ["badge-incomplete"] = "Rebirth " .. tostring(gate.percent) .. "% · Chờ 100%.",
             })[gate.reason]
             if issue then feature.description = issue end
         end
@@ -4797,7 +4621,7 @@ S.SetFeature = function(id, value)
         if not value then Recovery.cancel() end
         if value and not S.AutoRebirth then
             S.RebirthPace = {resets = 0}
-            S.BadgeUsed, S.OpenSnapshot, S.RebirthGate, S.KnownRequirement = nil, nil, nil, nil
+            S.OpenSnapshot, S.RebirthGate = nil, nil
         end
         S.AutoRebirth = value
         if value and S.Guidance then S.Guidance.Enabled = true end
@@ -5510,7 +5334,7 @@ print('[SASP Hub] Loaded. No external script downloads. All toggles OFF by defau
 
 end
 
--- Roblox Hub runtime v2.7.1. Build with tools/release.py package-hub.
+-- Roblox Hub runtime v2.7.2. Build with tools/release.py package-hub.
 -- HUB_VERSION, HUB_CATALOG and HUB_MODULES are injected at build time.
 -- All modules are local. Only explicit Telegram delivery uses outbound HTTP.
 
