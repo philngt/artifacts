@@ -791,8 +791,8 @@ async function recorderReport(session) {
   const report = JSON.parse(encoded);
   requireThat(report.schemaVersion === 1 && report.placeId === state.placeId, 'Event report lacks its schema/place identity');
   const boss = report.state.raidBoss;
-  requireThat(boss.enabled === false && boss.forwardStuds === 20 && boss.radius === 13,
-    'Auto Raid Boss should start OFF with a 20-stud approach and a 13-stud radius');
+  requireThat(boss.enabled === false && boss.warmupSeconds === 4 && boss.radius === 13,
+    'Auto Raid Boss should start OFF with a 4-second Auto Fight warm-up and a 13-stud radius');
   requireThat(sameData(report.profile?.path, learned.path), 'Event report dropped the observed profile');
   requireThat(Array.isArray(report.recentEvents) && report.recentEvents.length > 0, 'Event report lacks the actual recorded events');
   requireThat(![privateText, 'SimulatorPlayer', 'Simulator Player', '123456789'].some(value => encoded.includes(value)), 'Event report exposed a typed value or fixture account identity');
