@@ -5,13 +5,13 @@
   "placeIds": [
     120076752101491
   ],
-  "version": "v1.9.4",
+  "version": "v1.10.0",
   "status": "experimental",
   "platforms": [
     "Android"
   ],
   "verifiedInGame": false,
-  "sourcePath": "games/one-plus-samurai-adventure/versions/v1.9.4/main.lua",
-  "sha256": "0dd8c903f5f2dfe547b24af0a2845f527eb60671107cd9b55f2027529107f2b6",
-  "sharedVersion": "v1.3.1"
+  "sourcePath": "games/one-plus-samurai-adventure/versions/v1.10.0/main.lua",
+  "sha256": "a9e50255b83feefd46814dc551fc4202195055b8987a12e71fee31f09093a648",
+  "sharedVersion": "v1.4.0"
 }
