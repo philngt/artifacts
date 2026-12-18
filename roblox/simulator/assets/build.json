@@ -2,11 +2,11 @@
   "schemaVersion": 1,
   "kind": "roblox-simulator-web",
   "version": "1.6.0",
-  "sourceCommit": "db54bbb189e3dbf52ba8f9621e81f86d86230be0",
+  "sourceCommit": "901df08041d586eb94e0d8c3f19bc944cde7bf1f",
   "runtime": "Lua 5.4 / Wasmoon / Web Worker",
   "hub": {
-    "version": "v2.8.2",
-    "sha256": "718888eab7041a7aa77081a0ac8c4fd2c4ea67a897559955e4b9717d95fb31e5"
+    "version": "v2.9.0",
+    "sha256": "46129d34bdfcf71c443613c0a1d0504a3598ef0007252e60e1b44ef4b24b8535"
   },
   "wasmoon": {
     "version": "1.16.0",
@@ -28,20 +28,20 @@
       "bytes": 39887
     },
     "assets/hub.json": {
-      "sha256": "83474b0c372062ff066a4fa7c5129cb914fa834e910db958b5de80e70e38a782",
+      "sha256": "596489b4277d3c3198d242537874c0fa40fecc47803e81ab096f548d5812a546",
       "bytes": 1984
     },
     "assets/hub.lua": {
-      "sha256": "718888eab7041a7aa77081a0ac8c4fd2c4ea67a897559955e4b9717d95fb31e5",
-      "bytes": 369679
+      "sha256": "46129d34bdfcf71c443613c0a1d0504a3598ef0007252e60e1b44ef4b24b8535",
+      "bytes": 380444
     },
     "assets/runtime.lua": {
       "sha256": "0db4930f100dc8c66751dc07e8f239a80627c8569d7dee8c755243e7898f8baa",
       "bytes": 89459
     },
     "browser-checks.js": {
-      "sha256": "425786fe2a8a5d7fd9839c8d9434f79aefc3eec1cc7b9c40890aafc6ba38d4d8",
-      "bytes": 62348
+      "sha256": "1c7bbc5e734594bfa643dd2f7303adedae5bfe07110e71cd86870f07522d057d",
+      "bytes": 66953
     },
     "browser-client.js": {
       "sha256": "0f256d859155eee2940d3e53a4694b99bbaf9a9c278a1a38efbe93ab6e4622ba",
