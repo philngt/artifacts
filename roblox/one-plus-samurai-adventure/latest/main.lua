@@ -1,9 +1,9 @@
--- Hub shared tools v1.4.0. The packager embeds this factory once.
+-- Hub shared tools v1.5.0. The packager embeds this factory once.
 -- All delivery is opt-in. Only the Telegram transport can read credentials.
 local function createHubTools(player, playerGui, env, options)
     local opts = options or {}
     local S = {Running = true, ForceLandscape = false, AutoRelocate = false, AntiAFK = false, AfkEpoch = 0, AfkPulses = 0, AfkIdleSignals = 0,
-        Held = false, Connections = {}, Capabilities = {}, RecordEvents = true,
+        Held = false, Connections = {}, Capabilities = {}, RecordEvents = false,
         InteractionEvents = {}, InteractionSequence = 0, EventLimit = 100, LogStarted = os.clock()}
     local CONFIG = {AfkInterval = 75, AfkMinimumGap = 5}
     local UIS = game:GetService("UserInputService")
@@ -669,6 +669,10 @@ local function createHubTools(player, playerGui, env, options)
         if not value then releaseInput() end
     end
 
+    -- Arm the normal 75-second timer once per new instance. Loading does
+    -- not send input, record events or switch any other automation on.
+    setAfkEnabled(S.Capabilities.virtualUser)
+
     -- The timer and Idled use the same lock, deadline and cancellation generation.
     -- Only a completed local down/up pair counts. A delayed device sends a single
     -- pulse on resume, never a burst of attempts for missed deadlines.
@@ -798,10 +802,10 @@ local function createHubTools(player, playerGui, env, options)
         {"anti-afk", "Anti-AFK", "toggle", "Gửi thao tác mỗi 75 giây và khi Roblox báo AFK."},
         {"telegram-settings", "Cấu hình Telegram", "action", "Lưu Bot Token, Chat ID và gửi thử trong phiên này."},
         {"telegram-events", "Gửi sự kiện Telegram", "toggle", "Thông báo trạng thái tự động và lỗi. Không gửi log thô."},
-        {"record-events", "Record events", "toggle", "Ghi thao tác nút và sự kiện cục bộ. Không ghi nội dung nhập."},
-        {"copy-event-report", "Copy event report", "action", "Sao chép báo cáo JSON của phiên hiện tại."},
-        {"telegram-report", "Gửi báo cáo Telegram", "action", "Gửi một file JSON của phiên tới chat đã lưu."},
-        {"clear-event-log", "Clear event log", "action", "Xóa lịch sử ghi nhận. Giữ cấu hình và nút đã học."},
+        {"record-events", "Record events", "toggle", "Ghi thao tác nút và sự kiện cục bộ. Không ghi nội dung nhập.", "Phát triển"},
+        {"copy-event-report", "Copy event report", "action", "Sao chép báo cáo JSON của phiên hiện tại.", "Phát triển"},
+        {"telegram-report", "Gửi báo cáo Telegram", "action", "Gửi một file JSON của phiên tới chat đã lưu.", "Phát triển"},
+        {"clear-event-log", "Clear event log", "action", "Xóa lịch sử ghi nhận. Giữ cấu hình và nút đã học.", "Phát triển"},
         {"auto-relocate", "Auto Relocate", "toggle", ""},
         {"force-landscape", "Force Landscape", "toggle", ""},
     }
@@ -847,7 +851,7 @@ local function createHubTools(player, playerGui, env, options)
                 if id == "telegram-events" and active then
                     detail = (t.demo and "Mô phỏng · " or "") .. "Đã gửi " .. t.sent .. " · đang chờ " .. t.pending
                 end
-                table.insert(list, {id=id, label=row[2], kind=row[3], group="Dùng chung", scope="shared",
+                table.insert(list, {id=id, label=row[2], kind=row[3], group=row[5] or "Dùng chung", scope="shared",
                     description=detail, available=available, reason=reason or "", enabled=active, passive=id=="record-events"})
             end
         end
@@ -932,14 +936,14 @@ end
 -- Standalone builds use a private instance. A hub wrapper shadows this local.
 local HUB_TOOLS
 
--- +1 Samurai Adventure | Rebirth, Anti-AFK, Open 3, Auto Farm, Auto Raid and Auto Raid Boss | v1.10.2
+-- +1 Samurai Adventure | Rebirth, Anti-AFK, Open 3, Auto Farm, Auto Raid and Auto Raid Boss | v1.11.0
 -- Game: https://www.roblox.com/games/120076752101491
 -- Build the standalone module with tools/release.py to include the shared factory.
 -- The hub passes its own instance. Telegram delivery requires explicit opt-in.
 --
 -- HOW TO USE
--- Run through Roblox Hub v2.8.2 for all shared controls. Automation starts
--- OFF; Record events starts ON and observes only natural mouse/touch gestures.
+-- Run through Roblox Hub v2.9.0 for all shared controls. Only Anti-AFK
+-- starts ON when VirtualUser is available. Recording requires opt-in.
 -- The embedded hub offers guided setup and compacts its board while the user
 -- touches the real game icon. Natural learning and explicit manual selection
 -- both finish with a separate Enable action; saving an icon never enables auto.
@@ -950,23 +954,23 @@ local HUB_TOOLS
 -- Auto mode tries another available event or a hit-tested click on the
 -- same free button. Never send a second action in the same attempt.
 -- Remember Auto Fight for this cycle only; restore it after a progress reset.
--- For an unknown icon, click the game's real Rebirth menu normally once while
--- its popup is closed. A unique visible popup with a free action teaches
--- that opener automatically. No Choose/Save step is required for this workflow.
+-- For an unknown icon, enable recording in the setup guide, then click the
+-- game's Rebirth menu once while its popup is closed. A unique visible popup
+-- with a free action teaches that opener automatically.
 -- Advanced Choose/Save remains available when passive learning cannot confirm
 -- the transition. It selects a binding without claiming that its callback works.
--- Enable Auto Rebirth/Anti-AFK as wanted. Auto Open 3 requires a visible enabled
+-- Enable Auto Rebirth as wanted. Auto Open 3 requires a visible enabled
 -- exact Open 3 button inside an egg popup and attempts at least 1.5 seconds apart.
 -- Auto Raid waits for a stable spawn after manual entry and each Retry.
 -- Keep that round's heading and ramp up forward movement. The user starts the first round.
--- Auto Raid Boss walks 25 studs forward from each stable spawn to establish the center.
--- It releases movement inside the circle and uses native Auto Fight.
+-- Auto Raid Boss walks 15 studs forward at Start and Retry to establish the center.
+-- It lets Auto Fight roam within the selected radius (13 studs by default).
 -- Auto Farm watches Auto Fight ON for 60s without map progress. Only a new
 -- World Boss invitation can start recovery. An unreadable step times out.
 -- The native panel keeps the existing AFK/Rebirth/manual-picker controls; the
 -- shared hub exposes recording, Open 3 and JSON event-report controls as well.
 -- Collapse keeps recording/automation states. Stop All disables every feature,
--- including recording. Reload starts action automation OFF and preserves only
+-- including Anti-AFK. Reload restores the startup defaults and preserves
 -- the saved opener path/profile and Auto Raid Boss radius. Stop removes owned UI and disconnects listeners.
 -- Copy log includes bounded local evidence. Copy event report exports JSON;
 -- A manual Hub action can send the filtered session report as a JSON file.
@@ -985,6 +989,7 @@ local CONFIG = {
     RebirthWait = 24, FightWait = 12, FightSettle = 1.5,
     OpenCooldown = 15, ErrorBackoff = 6, MaxBackoff = 30,
     EggInterval = 1.5, EggBackoff = 6,
+    RaidBossForward = 15, RaidBossRadii = {13, 20, 30, 50, 75, 100},
     MaxVisibleButtons = 4096,
 }
 
@@ -1028,15 +1033,15 @@ local S = {
     OpenInput = nil, OpenNext = "Activated", OpenFailures = 0,
     Learning = false, LearnConnections = {}, LearnEpoch = 0,
     Pick = nil, PickGesture = nil,
-    Epoch = 0, Version = "1.10.2", Embedded = false,
-    ObserverEpoch = 0, ObserverState = "waiting", ObserverReason = "Click the normal Rebirth icon once to learn it.",
+    Epoch = 0, Version = "1.11.0", Embedded = false,
+    ObserverEpoch = 0, ObserverState = "disabled", ObserverReason = "Passive recording is OFF.",
     Observation = nil,
     LearnedProfile = rememberedProfile, ObserverCallbacks = setmetatable({}, {__mode = "k"}),
     Guidance = nil, GuidanceSequence = 0,
     DispatchDepth = 0, DispatchUntil = 0,
     AutoOpenThree = false, AutoOpen3 = false, EggEpoch = 0, EggNextAt = 0, EggAttempts = 0, EggCycles = 0,
     EggStatus = "OFF",
-    AutoRaid = false, RaidBoss = false, RaidBossRadius = 20,
+    AutoRaid = false, RaidBoss = false, RaidBossRadius = CONFIG.RaidBossRadii[1],
     AutoFarm = false, FarmEpoch = 0, FarmState = "off", FarmReason = "disabled", FarmRecoveries = 0,
 }
 env[KEY] = S
@@ -1240,7 +1245,7 @@ S.Collapsed = false
 make("UICorner", panel, {CornerRadius = UDim.new(0, 10)})
 local title = make("TextLabel", panel, {
     Size = UDim2.new(1, -44, 0, 32), Position = UDim2.fromOffset(8, 0),
-    Text = "SAMURAI v1.10.2 | Auto Rebirth", Active = true,
+    Text = "SAMURAI v1.11.0 | Auto Rebirth", Active = true,
     BackgroundTransparency = 1, TextColor3 = Color3.new(1, 1, 1),
     Font = Enum.Font.GothamBold, TextSize = 13,
     TextXAlignment = Enum.TextXAlignment.Left,
@@ -1302,7 +1307,7 @@ local function refresh()
     openEventButton.Text = "Mo: " .. S.OpenMode
     learnButton.Text = S.Learning and "Huy chon" or "Chon nut mo"
     pickerLayer.Visible = S.Learning and (S.Embedded or not S.Collapsed)
-    title.Text = S.Collapsed and "SAMURAI v1.10.2" or "SAMURAI v1.10.2 | Auto Rebirth"
+    title.Text = S.Collapsed and "SAMURAI v1.11.0" or "SAMURAI v1.11.0 | Auto Rebirth"
     collapseButton.Text = S.Collapsed and "+" or "-"
     saveButton.BackgroundColor3 = S.Learning and S.Pick
         and Color3.fromRGB(45, 110, 77) or Color3.fromRGB(55, 66, 85)
@@ -1365,7 +1370,7 @@ end
 refresh()
 S.RefreshLogCount(#S.Logs)
 report(S.AutoRebirth and "Dang tim popup/nut mo Rebirth. Bam icon binh thuong neu can hoc."
-    or "Rebirth: OFF. Recorder: ON. Bam icon Rebirth binh thuong mot lan de tu hoc.")
+    or "Rebirth: OFF. Recorder: OFF.")
 afkStatus.Text = tools.AntiAFK and tools.AfkDetail() or "AFK: OFF"
 
 connect(stopButton.Activated, S.Stop)
@@ -1713,6 +1718,11 @@ local OPENER_NAMES = {
     openrebirth = true, rebirthopen = true, rebirthmenu = true,
     rebirthicon = true, openrebirthbutton = true,
 }
+function Recovery.learnHint()
+    if tools.RecordEvents then return "Chạm icon Rebirth một lần để học nút mở khi popup xuất hiện." end
+    if S.Embedded then return "Mở Thiết lập Auto Rebirth để bật ghi nhận hoặc chọn icon thủ công." end
+    return "Bấm Chon nut mo, chạm icon Rebirth rồi bấm Luu nut mo."
+end
 local function findOpener()
     local path = S.OpenPath
     if type(path) ~= "table" then
@@ -1747,16 +1757,15 @@ local function findOpener()
         end
         if #candidates == 1 then return candidates[1] end
         if #records > 1 or #candidates > 1 then
-            return nil, "Nhieu popup/nut Rebirth co the phu hop; cho thao tac that hoac Choose/Save nang cao."
+            return nil, "Có nhiều popup hoặc nút Rebirth. " .. Recovery.learnHint()
         end
-        return nil, tools.RecordEvents and "Bam icon Rebirth binh thuong mot lan; script se tu hoc khi popup mo."
-            or "Recorder dang OFF. Bat Record events va bam icon Rebirth, hoac dung Choose/Save nang cao."
+        return nil, Recovery.learnHint()
     end
     -- Re-resolve every time: a cached live Instance must not bypass unique path checks.
     local cached = resolvePath(path)
     if not cached or blockedOpener(cached) or not enabledButton(cached) or cached == S.Target then
         S.OpenButton = nil
-        return nil, "Nut da luu khong con hop le/duy nhat. Bam lai icon Rebirth de hoc; khong doan nut khac."
+        return nil, "Nút đã lưu không còn hợp lệ hoặc bị trùng. " .. Recovery.learnHint()
     end
     local profile = S.LearnedProfile
     if profile and (profile.schemaVersion ~= 1 or profile.placeId ~= game.PlaceId) then
@@ -4245,8 +4254,8 @@ do
     end
     -- Keep coordinates private to this run. Only the radius is a preference.
     -- The pose at Start/Retry gives the local axes of this particular arena.
-    local radii = {20, 30, 50, 75, 100}
-    local FORWARD_STUDS, INITIAL_ARRIVAL, ARRIVAL = 25, .15, 2
+    local radii = CONFIG.RaidBossRadii
+    local FORWARD_STUDS, INITIAL_ARRIVAL, ARRIVAL = CONFIG.RaidBossForward, .15, 2
     local function horizontal(a, b)
         return math.sqrt((a.X - b.X)^2 + (a.Z - b.Z)^2)
     end
@@ -4663,6 +4672,20 @@ do
             round=b.round or 0, retries=b.retries or 0, completed=b.completed or 0, returns=b.returns or 0}
     end
     function Raid.lastWasBoss() return r.boss == true end
+    function Raid.bossHint()
+        if not S.RaidBoss then
+            return "Neo +" .. FORWARD_STUDS .. " · Bán kính " .. S.RaidBossRadius .. " studs"
+        end
+        if r.phase == "waiting" then return "Vào Raid và bấm Start" end
+        if r.phase == "retrying" or r.phase == "results" then return "Chờ Retry" end
+        if r.phase ~= "fighting" then return "Chờ vào trận" end
+        if r.bossReason == "immobile" then return "Chờ di chuyển" end
+        if r.bossReason == "wait-fight-off" then return "Chờ Auto Fight OFF" end
+        if r.bossReason == "wait-fight-on" then return "Chờ Auto Fight ON" end
+        if r.route == "no-path" or r.route == "path-timeout" then return "Tìm lại đường" end
+        local phase = r.approaching and "Tới neo" or r.returning and "Về neo" or "Tự đánh"
+        return string.format("%s · %.1f studs", phase, r.distance or 0)
+    end
     function Raid.bossDescription()
         if not r.boss then return end
         if r.phase == "waiting" then return "Tự vào Raid và bấm Start để bắt đầu." end
@@ -4891,13 +4914,13 @@ local FEATURES = {
     {id = "auto-open-three", label = "Auto Open 3", description = "Attempt only one exact enabled Open 3 control in a visible egg popup; at least 1.5 seconds apart.", group = "Automation", kind = "toggle", field = "AutoOpenThree"},
     {id = "auto-farm", label = "Auto Farm", description = "Bật Auto Fight trong game. Kẹt 60s sẽ chờ lời mời World Boss để về Home.", group = "Automation", kind = "toggle", field = "AutoFarm"},
     {id = "auto-raid", label = "Auto Raid", description = "Tự vào Raid trước. Hub tiến thẳng, đánh, dùng skill và Retry sau mỗi trận.", group = "Automation", kind = "toggle", field = "AutoRaid"},
-    {id = "raid-boss", label = "Auto Raid Boss", description = "Mỗi trận tự chạy thẳng 25 studs, neo tại đó và bật Auto Fight.", group = "Automation", kind = "toggle", field = "RaidBoss"},
-    {id = "learn-opener", label = "Choose opener", description = "Select the game's menu icon without activating it.", group = "Advanced opener setup", kind = "action"},
-    {id = "save-opener", label = "Save selection", description = "Keep the selected menu button as the opener.", group = "Advanced opener setup", kind = "action"},
-    {id = "cancel-picker", label = "Cancel selection", description = "Exit selection and keep the previous saved opener.", group = "Advanced opener setup", kind = "action"},
-    {id = "clear-opener", label = "Clear binding", description = "Forget the saved opener and pause Auto Rebirth.", group = "Advanced opener setup", kind = "action"},
-    {id = "cycle-open-mode", label = "Opener event", description = "Cycle Auto, Click and Activated for the menu opener.", group = "Input modes", kind = "action"},
-    {id = "cycle-click-mode", label = "Action event", description = "Cycle Auto, Click and Activated for the popup button.", group = "Input modes", kind = "action"},
+    {id = "raid-boss", label = "Auto Raid Boss", description = "Mỗi trận tự chạy thẳng " .. CONFIG.RaidBossForward .. " studs, neo tại đó và bật Auto Fight.", group = "Automation", kind = "toggle", field = "RaidBoss"},
+    {id = "learn-opener", label = "Choose opener", description = "Select the game's menu icon without activating it.", group = "Phát triển", kind = "action"},
+    {id = "save-opener", label = "Save selection", description = "Keep the selected menu button as the opener.", group = "Phát triển", kind = "action"},
+    {id = "cancel-picker", label = "Cancel selection", description = "Exit selection and keep the previous saved opener.", group = "Phát triển", kind = "action"},
+    {id = "clear-opener", label = "Clear binding", description = "Forget the saved opener and pause Auto Rebirth.", group = "Phát triển", kind = "action"},
+    {id = "cycle-open-mode", label = "Opener event", description = "Cycle Auto, Click and Activated for the menu opener.", group = "Phát triển", kind = "action"},
+    {id = "cycle-click-mode", label = "Action event", description = "Cycle Auto, Click and Activated for the popup button.", group = "Phát triển", kind = "action"},
 }
 
 S.GetFeatures = function()
@@ -4937,9 +4960,10 @@ S.GetFeatures = function()
         if definition.id == "auto-raid" and not Raid.lastWasBoss() then feature.description = Raid.description() or feature.description end
         if definition.id == "raid-boss" then
             feature.description = Raid.bossDescription() or feature.description
+            feature.shortDescription = Raid.bossHint()
             feature.legacyFavorite = "raid-boss-center"
             feature.inlineActions = {
-                {id = "raid-boss-radius", label = "Bán kính · " .. S.RaidBossRadius},
+                {id = "raid-boss-radius", label = "Bán kính · " .. S.RaidBossRadius, shortLabel = "R " .. S.RaidBossRadius},
             }
         end
         if Raid.busy and feature.enabled and (definition.id == "auto-farm" or definition.id == "auto-rebirth") then
@@ -5031,13 +5055,14 @@ S.RunAction = function(id)
         S.LearnedProfile = nil
         S.Target, S.Bar, S.PopupScope, S.ValidatedActionPath = nil, nil, nil, nil
         S.ObserverState = tools.RecordEvents and "waiting" or "disabled"
-        S.ObserverReason = "Binding cleared. A normal Rebirth click can teach a new one."
+        S.ObserverReason = tools.RecordEvents and "Binding cleared. A normal Rebirth click can teach a new one."
+            or "Binding cleared. Passive recording is OFF."
         if S.Learning then cancelLearning("clear-binding") end
         S.OpenPath, S.OpenButton, S.OpenInput = nil, nil, nil
         S.OpenFailures, S.OpenNext = 0, "Activated"
         S.SetFeature("auto-rebirth", false)
         logEvent("opener.clear", {source = "feature-api"})
-        report("Da xoa binding. Bam icon Rebirth binh thuong de hoc lai.")
+        report("Đã xóa nút đã lưu. " .. Recovery.learnHint())
         return true, "Saved opener cleared; Auto Rebirth paused."
     elseif id == "cycle-open-mode" then
         S.OpenMode = ({Auto = "Click", Click = "Activated", Activated = "Auto"})[S.OpenMode]

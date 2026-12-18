@@ -1,8 +1,9 @@
 {
   "schemaVersion": 1,
   "game": "one-plus-samurai-adventure",
-  "latest": "v1.10.2",
+  "latest": "v1.11.0",
   "versions": [
+    "v1.11.0",
     "v1.10.2",
     "v1.10.1",
     "v1.10.0",
