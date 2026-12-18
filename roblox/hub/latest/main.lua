@@ -1,6 +1,6 @@
 -- Generated Roblox Hub; modules are pinned and bundled locally.
-local HUB_VERSION = "v2.9.1"
-local HUB_CATALOG = {{["name"] = "+1 Samurai Adventure", ["placeIds"] = {120076752101491}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "executor", ["guiName"] = "__SAMURAI_AFK_REBIRTH_V1", ["hideMethod"] = "CancelSelection", ["key"] = "__SAMURAI_AFK_REBIRTH_V1", ["logMethod"] = "ExportLogs", ["preserveFields"] = {"OpenPath", "LearnedProfile", "RaidBossRadius"}, ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "7d0e312b257826af6b25ec48935262b334b8003e397e2b0e6add62f4c72619b6", ["sharedVersion"] = "v1.5.0", ["slug"] = "one-plus-samurai-adventure", ["sourcePath"] = "games/one-plus-samurai-adventure/versions/v1.11.1/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v1.11.1"}, {["name"] = "Steal a Superpower!", ["placeIds"] = {74183246285569}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "global", ["guiName"] = "SASPSelfContainedHub", ["key"] = "SASPHubState", ["logMethod"] = "ExportLogs", ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "d36bc830905101f0fa753e50ed77a3f87a357d824071078126d04128865ff545", ["slug"] = "steal-a-superpower", ["sourcePath"] = "games/steal-a-superpower/versions/v0.2.0/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v0.2.0"}}
+local HUB_VERSION = "v2.10.0"
+local HUB_CATALOG = {{["name"] = "+1 Samurai Adventure", ["placeIds"] = {120076752101491}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "executor", ["guiName"] = "__SAMURAI_AFK_REBIRTH_V1", ["hideMethod"] = "CancelSelection", ["key"] = "__SAMURAI_AFK_REBIRTH_V1", ["logMethod"] = "ExportLogs", ["preserveFields"] = {"OpenPath", "LearnedProfile", "RaidBossRadius"}, ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "c1f7ba59786cd85dc1c735a763b14364079178911dd03b3d217e041879bbefea", ["sharedVersion"] = "v1.5.0", ["slug"] = "one-plus-samurai-adventure", ["sourcePath"] = "games/one-plus-samurai-adventure/versions/v1.12.0/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v1.12.0"}, {["name"] = "Steal a Superpower!", ["placeIds"] = {74183246285569}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "global", ["guiName"] = "SASPSelfContainedHub", ["key"] = "SASPHubState", ["logMethod"] = "ExportLogs", ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "d36bc830905101f0fa753e50ed77a3f87a357d824071078126d04128865ff545", ["slug"] = "steal-a-superpower", ["sourcePath"] = "games/steal-a-superpower/versions/v0.2.0/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v0.2.0"}}
 local HUB_MODULES = {}
 -- Hub shared tools v1.5.0. The packager embeds this factory once.
 -- All delivery is opt-in. Only the Telegram transport can read credentials.
@@ -941,13 +941,13 @@ end
 local HUB_TOOLS
 
 HUB_MODULES["one-plus-samurai-adventure"] = function(HUB_TOOLS)
--- +1 Samurai Adventure | Rebirth, Anti-AFK, Open 3, Auto Farm, Auto Raid and Auto Raid Boss | v1.11.1
+-- +1 Samurai Adventure | Rebirth, Anti-AFK, Open 3, Auto Farm, Auto Raid and Auto Raid Boss | v1.12.0
 -- Game: https://www.roblox.com/games/120076752101491
 -- Build the standalone module with tools/release.py to include the shared factory.
 -- The hub passes its own instance. Telegram delivery requires explicit opt-in.
 --
 -- HOW TO USE
--- Run through Roblox Hub v2.9.1 for all shared controls. Only Anti-AFK
+-- Run through Roblox Hub v2.10.0 for all shared controls. Only Anti-AFK
 -- starts ON when VirtualUser is available. Recording requires opt-in.
 -- The embedded hub offers guided setup and compacts its board while the user
 -- touches the real game icon. Natural learning and explicit manual selection
@@ -968,8 +968,8 @@ HUB_MODULES["one-plus-samurai-adventure"] = function(HUB_TOOLS)
 -- exact Open 3 button inside an egg popup and attempts at least 1.5 seconds apart.
 -- Auto Raid waits for a stable spawn after manual entry and each Retry.
 -- Keep that round's heading and ramp up forward movement. The user starts the first round.
--- Auto Raid Boss walks 18 studs forward at Start and Retry to establish the center.
--- It lets Auto Fight roam within the selected radius (10 studs by default).
+-- Auto Raid Boss walks 20 studs forward at Start and Retry to establish the center.
+-- It casts ready skills with Auto Fight ON. Beyond 13 studs, wait for OFF and return to center.
 -- Auto Farm watches Auto Fight ON for 60s without map progress. Only a new
 -- World Boss invitation can start recovery. An unreadable step times out.
 -- The native panel keeps the existing AFK/Rebirth/manual-picker controls; the
@@ -981,6 +981,7 @@ HUB_MODULES["one-plus-samurai-adventure"] = function(HUB_TOOLS)
 -- A manual Hub action can send the filtered session report as a JSON file.
 -- English UI and executor getconnections support are required for automation.
 -- Anti-AFK sends a short VirtualUser input every 75s and on Player.Idled.
+-- While enabled, also watch the short-lived SamuraiStationRush x2/x3 bubbles.
 -- A completed input pair does not prove Roblox reset its inactivity timer.
 -- Anti-AFK requires permitted VirtualUser input. Callbacks and UI changes never
 -- establish server rebirth, hatch or reward success. A stopped cloud-phone app
@@ -994,7 +995,7 @@ local CONFIG = {
     RebirthWait = 24, FightWait = 12, FightSettle = 1.5,
     OpenCooldown = 15, ErrorBackoff = 6, MaxBackoff = 30,
     EggInterval = 1.5, EggBackoff = 6,
-    RaidBossForward = 18, RaidBossRadii = {10, 13, 20, 30, 50, 75, 100},
+    RaidBossForward = 20, RaidBossDefaultRadius = 13, RaidBossRadii = {10, 13, 20, 30, 50, 75, 100},
     MaxVisibleButtons = 4096,
 }
 
@@ -1038,15 +1039,16 @@ local S = {
     OpenInput = nil, OpenNext = "Activated", OpenFailures = 0,
     Learning = false, LearnConnections = {}, LearnEpoch = 0,
     Pick = nil, PickGesture = nil,
-    Epoch = 0, Version = "1.11.1", Embedded = false,
+    Epoch = 0, Version = "1.12.0", Embedded = false,
     ObserverEpoch = 0, ObserverState = "disabled", ObserverReason = "Passive recording is OFF.",
     Observation = nil,
     LearnedProfile = rememberedProfile, ObserverCallbacks = setmetatable({}, {__mode = "k"}),
     Guidance = nil, GuidanceSequence = 0,
     DispatchDepth = 0, DispatchUntil = 0,
+    Rush = {attempts = 0, status = "waiting"}, RushUntil = 0,
     AutoOpenThree = false, AutoOpen3 = false, EggEpoch = 0, EggNextAt = 0, EggAttempts = 0, EggCycles = 0,
     EggStatus = "OFF",
-    AutoRaid = false, RaidBoss = false, RaidBossRadius = CONFIG.RaidBossRadii[1],
+    AutoRaid = false, RaidBoss = false, RaidBossRadius = CONFIG.RaidBossDefaultRadius,
     AutoFarm = false, FarmEpoch = 0, FarmState = "off", FarmReason = "disabled", FarmRecoveries = 0,
 }
 env[KEY] = S
@@ -1250,7 +1252,7 @@ S.Collapsed = false
 make("UICorner", panel, {CornerRadius = UDim.new(0, 10)})
 local title = make("TextLabel", panel, {
     Size = UDim2.new(1, -44, 0, 32), Position = UDim2.fromOffset(8, 0),
-    Text = "SAMURAI v1.11.1 | Auto Rebirth", Active = true,
+    Text = "SAMURAI v1.12.0 | Auto Rebirth", Active = true,
     BackgroundTransparency = 1, TextColor3 = Color3.new(1, 1, 1),
     Font = Enum.Font.GothamBold, TextSize = 13,
     TextXAlignment = Enum.TextXAlignment.Left,
@@ -1312,7 +1314,7 @@ local function refresh()
     openEventButton.Text = "Mo: " .. S.OpenMode
     learnButton.Text = S.Learning and "Huy chon" or "Chon nut mo"
     pickerLayer.Visible = S.Learning and (S.Embedded or not S.Collapsed)
-    title.Text = S.Collapsed and "SAMURAI v1.11.1" or "SAMURAI v1.11.1 | Auto Rebirth"
+    title.Text = S.Collapsed and "SAMURAI v1.12.0" or "SAMURAI v1.12.0 | Auto Rebirth"
     collapseButton.Text = S.Collapsed and "+" or "-"
     saveButton.BackgroundColor3 = S.Learning and S.Pick
         and Color3.fromRGB(45, 110, 77) or Color3.fromRGB(55, 66, 85)
@@ -2374,6 +2376,9 @@ local function sameGesture(input, observation)
 end
 connect(UIS.InputBegan, function(input)
     local pointer = input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch
+    if pointer and S.RushPoint and os.clock() < S.RushUntil and input.Position
+        and math.abs(input.Position.X - S.RushPoint.X) <= 3
+        and math.abs(input.Position.Y - S.RushPoint.Y) <= 3 then return end
     if S.Observation then finishObservation("intervening-input", false); return end
     if not pointer or not S.Running or not tools.RecordEvents or S.Learning then return end
     if Recovery.pending and Recovery.pending.needsTouch then
@@ -2480,6 +2485,8 @@ end)
 tools.ReportData = function()
     return {
         observerState = S.ObserverState, observerReason = S.ObserverReason,
+        antiAfkRush = {attempts=S.Rush.attempts, status=tools.AntiAFK and S.Rush.status or "off",
+            multiplier=S.Rush.multiplier, lastStatus=S.Rush.lastStatus, rewardConfirmed=false},
         autoRebirth = S.AutoRebirth, autoOpenThree = S.AutoOpenThree, pending = S.Observation ~= nil,
         autoRaid = S.AutoRaid, raid = Raid.report(), raidBoss = Raid.bossReport(),
         autoFarm = S.AutoFarm, farmState = S.FarmState, farmReason = S.FarmReason,
@@ -2514,6 +2521,7 @@ tools.OnClear = function()
     Recovery.clearTouch()
     Recovery.verifiedReach = nil
     S.RebirthPace = {resets = 0}
+    S.Rush.attempts, S.Rush.multiplier, S.Rush.lastStatus = 0, nil, nil
     S.RebirthAttempt, S.RebirthGate = nil, nil
     S.CancelObservation("event-log-cleared")
     S.Logs, logDedup, S.FarmLastInvite, S.RebirthFight = {}, {}, nil, nil
@@ -2872,30 +2880,21 @@ function Recovery.finishTouch(cycle, reset)
     cycle.needsTouch = nil
 end
 
--- Hit-test the original button center, even if a Reach child exists. A
--- hidden/non-covering child must not veto the verified parent hit.
-function Recovery.tapPlan(r, button, previous, attempt)
-    if r.Scope ~= resolvePath(POPUP_CONTENT) then return nil, "noncanonical-popup" end
+function Recovery.buttonCenter(button)
     local service, camera = game:GetService("GuiService"), workspace.CurrentCamera
     if not camera or service.MenuIsOpen or UIS:GetFocusedTextBox() or tools.Held or Recovery.down then
-        return nil, "input-busy"
+        return nil, nil, "input-busy"
     end
     local pos, size, inset = button.AbsolutePosition, button.AbsoluteSize, service:GetGuiInset()
     local point = Vector2.new(math.floor(pos.X + size.X / 2 + inset.X), math.floor(pos.Y + size.Y / 2 + inset.Y))
     if size.X <= 0 or size.Y <= 0 or point.X < 0 or point.Y < 0
         or point.X >= camera.ViewportSize.X or point.Y >= camera.ViewportSize.Y then
-        return nil, "off-screen"
+        return nil, nil, "off-screen"
     end
-    local hit, reason = passiveCandidate({Position = point})
-    if hit and hit == r.Reach and hit ~= button and button == r.Button then
-        local binding, route = Recovery.reachBinding(r)
-        if not binding then return nil, "reach-blocked" end
-        if route == "independent-reach" then return nil, "reach-unverified" end
-        attempt.tapRoute = route
-    elseif hit ~= button then
-        return nil, reason or "different-hit"
-    end
-    attempt.tapTarget = hit == r.Reach and "Rebirth/Reach" or "Rebirth"
+    return point, camera
+end
+
+function Recovery.pointerPlan(point, camera, previous)
     local ok, user = pcall(function()
         local vu = game:GetService("VirtualUser")
         if type(vu.ClickButton1) == "function" then return vu end
@@ -2909,6 +2908,25 @@ function Recovery.tapPlan(r, button, previous, attempt)
     end
     if click then return click end
     return nil, "input-unavailable"
+end
+
+-- Hit-test the original button center, even if a Reach child exists. A
+-- hidden/non-covering child must not veto the verified parent hit.
+function Recovery.tapPlan(r, button, previous, attempt)
+    if r.Scope ~= resolvePath(POPUP_CONTENT) then return nil, "noncanonical-popup" end
+    local point, camera, why = Recovery.buttonCenter(button)
+    if not point then return nil, why end
+    local hit, reason = passiveCandidate({Position = point})
+    if hit and hit == r.Reach and hit ~= button and button == r.Button then
+        local binding, route = Recovery.reachBinding(r)
+        if not binding then return nil, "reach-blocked" end
+        if route == "independent-reach" then return nil, "reach-unverified" end
+        attempt.tapRoute = route
+    elseif hit ~= button then
+        return nil, reason or "different-hit"
+    end
+    attempt.tapTarget = hit == r.Reach and "Rebirth/Reach" or "Rebirth"
+    return Recovery.pointerPlan(point, camera, previous)
 end
 
 function Recovery.releaseInput()
@@ -2933,6 +2951,108 @@ function Recovery.tap(tap)
         return tap.input:SendMouseButton(tap.point, Enum.UserInputType.MouseButton1, true, 0)
     end)
     return Recovery.releaseInput() and ok and result ~= false
+end
+
+-- In Samurai the expiring x2/x3 bubble has a blank TextButton. Its label
+-- may be a sibling or an image. Never search the rest of the HUD for "x2".
+do
+    local POLL, RETRY, MAX_TRIES = .15, .8, 2
+    local bubble, epoch, nextTap = nil, nil, 0
+    local stats = S.Rush
+    function tools.RushSummary()
+        return "Bong bóng x2/x3 · " .. stats.attempts .. " lần thử"
+    end
+    local function target()
+        if not playerGui:FindFirstChild("SamuraiStationRush") then return end
+        local screen = oneChild(playerGui, "SamuraiStationRush")
+        local rush = screen and screen:IsA("ScreenGui") and oneChild(screen, "Rush")
+        local hit = rush and oneChild(rush, "Hit")
+        if not hit or not hit:IsA("TextButton") or not visible(hit) then return end
+        return hit, rush
+    end
+    local function safeLabel(rush, hit)
+        local nodes = rush:GetDescendants()
+        table.insert(nodes, rush)
+        local multiplier
+        for _, node in ipairs(nodes) do
+            if node:IsA("TextBox") or excludedNode(node) then return false end
+            if visible(node) then
+                if node ~= hit and node ~= rush and node:IsA("GuiButton") then return false end
+                local label = isText(node) and clean(node.Text):gsub("×", "x") or ""
+                local value = label:match("^x%s*(%d+)$") or label:match("^(%d+)%s*x$")
+                if value then
+                    if value ~= "2" and value ~= "3" or multiplier and value ~= multiplier then return false end
+                    multiplier = value
+                end
+                local text = clean(node.Name) .. " " .. label
+                for _, word in ipairs({"robux", "r$", "price", "cost", "buy", "purchase", "store",
+                    "premium", "gamepass", "shop", "paid", "skip", "subscribe", "\u{e002}"}) do
+                    if text:find(word, 1, true) then return false end
+                end
+            end
+        end
+        return true, multiplier
+    end
+    local function busy(now)
+        return tools.Held or tools.AfkBusy or now < (tools.InputPauseUntil or 0)
+            or tools.AfkReleasedAt and now - tools.AfkReleasedAt < CONFIG.InputSettle
+            or S.RebirthBusy or Recovery.pending or Recovery.down or Raid.busy or S.FarmBusy
+            or S.Learning or S.Observation or S.Guidance and not S.Guidance.Enabled
+            or S.DispatchDepth > 0 or now < S.DispatchUntil or dragInput
+    end
+    local function poll()
+        if Recovery.down and Recovery.down.rush then Recovery.releaseInput() end
+        if epoch ~= tools.AfkEpoch or not tools.AntiAFK then
+            bubble, epoch = nil, tools.AfkEpoch
+            if not tools.AntiAFK then stats.status = "off"; return end
+        end
+        local hit, rush = target()
+        if not hit then bubble, stats.status = nil, "waiting"; return end
+        if not bubble or bubble.hit ~= hit then bubble = {hit=hit, tries=0} end
+        local now = os.clock()
+        if now < nextTap then return end
+        if not enabledButton(hit) then stats.status = "disabled"; return end
+        if busy(now) then stats.status = "busy"; return end
+        local safe, multiplier = safeLabel(rush, hit)
+        if not safe then stats.status = "blocked"; return end
+        local point, camera, why = Recovery.buttonCenter(hit)
+        if not point then stats.status = why; return end
+        -- A recycled Hit can jump directly to a new position between polls.
+        -- Small animation offsets must not turn a single bubble into a loop.
+        if bubble.point and (now - bubble.first >= 1.5) and
+            ((point - bubble.point).Magnitude >= math.max(24, hit.AbsoluteSize.X)
+            or (multiplier and bubble.multiplier and multiplier ~= bubble.multiplier)) then
+            bubble = {hit=hit, tries=0}
+        end
+        if bubble.tries >= MAX_TRIES then stats.status = "wait-change"; return end
+        if passiveCandidate({Position=point}) ~= hit then stats.status = "covered"; return end
+        local tap, reason = Recovery.pointerPlan(point, camera, bubble.method)
+        if not tap then stats.status = reason; return end
+        if not S.Running or not tools.AntiAFK or tools.AfkEpoch ~= epoch or target() ~= hit
+            or not enabledButton(hit) or busy(os.clock()) then return end
+        if bubble.tries == 0 then
+            bubble.point, bubble.first, bubble.multiplier = point, now, multiplier
+        end
+        nextTap, bubble.tries, bubble.method = now + RETRY, bubble.tries + 1, tap.event
+        stats.attempts, stats.multiplier = stats.attempts + 1, multiplier
+        S.RushPoint, S.RushUntil = point, now + .25
+        tap.rush = true
+        local sent = Recovery.tap(tap)
+        if not S.Running or epoch ~= tools.AfkEpoch then return end
+        stats.status = sent and "dispatched" or "input-error"
+        stats.lastStatus = stats.status
+        interaction("afk.rush", {attempt=stats.attempts, try=bubble.tries, multiplier=multiplier,
+            method=tap.event, status=stats.status, rewardConfirmed=false})
+    end
+    task.spawn(function()
+        while S.Running do
+            if not pcall(poll) then
+                if stats.status ~= "unavailable" then logEvent("afk.rush_error", {reason="unavailable"}) end
+                stats.status = "unavailable"
+            end
+            task.wait(POLL)
+        end
+    end)
 end
 
 -- Gate only dispatch, never the reset listener. Even a busy input can
@@ -3448,7 +3568,7 @@ do
     -- A visible label and its empty Reach overlay form one control in Samurai.
     -- Only inspect the owner and its own labels, never a neighbouring Buy button.
     local function readControl(owner, scopes, view, binding)
-        local action, state, reach, invalid, caption
+        local action, state, stateLabel, reach, invalid, caption
         local expected = binding and binding.kind
         local arena = binding and binding.source == "arena"
         local ambiguous
@@ -3468,7 +3588,7 @@ do
                 or (text == "off" or text == "autofightoff") and "off"
             if value then
                 if state and state ~= value then invalid = true end
-                state = value
+                state, stateLabel = value, node
             end
         end
         local guard = binding and binding.guard or owner
@@ -3517,7 +3637,7 @@ do
         field.count = field.count + 1
         if field.count == 1 then field.target, field.heading = target, heading end
         if field.count == 1 and not invalid then
-            field.candidate, field.state = target, state
+            field.candidate, field.state, field.stateLabel = target, state, stateLabel
             if valid then
                 field.button = target
                 if reach and owner:IsA("GuiButton") and (not binding or binding.source == "live") and enabledButton(owner) then
@@ -3759,7 +3879,7 @@ do
             end
         end
         if view.auto.count ~= 1 or not view.auto.state then return nil end
-        return view.auto.state, controlButton(view.auto)
+        return view.auto.state, controlButton(view.auto), view.auto.stateLabel
     end
     local function send(action, control, now)
         -- Retire any handler still yielding from the previous step. Its
@@ -4235,7 +4355,7 @@ do
         if not (S.AutoRaid or S.RaidBoss) then return releaseTap() end
         if r.raidAnchor then tools.SetFeature("auto-relocate", false) end
         S.AutoRaid, S.RaidBoss, Raid.busy = false, false, false
-        r.center, r.resultPosition, r.distance, r.pendingFight = nil, nil, nil, nil
+        r.center, r.resultPosition, r.distance, r.pendingFight, r.fightLabel = nil, nil, nil, nil, nil
         r.ended = os.clock()
         release()
         unwatch("leave")
@@ -4260,7 +4380,7 @@ do
     -- Keep coordinates private to this run. Only the radius is a preference.
     -- The pose at Start/Retry gives the local axes of this particular arena.
     local radii = CONFIG.RaidBossRadii
-    local FORWARD_STUDS, INITIAL_ARRIVAL, ARRIVAL = CONFIG.RaidBossForward, .15, 2
+    local FORWARD_STUDS, ANCHOR_TOLERANCE, RESET_DISTANCE = CONFIG.RaidBossForward, .15, 2
     local function horizontal(a, b)
         return math.sqrt((a.X - b.X)^2 + (a.Z - b.Z)^2)
     end
@@ -4301,13 +4421,14 @@ do
         bossState("approaching", "to-anchor")
     end
     local function reachedTarget(distance)
-        return distance <= (r.approaching and INITIAL_ARRIVAL or ARRIVAL)
+        return distance <= ANCHOR_TOLERANCE
     end
 
     -- A dispatched toggle can be rejected or its label replaced asynchronously.
     -- Wait for the visible state before handing movement to either controller.
     local function fightReady(now, wanted)
-        local actual, button = Farm.readFight()
+        local actual, button, label = Farm.readFight()
+        r.fightLabel = actual == "on" and label or nil
         if r.pendingFight then
             if actual == r.pendingFight.wanted or now >= r.pendingFight.deadline then
                 r.pendingFight = nil
@@ -4346,12 +4467,51 @@ do
         -- On slopes the floor under the anchor can differ from the spawn.
         -- Retarget the final steps at the current elevation before the shared
         -- walker asks for a vertical path. XZ remain fixed for this round.
-        if r.approaching and distance <= ARRIVAL and math.abs(pos.Y - r.center.Y) > 3 then
+        if distance <= 2 and math.abs(pos.Y - r.center.Y) > 3 then
             r.center = Vector3.new(r.center.X, pos.Y, r.center.Z)
             release()
             return
         end
         r.route = r.walker.step(humanoid, pos, dt)
+    end
+    -- Both modes share technique cooldowns and the single in-flight request.
+    -- Recheck the live UI before every callback, including after a yield.
+    local function castSkill(now, allowed)
+        if now < r.nextSkill or r.skillPending then return end
+        r.nextSkill = now + .25
+        local button = readySkill()
+        if not button then return end
+        local owner, token = r, r.generation
+        r.skillPending = now
+        task.spawn(function()
+            local function valid()
+                return owner == r and token == r.generation and allowed() and readySkill() == button
+            end
+            if owner ~= r or token ~= r.generation then return end
+            -- press checks valid before dispatch and before each handler.
+            local ok, sent = pcall(press, button, "Auto", S.LastInput, nil, token, "raid-skill", valid)
+            if owner ~= r or token ~= r.generation then return end
+            r.skillPending = nil
+            if ok and sent then
+                r.skills = r.skills + 1
+                r.skillStatus = "dispatched"
+                r.nextSkill = os.clock() + .5
+            else
+                r.nextSkill, r.skillStatus = os.clock() + 2, "skill-unavailable"
+            end
+        end)
+    end
+    local function bossCanCast()
+        if not liveBoss() or r.phase ~= "fighting" or r.approaching or r.returning
+            or not r.center or r.bossReason ~= "free-roam" then return false end
+        -- Use the exact label from the last validated HUD scan. A hidden,
+        -- replaced or changed label cancels the cast until the next scan.
+        local label = r.fightLabel
+        if not label or not visible(label) then return false end
+        local text = clean(label.Text):gsub("[%s_%-:!%.]", "")
+        if text ~= "on" and text ~= "autofighton" then return false end
+        local model, root = character()
+        return model and model == r.character and horizontal(root.Position, r.center) <= S.RaidBossRadius
     end
     local function bossTick(now, model, root, humanoid)
         if r.character ~= model or (r.walkRoot and root ~= r.walkRoot) then
@@ -4373,9 +4533,11 @@ do
         end
         if not r.approaching and not r.returning then
             -- Check the perimeter every poll. A settled ON label needs less polling.
-            if r.bossReason == "free-roam" and now < r.checkFightAt then return end
-            r.checkFightAt = now + .5
-            bossState("fighting", fightReady(now, "on") and "free-roam" or "wait-fight-on")
+            if r.bossReason ~= "free-roam" or now >= r.checkFightAt then
+                r.checkFightAt = now + .5
+                bossState("fighting", fightReady(now, "on") and "free-roam" or "wait-fight-on")
+            end
+            if r.bossReason == "free-roam" then castSkill(now, bossCanCast) end
             return
         end
         local phase = r.approaching and "approaching" or "returning"
@@ -4462,31 +4624,7 @@ do
             r.nextAttack = now + .24
             tap()
         end
-        if not fighting() or now < r.nextSkill or r.skillPending then return end
-        r.nextSkill = now + .25
-        local button = readySkill()
-        if not button then return end
-        local owner, token = r, r.generation
-        r.skillPending = now
-        task.spawn(function()
-            local function valid()
-                return owner == r and token == r.generation and fighting() and visible(button)
-            end
-            if not valid() then
-                if owner == r and token == r.generation then r.skillPending = nil end
-                return
-            end
-            local ok, sent = pcall(press, button, "Auto", S.LastInput, nil, token, "raid-skill", valid)
-            if owner ~= r or token ~= r.generation then return end
-            r.skillPending = nil
-            if ok and sent then
-                r.skills = r.skills + 1
-                r.skillStatus = "dispatched"
-                r.nextSkill = os.clock() + .5
-            else
-                r.nextSkill, r.skillStatus = os.clock() + 2, "skill-unavailable"
-            end
-        end)
+        if fighting() then castSkill(now, fighting) end
     end
     local function retry(button)
         state("retrying", "retry-requested")
@@ -4563,7 +4701,7 @@ do
             -- replacing the HUD. Require the result to close and the pose to settle.
             if r.boss and not panel and not r.resetSeen and r.resultPosition then
                 local _, root = character()
-                if root and horizontal(root.Position, r.resultPosition) > ARRIVAL then r.resetSeen = true end
+                if root and horizontal(root.Position, r.resultPosition) > RESET_DISTANCE then r.resetSeen = true end
             end
             if not panel and button and r.resetSeen then enter(now, button) else r.spawn = nil end
             return
@@ -4576,7 +4714,7 @@ do
                     if r.raidAnchor then tools.SetFeature("auto-relocate", false) end
                     local _, root = character()
                     r.resultPosition = root and root.Position
-                    r.center, r.distance, r.pendingFight = nil, nil, nil
+                    r.center, r.distance, r.pendingFight, r.fightLabel = nil, nil, nil, nil
                     r.approaching, r.returning = false, false
                 end
                 r.completed, r.heading, r.resetSeen = r.completed + 1, nil, not button
@@ -4609,12 +4747,12 @@ do
             return
         end
         r.missingAt, r.hud = nil, button
+        if r.skillPending and now - r.skillPending > TIMEOUT then Raid.stop("skill-timeout"); return end
         if r.boss then bossTick(now, model, root, humanoid); return end
         if r.humanoid ~= humanoid or not r.motion or r.motion.root ~= root then
             release()
             startMoving(model, root, humanoid) -- a new character during a wave keeps this round's heading
         end
-        if r.skillPending and now - r.skillPending > TIMEOUT then Raid.stop("skill-timeout"); return end
         combat(now)
     end
 
@@ -4671,7 +4809,7 @@ do
         local b = r.boss and r or {}
         local active = b.phase == "fighting"
         return {enabled=S.RaidBoss, radius=S.RaidBossRadius, calibrated=b.center ~= nil and not b.approaching,
-            forwardStuds=FORWARD_STUDS,
+            forwardStuds=FORWARD_STUDS, skills=b.skills or 0, skillStatus=b.skillStatus,
             phase=active and b.bossPhase or b.phase or "off", reason=active and b.bossReason or b.reason,
             distance=b.distance and math.floor(b.distance*10+.5)/10, route=b.route,
             round=b.round or 0, retries=b.retries or 0, completed=b.completed or 0, returns=b.returns or 0}
@@ -4919,7 +5057,7 @@ local FEATURES = {
     {id = "auto-open-three", label = "Auto Open 3", description = "Attempt only one exact enabled Open 3 control in a visible egg popup; at least 1.5 seconds apart.", group = "Automation", kind = "toggle", field = "AutoOpenThree"},
     {id = "auto-farm", label = "Auto Farm", description = "Bật Auto Fight trong game. Kẹt 60s sẽ chờ lời mời World Boss để về Home.", group = "Automation", kind = "toggle", field = "AutoFarm"},
     {id = "auto-raid", label = "Auto Raid", description = "Tự vào Raid trước. Hub tiến thẳng, đánh, dùng skill và Retry sau mỗi trận.", group = "Automation", kind = "toggle", field = "AutoRaid"},
-    {id = "raid-boss", label = "Auto Raid Boss", description = "Mỗi trận tự chạy thẳng " .. CONFIG.RaidBossForward .. " studs, neo tại đó và bật Auto Fight.", group = "Automation", kind = "toggle", field = "RaidBoss"},
+    {id = "raid-boss", label = "Auto Raid Boss", description = "Mỗi trận tự chạy thẳng " .. CONFIG.RaidBossForward .. " studs, bật Auto Fight và dùng kỹ năng khi sẵn sàng.", group = "Automation", kind = "toggle", field = "RaidBoss"},
     {id = "learn-opener", label = "Choose opener", description = "Select the game's menu icon without activating it.", group = "Phát triển", kind = "action"},
     {id = "save-opener", label = "Save selection", description = "Keep the selected menu button as the opener.", group = "Phát triển", kind = "action"},
     {id = "cancel-picker", label = "Cancel selection", description = "Exit selection and keep the previous saved opener.", group = "Phát triển", kind = "action"},
@@ -5125,6 +5263,7 @@ S.GetDiagnostics = function()
         detail = (S.ObserverReason or "") .. "\n" .. (S.StatusText or "") .. "\nEgg: " .. S.EggStatus,
         metrics = {
             {label = S.RaidBoss and "Auto Raid Boss" or "Auto Raid", value = Raid.summary()},
+            {label = "Anti-AFK", value = tools.RushSummary()},
             {label = "Auto Farm", value = S.FarmState .. " · " .. S.FarmRecoveries .. " lần về Home"},
             {label = "Observer", value = S.ObserverState},
             {label = "Onboarding", value = S.Guidance and S.Guidance.Step or "Inactive"},
@@ -5734,7 +5873,7 @@ print('[SASP Hub] Loaded. No external script downloads. All toggles OFF by defau
 
 end
 
--- Roblox Hub runtime v2.9.1. Build with tools/release.py package-hub.
+-- Roblox Hub runtime v2.10.0. Build with tools/release.py package-hub.
 -- HUB_VERSION, HUB_CATALOG and HUB_MODULES are injected at build time.
 -- All modules are local. Only explicit Telegram delivery uses outbound HTTP.
 
@@ -5766,7 +5905,7 @@ local priorSamurai = saved["one-plus-samurai-adventure"]
 if type(priorSamurai) == "table" then
     local from = tostring(previous.Version)
     local radius = priorSamurai.RaidBossRadius
-    if (from == "v2.9.0" and radius == 13) or (from:match("^v2%.8%.") and radius == 20) then
+    if (from == "v2.9.1" and radius == 10) or (from:match("^v2%.8%.") and radius == 20) then
         priorSamurai.RaidBossRadius = nil
     end
 end
@@ -6116,7 +6255,13 @@ end
 function H.GetFeatures()
     local result = gameFeatures()
     if H.Shared and H.Shared.Running then
-        for _, feature in ipairs(H.Shared.GetFeatures()) do table.insert(result, feature) end
+        for _, feature in ipairs(H.Shared.GetFeatures()) do
+            if feature.id == "anti-afk" and H.Active and H.Shared.RushSummary then
+                feature.description = feature.description .. " · " .. H.Shared.RushSummary()
+                feature.shortDescription = "75 giây · Bong bóng x2/x3"
+            end
+            table.insert(result, feature)
+        end
     end
     return result
 end
