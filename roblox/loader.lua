@@ -1,6 +1,6 @@
 -- Generated Roblox Hub; modules are pinned and bundled locally.
-local HUB_VERSION = "v2.10.0"
-local HUB_CATALOG = {{["name"] = "+1 Samurai Adventure", ["placeIds"] = {120076752101491}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "executor", ["guiName"] = "__SAMURAI_AFK_REBIRTH_V1", ["hideMethod"] = "CancelSelection", ["key"] = "__SAMURAI_AFK_REBIRTH_V1", ["logMethod"] = "ExportLogs", ["preserveFields"] = {"OpenPath", "LearnedProfile", "RaidBossRadius"}, ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "c1f7ba59786cd85dc1c735a763b14364079178911dd03b3d217e041879bbefea", ["sharedVersion"] = "v1.5.0", ["slug"] = "one-plus-samurai-adventure", ["sourcePath"] = "games/one-plus-samurai-adventure/versions/v1.12.0/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v1.12.0"}, {["name"] = "Steal a Superpower!", ["placeIds"] = {74183246285569}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "global", ["guiName"] = "SASPSelfContainedHub", ["key"] = "SASPHubState", ["logMethod"] = "ExportLogs", ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "d36bc830905101f0fa753e50ed77a3f87a357d824071078126d04128865ff545", ["slug"] = "steal-a-superpower", ["sourcePath"] = "games/steal-a-superpower/versions/v0.2.0/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v0.2.0"}}
+local HUB_VERSION = "v2.10.1"
+local HUB_CATALOG = {{["name"] = "+1 Samurai Adventure", ["placeIds"] = {120076752101491}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "executor", ["guiName"] = "__SAMURAI_AFK_REBIRTH_V1", ["hideMethod"] = "CancelSelection", ["key"] = "__SAMURAI_AFK_REBIRTH_V1", ["logMethod"] = "ExportLogs", ["preserveFields"] = {"OpenPath", "LearnedProfile", "RaidBossRadius"}, ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "abce9f2462787816104af78abdee015bd1a1c8c131bbd129c0c17fc70fcb785b", ["sharedVersion"] = "v1.5.0", ["slug"] = "one-plus-samurai-adventure", ["sourcePath"] = "games/one-plus-samurai-adventure/versions/v1.12.1/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v1.12.1"}, {["name"] = "Steal a Superpower!", ["placeIds"] = {74183246285569}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "global", ["guiName"] = "SASPSelfContainedHub", ["key"] = "SASPHubState", ["logMethod"] = "ExportLogs", ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "d36bc830905101f0fa753e50ed77a3f87a357d824071078126d04128865ff545", ["slug"] = "steal-a-superpower", ["sourcePath"] = "games/steal-a-superpower/versions/v0.2.0/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v0.2.0"}}
 local HUB_MODULES = {}
 -- Hub shared tools v1.5.0. The packager embeds this factory once.
 -- All delivery is opt-in. Only the Telegram transport can read credentials.
@@ -941,13 +941,13 @@ end
 local HUB_TOOLS
 
 HUB_MODULES["one-plus-samurai-adventure"] = function(HUB_TOOLS)
--- +1 Samurai Adventure | Rebirth, Anti-AFK, Open 3, Auto Farm, Auto Raid and Auto Raid Boss | v1.12.0
+-- +1 Samurai Adventure | Rebirth, Anti-AFK, Open 3, Auto Farm, Auto Raid and Auto Raid Boss | v1.12.1
 -- Game: https://www.roblox.com/games/120076752101491
 -- Build the standalone module with tools/release.py to include the shared factory.
 -- The hub passes its own instance. Telegram delivery requires explicit opt-in.
 --
 -- HOW TO USE
--- Run through Roblox Hub v2.10.0 for all shared controls. Only Anti-AFK
+-- Run through Roblox Hub v2.10.1 for all shared controls. Only Anti-AFK
 -- starts ON when VirtualUser is available. Recording requires opt-in.
 -- The embedded hub offers guided setup and compacts its board while the user
 -- touches the real game icon. Natural learning and explicit manual selection
@@ -1039,13 +1039,13 @@ local S = {
     OpenInput = nil, OpenNext = "Activated", OpenFailures = 0,
     Learning = false, LearnConnections = {}, LearnEpoch = 0,
     Pick = nil, PickGesture = nil,
-    Epoch = 0, Version = "1.12.0", Embedded = false,
+    Epoch = 0, Version = "1.12.1", Embedded = false,
     ObserverEpoch = 0, ObserverState = "disabled", ObserverReason = "Passive recording is OFF.",
     Observation = nil,
     LearnedProfile = rememberedProfile, ObserverCallbacks = setmetatable({}, {__mode = "k"}),
     Guidance = nil, GuidanceSequence = 0,
     DispatchDepth = 0, DispatchUntil = 0,
-    Rush = {attempts = 0, status = "waiting"}, RushUntil = 0,
+    Rush = {}, RushUntil = 0,
     AutoOpenThree = false, AutoOpen3 = false, EggEpoch = 0, EggNextAt = 0, EggAttempts = 0, EggCycles = 0,
     EggStatus = "OFF",
     AutoRaid = false, RaidBoss = false, RaidBossRadius = CONFIG.RaidBossDefaultRadius,
@@ -1129,6 +1129,7 @@ S.ExportLogs = function()
                 .. " | Rebirth=" .. tostring(S.AutoRebirth) .. " | collapsed=" .. tostring(S.Collapsed or false)
                 .. " | selecting=" .. tostring(S.Learning),
             tools.AfkLog(),
+            tools.RushSummary and tools.RushSummary() or "Rush",
             "Auto Farm=" .. S.FarmState .. " | reason=" .. S.FarmReason .. " | recoveries=" .. S.FarmRecoveries
                 .. " | map=" .. safeText(S.FarmMap or "-") .. " | Auto Fight=" .. (S.FarmAuto or "-"),
             (S.RaidBoss and "Auto Raid Boss=" or "Auto Raid=") .. (Raid.summary and Raid.summary() or "off"),
@@ -1252,7 +1253,7 @@ S.Collapsed = false
 make("UICorner", panel, {CornerRadius = UDim.new(0, 10)})
 local title = make("TextLabel", panel, {
     Size = UDim2.new(1, -44, 0, 32), Position = UDim2.fromOffset(8, 0),
-    Text = "SAMURAI v1.12.0 | Auto Rebirth", Active = true,
+    Text = "SAMURAI v1.12.1 | Auto Rebirth", Active = true,
     BackgroundTransparency = 1, TextColor3 = Color3.new(1, 1, 1),
     Font = Enum.Font.GothamBold, TextSize = 13,
     TextXAlignment = Enum.TextXAlignment.Left,
@@ -1314,7 +1315,7 @@ local function refresh()
     openEventButton.Text = "Mo: " .. S.OpenMode
     learnButton.Text = S.Learning and "Huy chon" or "Chon nut mo"
     pickerLayer.Visible = S.Learning and (S.Embedded or not S.Collapsed)
-    title.Text = S.Collapsed and "SAMURAI v1.12.0" or "SAMURAI v1.12.0 | Auto Rebirth"
+    title.Text = S.Collapsed and "SAMURAI v1.12.1" or "SAMURAI v1.12.1 | Auto Rebirth"
     collapseButton.Text = S.Collapsed and "+" or "-"
     saveButton.BackgroundColor3 = S.Learning and S.Pick
         and Color3.fromRGB(45, 110, 77) or Color3.fromRGB(55, 66, 85)
@@ -2485,8 +2486,7 @@ end)
 tools.ReportData = function()
     return {
         observerState = S.ObserverState, observerReason = S.ObserverReason,
-        antiAfkRush = {attempts=S.Rush.attempts, status=tools.AntiAFK and S.Rush.status or "off",
-            multiplier=S.Rush.multiplier, lastStatus=S.Rush.lastStatus, rewardConfirmed=false},
+        antiAfkRush = tools.RushReport(),
         autoRebirth = S.AutoRebirth, autoOpenThree = S.AutoOpenThree, pending = S.Observation ~= nil,
         autoRaid = S.AutoRaid, raid = Raid.report(), raidBoss = Raid.bossReport(),
         autoFarm = S.AutoFarm, farmState = S.FarmState, farmReason = S.FarmReason,
@@ -2503,7 +2503,7 @@ S.ExportEventReport = tools.ExportEventReport
 tools.OnExport = function(output) env.__SAMURAI_LAST_EVENT_REPORT = output end
 tools.OnAfk = function()
     if not S.Running or S.Embedded then return end
-    afkStatus.Text = tools.AntiAFK and tools.AfkDetail() or "AFK: OFF"
+    afkStatus.Text = tools.AntiAFK and (tools.RushSummary() .. "\n" .. tools.AfkDetail()) or "AFK: OFF"
     if tools.AfkUnavailableReason then report(tools.AfkUnavailableReason) end
     refresh()
 end
@@ -2521,7 +2521,7 @@ tools.OnClear = function()
     Recovery.clearTouch()
     Recovery.verifiedReach = nil
     S.RebirthPace = {resets = 0}
-    S.Rush.attempts, S.Rush.multiplier, S.Rush.lastStatus = 0, nil, nil
+    tools.ClearRush()
     S.RebirthAttempt, S.RebirthGate = nil, nil
     S.CancelObservation("event-log-cleared")
     S.Logs, logDedup, S.FarmLastInvite, S.RebirthFight = {}, {}, nil, nil
@@ -2959,8 +2959,112 @@ do
     local POLL, RETRY, MAX_TRIES = .15, .8, 2
     local bubble, epoch, nextTap = nil, nil, 0
     local stats = S.Rush
-    function tools.RushSummary()
-        return "Bong bóng x2/x3 · " .. stats.attempts .. " lần thử"
+    -- A tap and a disappearing timer are not receipts. Only new, explicit
+    -- positive feedback on the same StationRush screen can close a claim.
+    local WINDOW, QUICK = 1.5, .45
+    local pending
+    local function clear()
+        if bubble and bubble.tries > 0 then bubble.closed = true end
+        pending = nil
+        for key in pairs(stats) do stats[key] = nil end
+        stats.attempts, stats.bubbles, stats.confirmed, stats.unconfirmed = 0, 0, 0, 0
+        stats.x2, stats.x3, stats.unknown, stats.quickDismissals = 0, 0, 0, 0
+        stats.status, stats.rewardConfirmed = "waiting", false
+    end
+    clear()
+    tools.ClearRush = clear
+    function tools.RushSummary(short)
+        local total = "Đã nhận " .. stats.confirmed
+        if short then return total .. " · x2/x3" end
+        return total .. " · x2 " .. stats.x2 .. " · x3 " .. stats.x3
+            .. (stats.unknown > 0 and " · chưa rõ hệ số " .. stats.unknown or "")
+    end
+    function tools.RushReport()
+        local result = serializable(stats)
+        if not tools.AntiAFK then result.status = "off" end
+        result.pending = pending ~= nil and tools.AntiAFK and epoch == tools.AfkEpoch
+        return result
+    end
+    local receipts = {
+        collected=true, claimed=true, received=true, granted=true, activated=true,
+        ["đã nhận"]=true, ["Đã nhận"]=true,
+    }
+    local function receipt(label)
+        local text = clean(label):gsub("×", "x"):gsub("%s+", " "):gsub("[!%.]+$", "")
+        local value, verb = text:match("^x([23]) (.+)$")
+        if not value then verb, value = text:match("^(.+) x([23])$") end
+        if value and receipts[verb] then return value end
+        if text == "collected" or text == "claimed" or text == "đã nhận" or text == "Đã nhận" then
+            return "unknown"
+        end
+    end
+    -- Capture only a small vocabulary, never raw GUI text or player data.
+    local function feedback(screen, rush, hit)
+        local signals = {}
+        for _, node in ipairs(screen:GetDescendants()) do
+            if node:IsA("TextLabel") and visible(node) and not sensitiveUI(node) then
+                local value = receipt(node.Text)
+                if value then signals["label-" .. value] = value end
+            end
+        end
+        for index, node in ipairs({screen, rush, hit}) do
+            if node == screen or node:IsDescendantOf(screen) then
+                for _, name in ipairs({"Collected", "Claimed", "RewardGranted"}) do
+                    if node:GetAttribute(name) == true then signals[index .. name] = "unknown" end
+                end
+            end
+        end
+        return signals
+    end
+    local function finish(reason, multiplier, signal)
+        local b = pending
+        if not b then return end
+        pending, b.closed = nil, true
+        local confirmed = reason == "confirmed"
+        if confirmed then
+            stats.confirmed = stats.confirmed + 1
+            local key = multiplier and ("x" .. multiplier) or "unknown"
+            stats[key] = stats[key] + 1
+            stats.multiplier = multiplier
+        else
+            stats.unconfirmed = stats.unconfirmed + 1
+            if b.quick then stats.quickDismissals = stats.quickDismissals + 1 end
+        end
+        stats.lastResult, stats.rewardConfirmed, stats.lastSignal = reason, confirmed, signal
+        stats.lastDelayMs = math.floor((os.clock() - b.first) * 1000 + .5)
+        stats.lastHideMs = b.hideMs
+        interaction("afk.rush.result", {bubble=stats.bubbles, tries=b.tries, result=reason, signal=signal,
+            multiplier=multiplier or b.multiplier, rewardConfirmed=confirmed, delayMs=stats.lastDelayMs,
+            hideMs=b.hideMs, confirmed=stats.confirmed})
+    end
+    local function observe(now, hit)
+        local b = pending
+        if not b then return end
+        if now > b.deadline then finish(b.quick and "quick-hide" or "unconfirmed"); return end
+        if hit and (hit ~= b.hit or b.hidden) then finish("replaced"); return end
+        if not hit and not b.hidden then
+            b.hidden, b.quick = true, b.sent and now - b.lastTap <= QUICK
+            b.hideMs = math.floor((now - b.lastTap)*1000 + .5)
+        end
+        if not b.sent or oneChild(playerGui, "SamuraiStationRush") ~= b.screen then return end
+        if b.screen:FindFirstChild("Rush") and oneChild(b.screen, "Rush") ~= b.rush then
+            finish("replaced")
+            return
+        end
+        local signal, value
+        for id, n in pairs(feedback(b.screen, b.rush, b.hit)) do
+            if not b.baseline[id] then
+                if n ~= "unknown" then
+                    if (b.multiplier and n ~= b.multiplier) or (value and n ~= value) then
+                        finish("conflict")
+                        return
+                    end
+                    value = n
+                end
+                signal = id:sub(1, 6) == "label-" and "rush-label" or "rush-attribute"
+            end
+        end
+        if signal then finish("confirmed", value or b.multiplier, signal) end
     end
     local function target()
         if not playerGui:FindFirstChild("SamuraiStationRush") then return end
@@ -3003,13 +3107,16 @@ do
     local function poll()
         if Recovery.down and Recovery.down.rush then Recovery.releaseInput() end
         if epoch ~= tools.AfkEpoch or not tools.AntiAFK then
-            bubble, epoch = nil, tools.AfkEpoch
+            if pending then finish("cancelled") end
+            if not tools.AntiAFK and bubble and not visible(bubble.hit) then bubble = nil end
+            epoch = tools.AfkEpoch
             if not tools.AntiAFK then stats.status = "off"; return end
         end
         local hit, rush = target()
-        if not hit then bubble, stats.status = nil, "waiting"; return end
-        if not bubble or bubble.hit ~= hit then bubble = {hit=hit, tries=0} end
         local now = os.clock()
+        observe(now, hit)
+        if not hit then bubble, stats.status = nil, pending and "checking" or "waiting"; return end
+        if not bubble or bubble.hit ~= hit then bubble = {hit=hit, tries=0} end
         if now < nextTap then return end
         if not enabledButton(hit) then stats.status = "disabled"; return end
         if busy(now) then stats.status = "busy"; return end
@@ -3022,27 +3129,36 @@ do
         if bubble.point and (now - bubble.first >= 1.5) and
             ((point - bubble.point).Magnitude >= math.max(24, hit.AbsoluteSize.X)
             or (multiplier and bubble.multiplier and multiplier ~= bubble.multiplier)) then
+            finish("replaced")
             bubble = {hit=hit, tries=0}
         end
-        if bubble.tries >= MAX_TRIES then stats.status = "wait-change"; return end
+        if bubble.closed or bubble.tries >= MAX_TRIES then stats.status = "wait-change"; return end
         if passiveCandidate({Position=point}) ~= hit then stats.status = "covered"; return end
         local tap, reason = Recovery.pointerPlan(point, camera, bubble.method)
         if not tap then stats.status = reason; return end
         if not S.Running or not tools.AntiAFK or tools.AfkEpoch ~= epoch or target() ~= hit
             or not enabledButton(hit) or busy(os.clock()) then return end
         if bubble.tries == 0 then
+            bubble.screen, bubble.rush = rush.Parent, rush
+            bubble.baseline = feedback(bubble.screen, rush, hit)
             bubble.point, bubble.first, bubble.multiplier = point, now, multiplier
+            stats.bubbles, stats.rewardConfirmed = stats.bubbles + 1, false
+            stats.lastResult, stats.lastSignal, stats.lastDelayMs, stats.lastHideMs = nil, nil, nil, nil
+            pending = bubble
         end
+        bubble.lastTap, bubble.deadline = now, now + WINDOW
         nextTap, bubble.tries, bubble.method = now + RETRY, bubble.tries + 1, tap.event
-        stats.attempts, stats.multiplier = stats.attempts + 1, multiplier
+        stats.attempts, stats.multiplier = stats.attempts + 1, bubble.multiplier
         S.RushPoint, S.RushUntil = point, now + .25
         tap.rush = true
         local sent = Recovery.tap(tap)
-        if not S.Running or epoch ~= tools.AfkEpoch then return end
+        if not S.Running or epoch ~= tools.AfkEpoch or pending ~= bubble then return end
+        bubble.sent = sent or bubble.sent
         stats.status = sent and "dispatched" or "input-error"
         stats.lastStatus = stats.status
         interaction("afk.rush", {attempt=stats.attempts, try=bubble.tries, multiplier=multiplier,
             method=tap.event, status=stats.status, rewardConfirmed=false})
+        observe(os.clock(), target())
     end
     task.spawn(function()
         while S.Running do
@@ -3050,7 +3166,7 @@ do
                 if stats.status ~= "unavailable" then logEvent("afk.rush_error", {reason="unavailable"}) end
                 stats.status = "unavailable"
             end
-            task.wait(POLL)
+            task.wait(pending and .075 or POLL)
         end
     end)
 end
@@ -5263,7 +5379,8 @@ S.GetDiagnostics = function()
         detail = (S.ObserverReason or "") .. "\n" .. (S.StatusText or "") .. "\nEgg: " .. S.EggStatus,
         metrics = {
             {label = S.RaidBoss and "Auto Raid Boss" or "Auto Raid", value = Raid.summary()},
-            {label = "Anti-AFK", value = tools.RushSummary()},
+            {label = "Đã thử", value = S.Rush.bubbles .. " bong bóng · " .. S.Rush.attempts .. " lần chạm"},
+            {label = "Chưa xác nhận", value = S.Rush.unconfirmed .. " · biến mất nhanh " .. S.Rush.quickDismissals},
             {label = "Auto Farm", value = S.FarmState .. " · " .. S.FarmRecoveries .. " lần về Home"},
             {label = "Observer", value = S.ObserverState},
             {label = "Onboarding", value = S.Guidance and S.Guidance.Step or "Inactive"},
@@ -5873,7 +5990,7 @@ print('[SASP Hub] Loaded. No external script downloads. All toggles OFF by defau
 
 end
 
--- Roblox Hub runtime v2.10.0. Build with tools/release.py package-hub.
+-- Roblox Hub runtime v2.10.1. Build with tools/release.py package-hub.
 -- HUB_VERSION, HUB_CATALOG and HUB_MODULES are injected at build time.
 -- All modules are local. Only explicit Telegram delivery uses outbound HTTP.
 
@@ -6257,8 +6374,8 @@ function H.GetFeatures()
     if H.Shared and H.Shared.Running then
         for _, feature in ipairs(H.Shared.GetFeatures()) do
             if feature.id == "anti-afk" and H.Active and H.Shared.RushSummary then
-                feature.description = feature.description .. " · " .. H.Shared.RushSummary()
-                feature.shortDescription = "75 giây · Bong bóng x2/x3"
+                feature.description = H.Shared.RushSummary() .. "\n" .. feature.description
+                feature.shortDescription = H.Shared.RushSummary(true)
             end
             table.insert(result, feature)
         end
@@ -7058,7 +7175,8 @@ render = function()
     if H.Shared then
         if H.Shared.AutoRelocate then table.insert(metrics, "Auto Relocate · " .. H.Shared.RelocateSummary()) end
         if H.Shared.ForceLandscape then table.insert(metrics, "Force Landscape · " .. H.Shared.LandscapeSummary()) end
-        table.insert(metrics, "Anti-AFK · " .. H.Shared.AfkSummary())
+        local rush = H.Active and H.Shared.RushSummary
+        table.insert(metrics, "Anti-AFK · " .. (rush and (rush() .. "\n") or "") .. H.Shared.AfkSummary())
         table.insert(metrics, "Telegram · " .. H.Shared.Telegram.Status().status)
     end
     for index, metric in ipairs(type(module.metrics) == "table" and module.metrics or {}) do
