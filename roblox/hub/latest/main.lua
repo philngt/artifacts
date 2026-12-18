@@ -1,6 +1,6 @@
 -- Generated Roblox Hub; modules are pinned and bundled locally.
-local HUB_VERSION = "v2.9.0"
-local HUB_CATALOG = {{["name"] = "+1 Samurai Adventure", ["placeIds"] = {120076752101491}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "executor", ["guiName"] = "__SAMURAI_AFK_REBIRTH_V1", ["hideMethod"] = "CancelSelection", ["key"] = "__SAMURAI_AFK_REBIRTH_V1", ["logMethod"] = "ExportLogs", ["preserveFields"] = {"OpenPath", "LearnedProfile", "RaidBossRadius"}, ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "c7f495eeda257153f6ba67cd17ef30f871406b608102e2ebbc4c41d4501054fb", ["sharedVersion"] = "v1.5.0", ["slug"] = "one-plus-samurai-adventure", ["sourcePath"] = "games/one-plus-samurai-adventure/versions/v1.11.0/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v1.11.0"}, {["name"] = "Steal a Superpower!", ["placeIds"] = {74183246285569}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "global", ["guiName"] = "SASPSelfContainedHub", ["key"] = "SASPHubState", ["logMethod"] = "ExportLogs", ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "d36bc830905101f0fa753e50ed77a3f87a357d824071078126d04128865ff545", ["slug"] = "steal-a-superpower", ["sourcePath"] = "games/steal-a-superpower/versions/v0.2.0/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v0.2.0"}}
+local HUB_VERSION = "v2.9.1"
+local HUB_CATALOG = {{["name"] = "+1 Samurai Adventure", ["placeIds"] = {120076752101491}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "executor", ["guiName"] = "__SAMURAI_AFK_REBIRTH_V1", ["hideMethod"] = "CancelSelection", ["key"] = "__SAMURAI_AFK_REBIRTH_V1", ["logMethod"] = "ExportLogs", ["preserveFields"] = {"OpenPath", "LearnedProfile", "RaidBossRadius"}, ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "7d0e312b257826af6b25ec48935262b334b8003e397e2b0e6add62f4c72619b6", ["sharedVersion"] = "v1.5.0", ["slug"] = "one-plus-samurai-adventure", ["sourcePath"] = "games/one-plus-samurai-adventure/versions/v1.11.1/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v1.11.1"}, {["name"] = "Steal a Superpower!", ["placeIds"] = {74183246285569}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "global", ["guiName"] = "SASPSelfContainedHub", ["key"] = "SASPHubState", ["logMethod"] = "ExportLogs", ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "d36bc830905101f0fa753e50ed77a3f87a357d824071078126d04128865ff545", ["slug"] = "steal-a-superpower", ["sourcePath"] = "games/steal-a-superpower/versions/v0.2.0/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v0.2.0"}}
 local HUB_MODULES = {}
 -- Hub shared tools v1.5.0. The packager embeds this factory once.
 -- All delivery is opt-in. Only the Telegram transport can read credentials.
@@ -941,13 +941,13 @@ end
 local HUB_TOOLS
 
 HUB_MODULES["one-plus-samurai-adventure"] = function(HUB_TOOLS)
--- +1 Samurai Adventure | Rebirth, Anti-AFK, Open 3, Auto Farm, Auto Raid and Auto Raid Boss | v1.11.0
+-- +1 Samurai Adventure | Rebirth, Anti-AFK, Open 3, Auto Farm, Auto Raid and Auto Raid Boss | v1.11.1
 -- Game: https://www.roblox.com/games/120076752101491
 -- Build the standalone module with tools/release.py to include the shared factory.
 -- The hub passes its own instance. Telegram delivery requires explicit opt-in.
 --
 -- HOW TO USE
--- Run through Roblox Hub v2.9.0 for all shared controls. Only Anti-AFK
+-- Run through Roblox Hub v2.9.1 for all shared controls. Only Anti-AFK
 -- starts ON when VirtualUser is available. Recording requires opt-in.
 -- The embedded hub offers guided setup and compacts its board while the user
 -- touches the real game icon. Natural learning and explicit manual selection
@@ -968,8 +968,8 @@ HUB_MODULES["one-plus-samurai-adventure"] = function(HUB_TOOLS)
 -- exact Open 3 button inside an egg popup and attempts at least 1.5 seconds apart.
 -- Auto Raid waits for a stable spawn after manual entry and each Retry.
 -- Keep that round's heading and ramp up forward movement. The user starts the first round.
--- Auto Raid Boss walks 15 studs forward at Start and Retry to establish the center.
--- It lets Auto Fight roam within the selected radius (13 studs by default).
+-- Auto Raid Boss walks 18 studs forward at Start and Retry to establish the center.
+-- It lets Auto Fight roam within the selected radius (10 studs by default).
 -- Auto Farm watches Auto Fight ON for 60s without map progress. Only a new
 -- World Boss invitation can start recovery. An unreadable step times out.
 -- The native panel keeps the existing AFK/Rebirth/manual-picker controls; the
@@ -994,7 +994,7 @@ local CONFIG = {
     RebirthWait = 24, FightWait = 12, FightSettle = 1.5,
     OpenCooldown = 15, ErrorBackoff = 6, MaxBackoff = 30,
     EggInterval = 1.5, EggBackoff = 6,
-    RaidBossForward = 15, RaidBossRadii = {13, 20, 30, 50, 75, 100},
+    RaidBossForward = 18, RaidBossRadii = {10, 13, 20, 30, 50, 75, 100},
     MaxVisibleButtons = 4096,
 }
 
@@ -1038,7 +1038,7 @@ local S = {
     OpenInput = nil, OpenNext = "Activated", OpenFailures = 0,
     Learning = false, LearnConnections = {}, LearnEpoch = 0,
     Pick = nil, PickGesture = nil,
-    Epoch = 0, Version = "1.11.0", Embedded = false,
+    Epoch = 0, Version = "1.11.1", Embedded = false,
     ObserverEpoch = 0, ObserverState = "disabled", ObserverReason = "Passive recording is OFF.",
     Observation = nil,
     LearnedProfile = rememberedProfile, ObserverCallbacks = setmetatable({}, {__mode = "k"}),
@@ -1250,7 +1250,7 @@ S.Collapsed = false
 make("UICorner", panel, {CornerRadius = UDim.new(0, 10)})
 local title = make("TextLabel", panel, {
     Size = UDim2.new(1, -44, 0, 32), Position = UDim2.fromOffset(8, 0),
-    Text = "SAMURAI v1.11.0 | Auto Rebirth", Active = true,
+    Text = "SAMURAI v1.11.1 | Auto Rebirth", Active = true,
     BackgroundTransparency = 1, TextColor3 = Color3.new(1, 1, 1),
     Font = Enum.Font.GothamBold, TextSize = 13,
     TextXAlignment = Enum.TextXAlignment.Left,
@@ -1312,7 +1312,7 @@ local function refresh()
     openEventButton.Text = "Mo: " .. S.OpenMode
     learnButton.Text = S.Learning and "Huy chon" or "Chon nut mo"
     pickerLayer.Visible = S.Learning and (S.Embedded or not S.Collapsed)
-    title.Text = S.Collapsed and "SAMURAI v1.11.0" or "SAMURAI v1.11.0 | Auto Rebirth"
+    title.Text = S.Collapsed and "SAMURAI v1.11.1" or "SAMURAI v1.11.1 | Auto Rebirth"
     collapseButton.Text = S.Collapsed and "+" or "-"
     saveButton.BackgroundColor3 = S.Learning and S.Pick
         and Color3.fromRGB(45, 110, 77) or Color3.fromRGB(55, 66, 85)
@@ -5734,7 +5734,7 @@ print('[SASP Hub] Loaded. No external script downloads. All toggles OFF by defau
 
 end
 
--- Roblox Hub runtime v2.9.0. Build with tools/release.py package-hub.
+-- Roblox Hub runtime v2.9.1. Build with tools/release.py package-hub.
 -- HUB_VERSION, HUB_CATALOG and HUB_MODULES are injected at build time.
 -- All modules are local. Only explicit Telegram delivery uses outbound HTTP.
 
@@ -5760,12 +5760,15 @@ if type(previous) == "table" and type(previous.Stop) == "function" then
     end
 end
 
--- v2.8 persisted its default even if the radius button was never used.
--- Migrate just that value, preserving custom radii and the learned opener.
+-- Earlier versions saved a radius even when the button was untouched.
+-- Clear only the old default on upgrade. Keep explicit choices on re-execution.
 local priorSamurai = saved["one-plus-samurai-adventure"]
-if type(priorSamurai) == "table" and priorSamurai.RaidBossRadius == 20
-    and tostring(previous.Version):match("^v2%.8%.") then
-    priorSamurai.RaidBossRadius = nil
+if type(priorSamurai) == "table" then
+    local from = tostring(previous.Version)
+    local radius = priorSamurai.RaidBossRadius
+    if (from == "v2.9.0" and radius == 13) or (from:match("^v2%.8%.") and radius == 20) then
+        priorSamurai.RaidBossRadius = nil
+    end
 end
 
 local priorPreferences = type(previous) == "table" and previous.Preferences or nil

@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "kind": "hub",
+  "name": "Roblox Hub",
+  "version": "v2.9.1",
+  "status": "experimental",
+  "platforms": [
+    "Android",
+    "Desktop"
+  ],
+  "verifiedInGame": false,
+  "games": [
+    {
+      "slug": "one-plus-samurai-adventure",
+      "name": "+1 Samurai Adventure",
+      "version": "v1.11.1",
+      "placeIds": [
+        120076752101491
+      ],
+      "runtime": {
+        "environment": "executor",
+        "key": "__SAMURAI_AFK_REBIRTH_V1",
+        "guiName": "__SAMURAI_AFK_REBIRTH_V1",
+        "stopMethod": "Stop",
+        "runningField": "Running",
+        "hideMethod": "CancelSelection",
+        "logMethod": "ExportLogs",
+        "preserveFields": [
+          "OpenPath",
+          "LearnedProfile",
+          "RaidBossRadius"
+        ]
+      },
+      "sharedVersion": "v1.5.0",
+      "status": "experimental",
+      "platforms": [
+        "Android"
+      ],
+      "verifiedInGame": false,
+      "sourcePath": "games/one-plus-samurai-adventure/versions/v1.11.1/main.lua",
+      "sha256": "7d0e312b257826af6b25ec48935262b334b8003e397e2b0e6add62f4c72619b6"
+    },
+    {
+      "slug": "steal-a-superpower",
+      "name": "Steal a Superpower!",
+      "version": "v0.2.0",
+      "placeIds": [
+        74183246285569
+      ],
+      "runtime": {
+        "environment": "global",
+        "key": "SASPHubState",
+        "guiName": "SASPSelfContainedHub",
+        "stopMethod": "Stop",
+        "runningField": "Running",
+        "logMethod": "ExportLogs"
+      },
+      "status": "experimental",
+      "platforms": [
+        "Android"
+      ],
+      "verifiedInGame": false,
+      "sourcePath": "games/steal-a-superpower/versions/v0.2.0/main.lua",
+      "sha256": "d36bc830905101f0fa753e50ed77a3f87a357d824071078126d04128865ff545"
+    }
+  ],
+  "sourcePath": "hub/versions/v2.9.1/main.lua",
+  "registryPath": "hub/versions/v2.9.1/registry.json",
+  "sha256": "43ce0d8b15c2e0c1f2a12d3d9a515c72ca0ffa210e900be7ce73c215512ec349",
+  "sharedVersion": "v1.5.0"
+}
