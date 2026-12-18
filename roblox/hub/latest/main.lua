@@ -1,6 +1,6 @@
 -- Generated Roblox Hub; modules are pinned and bundled locally.
-local HUB_VERSION = "v2.8.0"
-local HUB_CATALOG = {{["name"] = "+1 Samurai Adventure", ["placeIds"] = {120076752101491}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "executor", ["guiName"] = "__SAMURAI_AFK_REBIRTH_V1", ["hideMethod"] = "CancelSelection", ["key"] = "__SAMURAI_AFK_REBIRTH_V1", ["logMethod"] = "ExportLogs", ["preserveFields"] = {"OpenPath", "LearnedProfile", "RaidBossRadius"}, ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "a9e50255b83feefd46814dc551fc4202195055b8987a12e71fee31f09093a648", ["sharedVersion"] = "v1.4.0", ["slug"] = "one-plus-samurai-adventure", ["sourcePath"] = "games/one-plus-samurai-adventure/versions/v1.10.0/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v1.10.0"}, {["name"] = "Steal a Superpower!", ["placeIds"] = {74183246285569}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "global", ["guiName"] = "SASPSelfContainedHub", ["key"] = "SASPHubState", ["logMethod"] = "ExportLogs", ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "d36bc830905101f0fa753e50ed77a3f87a357d824071078126d04128865ff545", ["slug"] = "steal-a-superpower", ["sourcePath"] = "games/steal-a-superpower/versions/v0.2.0/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v0.2.0"}}
+local HUB_VERSION = "v2.8.1"
+local HUB_CATALOG = {{["name"] = "+1 Samurai Adventure", ["placeIds"] = {120076752101491}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "executor", ["guiName"] = "__SAMURAI_AFK_REBIRTH_V1", ["hideMethod"] = "CancelSelection", ["key"] = "__SAMURAI_AFK_REBIRTH_V1", ["logMethod"] = "ExportLogs", ["preserveFields"] = {"OpenPath", "LearnedProfile", "RaidBossRadius"}, ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "bc22809e99d721830ffb8338a0e262036df8b37dc84afef7d53639ecd47b8f29", ["sharedVersion"] = "v1.4.0", ["slug"] = "one-plus-samurai-adventure", ["sourcePath"] = "games/one-plus-samurai-adventure/versions/v1.10.1/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v1.10.1"}, {["name"] = "Steal a Superpower!", ["placeIds"] = {74183246285569}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "global", ["guiName"] = "SASPSelfContainedHub", ["key"] = "SASPHubState", ["logMethod"] = "ExportLogs", ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "d36bc830905101f0fa753e50ed77a3f87a357d824071078126d04128865ff545", ["slug"] = "steal-a-superpower", ["sourcePath"] = "games/steal-a-superpower/versions/v0.2.0/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v0.2.0"}}
 local HUB_MODULES = {}
 -- Hub shared tools v1.4.0. The packager embeds this factory once.
 -- All delivery is opt-in. Only the Telegram transport can read credentials.
@@ -937,13 +937,13 @@ end
 local HUB_TOOLS
 
 HUB_MODULES["one-plus-samurai-adventure"] = function(HUB_TOOLS)
--- +1 Samurai Adventure | Rebirth, Anti-AFK, Open 3, Auto Farm, Auto Raid and Raid Boss | v1.10.0
+-- +1 Samurai Adventure | Rebirth, Anti-AFK, Open 3, Auto Farm, Auto Raid and Auto Raid Boss | v1.10.1
 -- Game: https://www.roblox.com/games/120076752101491
 -- Build the standalone module with tools/release.py to include the shared factory.
 -- The hub passes its own instance. Telegram delivery requires explicit opt-in.
 --
 -- HOW TO USE
--- Run through Roblox Hub v2.8.0 for all shared controls. Automation starts
+-- Run through Roblox Hub v2.8.1 for all shared controls. Automation starts
 -- OFF; Record events starts ON and observes only natural mouse/touch gestures.
 -- The embedded hub offers guided setup and compacts its board while the user
 -- touches the real game icon. Natural learning and explicit manual selection
@@ -964,7 +964,7 @@ HUB_MODULES["one-plus-samurai-adventure"] = function(HUB_TOOLS)
 -- exact Open 3 button inside an egg popup and attempts at least 1.5 seconds apart.
 -- Auto Raid waits for a stable spawn after manual entry and each Retry.
 -- Keep that round's heading and ramp up forward movement. The user starts the first round.
--- Raid Boss uses a manually marked center relative to the stable entry pose.
+-- Auto Raid Boss uses a manually marked center relative to the stable entry pose.
 -- It releases movement inside the circle and uses native Auto Fight.
 -- Auto Farm watches Auto Fight ON for 60s without map progress. Only a new
 -- World Boss invitation can start recovery. An unreadable step times out.
@@ -972,7 +972,7 @@ HUB_MODULES["one-plus-samurai-adventure"] = function(HUB_TOOLS)
 -- shared hub exposes recording, Open 3 and JSON event-report controls as well.
 -- Collapse keeps recording/automation states. Stop All disables every feature,
 -- including recording. Reload starts action automation OFF and preserves only
--- the saved opener path/profile and Raid Boss radius. Stop removes owned UI and disconnects listeners.
+-- the saved opener path/profile and Auto Raid Boss radius. Stop removes owned UI and disconnects listeners.
 -- Copy log includes bounded local evidence. Copy event report exports JSON;
 -- A manual Hub action can send the filtered session report as a JSON file.
 -- English UI and executor getconnections support are required for automation.
@@ -1033,7 +1033,7 @@ local S = {
     OpenInput = nil, OpenNext = "Activated", OpenFailures = 0,
     Learning = false, LearnConnections = {}, LearnEpoch = 0,
     Pick = nil, PickGesture = nil,
-    Epoch = 0, Version = "1.10.0", Embedded = false,
+    Epoch = 0, Version = "1.10.1", Embedded = false,
     ObserverEpoch = 0, ObserverState = "waiting", ObserverReason = "Click the normal Rebirth icon once to learn it.",
     Observation = nil,
     LearnedProfile = rememberedProfile, ObserverCallbacks = setmetatable({}, {__mode = "k"}),
@@ -1051,7 +1051,7 @@ local tools = HUB_TOOLS or createHubTools(player, playerGui, env, {moduleVersion
 function tools.RelocatePause()
     -- A lobby anchor could pull the avatar back on the very first spawn
     -- frame, before the next Raid HUD poll has claimed movement.
-    if S.RaidBoss then return "Raid Boss" end
+    if S.RaidBoss then return "Auto Raid Boss" end
     if Raid.busy then return "Auto Raid" end
     if S.FarmBusy then return "World Boss" end
     if tools.InputPauseUntil and os.clock() < tools.InputPauseUntil then return "Rebirth" end
@@ -1124,7 +1124,7 @@ S.ExportLogs = function()
             tools.AfkLog(),
             "Auto Farm=" .. S.FarmState .. " | reason=" .. S.FarmReason .. " | recoveries=" .. S.FarmRecoveries
                 .. " | map=" .. safeText(S.FarmMap or "-") .. " | Auto Fight=" .. (S.FarmAuto or "-"),
-            (S.RaidBoss and "Raid Boss=" or "Auto Raid=") .. (Raid.summary and Raid.summary() or "off"),
+            (S.RaidBoss and "Auto Raid Boss=" or "Auto Raid=") .. (Raid.summary and Raid.summary() or "off"),
             "Last boss invite=" .. (S.FarmLastInvite and renderDetails(S.FarmLastInvite) or "none"),
             "Observer=" .. S.ObserverState .. " | recording=" .. tostring(tools.RecordEvents) .. " | pending=" .. tostring(S.Observation ~= nil),
             "Observer reason: " .. safeText(S.ObserverReason),
@@ -1245,7 +1245,7 @@ S.Collapsed = false
 make("UICorner", panel, {CornerRadius = UDim.new(0, 10)})
 local title = make("TextLabel", panel, {
     Size = UDim2.new(1, -44, 0, 32), Position = UDim2.fromOffset(8, 0),
-    Text = "SAMURAI v1.10.0 | Auto Rebirth", Active = true,
+    Text = "SAMURAI v1.10.1 | Auto Rebirth", Active = true,
     BackgroundTransparency = 1, TextColor3 = Color3.new(1, 1, 1),
     Font = Enum.Font.GothamBold, TextSize = 13,
     TextXAlignment = Enum.TextXAlignment.Left,
@@ -1307,7 +1307,7 @@ local function refresh()
     openEventButton.Text = "Mo: " .. S.OpenMode
     learnButton.Text = S.Learning and "Huy chon" or "Chon nut mo"
     pickerLayer.Visible = S.Learning and (S.Embedded or not S.Collapsed)
-    title.Text = S.Collapsed and "SAMURAI v1.10.0" or "SAMURAI v1.10.0 | Auto Rebirth"
+    title.Text = S.Collapsed and "SAMURAI v1.10.1" or "SAMURAI v1.10.1 | Auto Rebirth"
     collapseButton.Text = S.Collapsed and "+" or "-"
     saveButton.BackgroundColor3 = S.Learning and S.Pick
         and Color3.fromRGB(45, 110, 77) or Color3.fromRGB(55, 66, 85)
@@ -4276,13 +4276,16 @@ do
                 break
             end
         end
-        return true, "Bán kính Raid Boss · " .. S.RaidBossRadius .. " studs"
+        return true, "Bán kính Auto Raid Boss · " .. S.RaidBossRadius .. " studs"
+    end
+    function Raid.canMarkCenter()
+        return S.RaidBoss and r.phase == "fighting" and r.origin ~= nil
+            and r.character == player.Character and r.hud == hud() and liveBoss()
     end
     function Raid.markCenter(point)
         local model, root = character()
-        if not liveBoss() or r.phase ~= "fighting" or not model or model ~= r.character
-            or not r.origin or r.hud ~= hud() then
-            return false, "Bật Raid Boss và chờ vào trận ổn định rồi đặt tâm."
+        if not model or not Raid.canMarkCenter() then
+            return false, "Bật Auto Raid Boss và chờ vào trận ổn định rồi đặt tâm."
         end
         point = point or root.Position
         local d, h = point - r.origin, r.heading
@@ -4622,7 +4625,7 @@ do
         end
         if S.AutoRaid or S.RaidBoss then
             if r.boss == boss then return true end
-            return false, "Hãy tắt " .. (S.AutoRaid and "Auto Raid" or "Raid Boss") .. " trước."
+            return false, "Hãy tắt " .. (S.AutoRaid and "Auto Raid" or "Auto Raid Boss") .. " trước."
         end
         if not releaseTap() then return false end
         r = fresh()
@@ -4672,10 +4675,12 @@ do
             distance=b.distance and math.floor(b.distance*10+.5)/10, route=b.route,
             round=b.round or 0, retries=b.retries or 0, completed=b.completed or 0, returns=b.returns or 0}
     end
+    function Raid.lastWasBoss() return r.boss == true end
     function Raid.bossDescription()
         if not r.boss then return end
+        if r.phase == "waiting" then return "Tự vào Raid và bấm Start để bắt đầu." end
         if r.phase ~= "fighting" then return Raid.description() end
-        if not r.center then return "Đi tới giữa map rồi nhấn Đặt tâm Raid." end
+        if not r.center then return "Đi đến giữa map rồi nhấn Đặt tâm." end
         if r.bossReason == "immobile" then return "Chờ nhân vật di chuyển được để về tâm." end
         if r.bossReason == "wait-fight-off" then return "Chờ Auto Fight OFF để chạy về tâm." end
         if r.bossReason == "wait-fight-on" then return "Đã về vòng · Chờ Auto Fight ON." end
@@ -4897,9 +4902,7 @@ local FEATURES = {
     {id = "auto-open-three", label = "Auto Open 3", description = "Attempt only one exact enabled Open 3 control in a visible egg popup; at least 1.5 seconds apart.", group = "Automation", kind = "toggle", field = "AutoOpenThree"},
     {id = "auto-farm", label = "Auto Farm", description = "Bật Auto Fight trong game. Kẹt 60s sẽ chờ lời mời World Boss để về Home.", group = "Automation", kind = "toggle", field = "AutoFarm"},
     {id = "auto-raid", label = "Auto Raid", description = "Tự vào Raid trước. Hub tiến thẳng, đánh, dùng skill và Retry sau mỗi trận.", group = "Automation", kind = "toggle", field = "AutoRaid"},
-    {id = "raid-boss", label = "Raid Boss", description = "Bật trước Start. Đặt tâm một lần để tự đánh trong vòng và Retry.", group = "Raid Boss", kind = "toggle", field = "RaidBoss"},
-    {id = "raid-boss-center", label = "Đặt tâm Raid", description = "Lấy vị trí hiện tại làm tâm cho trận này và các lượt Retry.", group = "Raid Boss", kind = "action"},
-    {id = "raid-boss-radius", label = "Bán kính", description = "Chạm để chọn 20, 30, 50, 75 hoặc 100 studs.", group = "Raid Boss", kind = "action"},
+    {id = "raid-boss", label = "Auto Raid Boss", description = "Bật trước Start. Đặt tâm một lần để tự đánh và Retry.", group = "Automation", kind = "toggle", field = "RaidBoss"},
     {id = "learn-opener", label = "Choose opener", description = "Select the game's menu icon without activating it.", group = "Advanced opener setup", kind = "action"},
     {id = "save-opener", label = "Save selection", description = "Keep the selected menu button as the opener.", group = "Advanced opener setup", kind = "action"},
     {id = "cancel-picker", label = "Cancel selection", description = "Exit selection and keep the previous saved opener.", group = "Advanced opener setup", kind = "action"},
@@ -4942,9 +4945,15 @@ S.GetFeatures = function()
             and not Recovery.pending.resetAt and S.RebirthAttempt and S.RebirthAttempt.tapStatus == "own-ui" then
             feature.description = "Hub đang che nút Rebirth. Thu gọn Hub để thử lại."
         end
-        if definition.id == "auto-raid" and not S.RaidBoss then feature.description = Raid.description() or feature.description end
-        if definition.id == "raid-boss" then feature.description = Raid.bossDescription() or feature.description end
-        if definition.id == "raid-boss-radius" then feature.label = "Bán kính · " .. S.RaidBossRadius .. " studs" end
+        if definition.id == "auto-raid" and not Raid.lastWasBoss() then feature.description = Raid.description() or feature.description end
+        if definition.id == "raid-boss" then
+            feature.description = Raid.bossDescription() or feature.description
+            feature.inlineActions = {
+                {id = "raid-boss-center", label = "Đặt tâm", available = Raid.canMarkCenter(),
+                    reason = "Chờ vào trận ổn định rồi đặt tâm."},
+                {id = "raid-boss-radius", label = "Bán kính · " .. S.RaidBossRadius},
+            }
+        end
         if Raid.busy and feature.enabled and (definition.id == "auto-farm" or definition.id == "auto-rebirth") then
             feature.description = "Tạm nghỉ trong Raid"
         end
@@ -5006,6 +5015,11 @@ end
 S.RunAction = function(id)
     if not S.Running then return false, "Module has stopped." end
     if not HUB_TOOLS and tools.Owns(id) then return tools.RunAction(id) end
+    if id == "raid-boss-center" or id == "raid-boss-radius" then
+        if not S.RaidBoss then return false, "Hãy bật Auto Raid Boss trước." end
+        if id == "raid-boss-center" then return Raid.markCenter() end
+        return Raid.cycleRadius()
+    end
     local known = false
     for _, feature in ipairs(FEATURES) do
         if feature.id == id and feature.kind == "action" then known = true; break end
@@ -5013,8 +5027,6 @@ S.RunAction = function(id)
     if not known then return false, "Unknown action: " .. safeText(id) end
     local available, reason = featureAvailability(id)
     if not available then return false, reason end
-    if id == "raid-boss-center" then return Raid.markCenter() end
-    if id == "raid-boss-radius" then return Raid.cycleRadius() end
     if id == "setup-rebirth" then
         return beginGuidance("setup-action", false)
     elseif id == "learn-opener" then
@@ -5095,7 +5107,7 @@ S.GetDiagnostics = function()
         status = state,
         detail = (S.ObserverReason or "") .. "\n" .. (S.StatusText or "") .. "\nEgg: " .. S.EggStatus,
         metrics = {
-            {label = S.RaidBoss and "Raid Boss" or "Auto Raid", value = Raid.summary()},
+            {label = S.RaidBoss and "Auto Raid Boss" or "Auto Raid", value = Raid.summary()},
             {label = "Auto Farm", value = S.FarmState .. " · " .. S.FarmRecoveries .. " lần về Home"},
             {label = "Observer", value = S.ObserverState},
             {label = "Onboarding", value = S.Guidance and S.Guidance.Step or "Inactive"},
@@ -5705,7 +5717,7 @@ print('[SASP Hub] Loaded. No external script downloads. All toggles OFF by defau
 
 end
 
--- Roblox Hub runtime v2.8.0. Build with tools/release.py package-hub.
+-- Roblox Hub runtime v2.8.1. Build with tools/release.py package-hub.
 -- HUB_VERSION, HUB_CATALOG and HUB_MODULES are injected at build time.
 -- All modules are local. Only explicit Telegram delivery uses outbound HTTP.
 
@@ -6040,11 +6052,29 @@ local function gameFeatures()
             and not (H.Shared and H.Shared.Owns(feature.id))
             and (feature.kind == "toggle" or feature.kind == "action") then
             seen[feature.id] = true
+            -- A toggle may expose two contextual actions without adding cards,
+            -- separate favorites or entries to the active-feature count.
+            local inline
+            if feature.kind == "toggle" and type(feature.inlineActions) == "table" then
+                inline = {}
+                local prefix = feature.id .. "-"
+                for i, action in ipairs(feature.inlineActions) do
+                    if i > 2 then break end
+                    if type(action) == "table" and type(action.id) == "string" and #action.id <= 48
+                        and action.id:sub(1, #prefix) == prefix and action.id:match("^[%w_%-]+$")
+                        and not seen[action.id] and not (H.Shared and H.Shared.Owns(action.id)) then
+                        seen[action.id] = true
+                        table.insert(inline, {id = action.id, label = text(action.label or action.id, 48),
+                            scope = "game", kind = "action", available = action.available ~= false,
+                            reason = text(action.reason or "", 180)})
+                    end
+                end
+            end
             table.insert(result, {
                 id = feature.id, scope = "game", label = text(feature.label or feature.id, 80),
                 description = text(feature.description or "", 180), group = text(feature.group or "Tools", 48),
                 kind = feature.kind, enabled = feature.enabled == true, available = feature.available ~= false,
-                passive = feature.kind == "toggle" and feature.passive == true,
+                inlineActions = inline, passive = feature.kind == "toggle" and feature.passive == true,
                 reason = text(feature.reason or "", 180),
             })
         end
@@ -6118,13 +6148,20 @@ function H.RunGuidanceAction(id)
     return true
 end
 
-local function featureById(id)
-    for _, feature in ipairs(H.GetFeatures()) do if feature.id == id then return feature end end
+local function featureById(id, allowInline)
+    for _, feature in ipairs(H.GetFeatures()) do
+        if feature.id == id then return feature end
+        if allowInline and feature.enabled and feature.inlineActions then
+            for _, action in ipairs(feature.inlineActions) do
+                if action.id == id then return action end
+            end
+        end
+    end
 end
 
 local function invokeFeature(id, kind, value)
     if not H.Running or H.Pending or H.Busy[id] then return false end
-    local feature = featureById(id)
+    local feature = featureById(id, kind == "action")
     if not feature or feature.kind ~= kind then return false end
     -- Turning an already-enabled feature OFF must remain possible even if its
     -- executor capability disappears in the middle of a session.
@@ -6350,6 +6387,16 @@ function H.Load()
         log("adapter.embed_error", embeddedResult)
         return false
     end
+    -- Keep a single favorite when previously standalone actions move into a card.
+    for _, feature in ipairs(gameFeatures()) do
+        for _, action in ipairs(feature.inlineActions or {}) do
+            local key = favoriteKey(action.id)
+            if H.Preferences.Favorites[key] then
+                H.Preferences.Favorites[key] = nil
+                H.Preferences.Favorites[favoriteKey(feature.id)] = true
+            end
+        end
+    end
     H.Notice, H.LastAdapterError = nil, nil
     setStatus("loaded", "Sẵn sàng. Bật từng tính năng khi cần.")
     log("module.ready", selected.slug .. " " .. selected.version .. " | automation defaults unchanged")
@@ -6502,8 +6549,50 @@ local function createCard(feature)
             if current.kind == "toggle" then H.SetFeature(current.id, not current.enabled)
             else H.RunAction(current.id) end
         end, colors.raised, true)
-    cards[feature.id] = {Frame = frame, Heading = heading, Detail = detail, Favorite = favorite, Control = control}
+    local inline = {}
+    for i, action in ipairs(feature.inlineActions or {}) do
+        local id = action.id
+        inline[i] = button("Inline_" .. id, action.label, UDim2.fromOffset(0, 0),
+            UDim2.fromOffset(0, 0), frame, function() H.RunAction(id) end, colors.raised, true)
+    end
+    cards[feature.id] = {Frame = frame, Heading = heading, Detail = detail, Favorite = favorite,
+        Control = control, Inline = inline}
     return cards[feature.id]
+end
+
+local function layoutCard(card, feature)
+    local compact = H.Compact
+    local height = compact and 86 or 100
+    local count = #card.Inline
+    if count > 0 then
+        -- Keep the toggle beside the title so expanding the card never moves it.
+        local y = compact and 66 or 77
+        card.Heading.Size = UDim2.new(1, -146, 0, 28)
+        card.Control.Position = UDim2.new(1, -120, 0, 3)
+        card.Control.Size = UDim2.fromOffset(60, 38)
+        card.Detail.Position = UDim2.fromOffset(14, 41)
+        card.Detail.Size = UDim2.new(1, -28, 0, compact and 25 or 32)
+        if feature.enabled then height = y + 50 end
+        for i, control in ipairs(card.Inline) do
+            local action = feature.inlineActions and feature.inlineActions[i]
+            control.Visible = feature.enabled and action ~= nil
+            if control.Visible then
+                local offset = (i - 1) / count
+                control.Position = UDim2.new(offset, 12 - 16 * offset, 0, y)
+                control.Size = UDim2.new(1 / count, -8 - 16 / count, 0, 40)
+                control.Text = H.Busy[action.id] and "..." or action.label
+                control.TextColor3 = action.available and colors.text or colors.muted
+                control.AutoButtonColor = action.available and not H.Busy[action.id]
+            end
+        end
+    else
+        card.Detail.Position = UDim2.fromOffset(14, compact and 34 or 41)
+        card.Detail.Size = UDim2.new(1, -100, 0, compact and 44 or 48)
+        card.Control.Position = UDim2.new(1, -74, 0, compact and 36 or 48)
+    end
+    card.Frame.Size = UDim2.new(1, -6, 0, height)
+    card.Heading.Position = UDim2.fromOffset(14, compact and 4 or 10)
+    return height + 10
 end
 
 local function getModuleDiagnostics()
@@ -6631,11 +6720,7 @@ render = function()
             end
             local card = cards[feature.id] or createCard(feature)
             card.Frame.Visible, card.Frame.Position = true, UDim2.fromOffset(0, y)
-            card.Frame.Size = UDim2.new(1, -6, 0, H.Compact and 86 or 100)
-            card.Heading.Position = UDim2.fromOffset(14, H.Compact and 4 or 10)
-            card.Detail.Position = UDim2.fromOffset(14, H.Compact and 34 or 41)
-            card.Detail.Size = UDim2.new(1, -100, 0, H.Compact and 44 or 48)
-            card.Control.Position = UDim2.new(1, -74, 0, H.Compact and 36 or 48)
+            local stride = layoutCard(card, feature)
             card.Heading.Text = feature.label
             card.Detail.Text = not feature.available and feature.reason ~= "" and feature.reason or feature.description
             card.Detail.TextColor3 = feature.available and colors.muted or colors.warning
@@ -6646,7 +6731,7 @@ render = function()
             card.Control.BackgroundColor3 = feature.enabled and colors.accent or colors.raised
             card.Control.TextColor3 = feature.enabled and colors.base or (feature.available and colors.text or colors.muted)
             card.Control.AutoButtonColor = not busy and (feature.available or feature.enabled)
-            y, shown = y + (H.Compact and 96 or 110), shown + 1
+            y, shown = y + stride, shown + 1
         end
     end
     toolList.CanvasSize = UDim2.fromOffset(0, y)
