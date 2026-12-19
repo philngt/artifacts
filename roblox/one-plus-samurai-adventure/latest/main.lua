@@ -936,13 +936,13 @@ end
 -- Standalone builds use a private instance. A hub wrapper shadows this local.
 local HUB_TOOLS
 
--- +1 Samurai Adventure | Rebirth, Anti-AFK, Open 3, Auto Farm, Auto Raid and Auto Raid Boss | v1.13.0
+-- +1 Samurai Adventure | Rebirth, Anti-AFK, Open 3, Auto Farm, Auto Raid and Auto Raid Boss | v1.13.1
 -- Game: https://www.roblox.com/games/120076752101491
 -- Build the standalone module with tools/release.py to include the shared factory.
 -- The hub passes its own instance. Telegram delivery requires explicit opt-in.
 --
 -- HOW TO USE
--- Run through Roblox Hub v2.11.0 for all shared controls. Only Anti-AFK
+-- Run through Roblox Hub v2.11.1 for all shared controls. Only Anti-AFK
 -- starts ON when VirtualUser is available. Recording requires opt-in.
 -- The embedded hub offers guided setup and compacts its board while the user
 -- touches the real game icon. Natural learning and explicit manual selection
@@ -965,6 +965,7 @@ local HUB_TOOLS
 -- Keep that round's heading and ramp up forward movement. The user starts the first round.
 -- Auto Raid Boss anchors after four seconds of Auto Fight ON at Start and Retry.
 -- It casts ready skills with Auto Fight ON. Beyond 13 studs, wait for OFF and return to center.
+-- In Boss mode the game runs its own Retry countdown. Never press its results controls.
 -- Auto Farm watches Auto Fight ON for 60s without map progress. Only a new
 -- World Boss invitation can start recovery. An unreadable step times out.
 -- The native panel keeps the existing AFK/Rebirth/manual-picker controls; the
@@ -1034,7 +1035,7 @@ local S = {
     OpenInput = nil, OpenNext = "Activated", OpenFailures = 0,
     Learning = false, LearnConnections = {}, LearnEpoch = 0,
     Pick = nil, PickGesture = nil,
-    Epoch = 0, Version = "1.13.0", Embedded = false,
+    Epoch = 0, Version = "1.13.1", Embedded = false,
     ObserverEpoch = 0, ObserverState = "disabled", ObserverReason = "Passive recording is OFF.",
     Observation = nil,
     LearnedProfile = rememberedProfile, ObserverCallbacks = setmetatable({}, {__mode = "k"}),
@@ -1248,7 +1249,7 @@ S.Collapsed = false
 make("UICorner", panel, {CornerRadius = UDim.new(0, 10)})
 local title = make("TextLabel", panel, {
     Size = UDim2.new(1, -44, 0, 32), Position = UDim2.fromOffset(8, 0),
-    Text = "SAMURAI v1.13.0 | Auto Rebirth", Active = true,
+    Text = "SAMURAI v1.13.1 | Auto Rebirth", Active = true,
     BackgroundTransparency = 1, TextColor3 = Color3.new(1, 1, 1),
     Font = Enum.Font.GothamBold, TextSize = 13,
     TextXAlignment = Enum.TextXAlignment.Left,
@@ -1310,7 +1311,7 @@ local function refresh()
     openEventButton.Text = "Mo: " .. S.OpenMode
     learnButton.Text = S.Learning and "Huy chon" or "Chon nut mo"
     pickerLayer.Visible = S.Learning and (S.Embedded or not S.Collapsed)
-    title.Text = S.Collapsed and "SAMURAI v1.13.0" or "SAMURAI v1.13.0 | Auto Rebirth"
+    title.Text = S.Collapsed and "SAMURAI v1.13.1" or "SAMURAI v1.13.1 | Auto Rebirth"
     collapseButton.Text = S.Collapsed and "+" or "-"
     saveButton.BackgroundColor3 = S.Learning and S.Pick
         and Color3.fromRGB(45, 110, 77) or Color3.fromRGB(55, 66, 85)
@@ -4249,6 +4250,7 @@ end
 -- session, and only a result seen during that session can authorize Retry.
 do
     local POLL, RETRY_DELAY, TIMEOUT = 0.1, 0.6, 15
+    local BOSS_RETRY_SECONDS = 6
     local ENTRY_WAIT, STABLE_FOR, MIN_ALIGNMENT = 1, .45, math.cos(math.rad(4))
     local RAMP_SECONDS, MAX_SPEED = 1, 14
     local BINDING = KEY .. "_RaidForward"
@@ -4499,7 +4501,7 @@ do
         return path(playerGui, "SamuraiRaidLobby", "Scene", "Body", "Panel", "Content", "Foot", "Start", "Reach")
     end
     local function liveBoss()
-        if not S.Running or not S.RaidBoss or not Raid.busy or interrupted() or lobby() then return false end
+        if not S.Running or not S.RaidBoss or r.phase ~= "fighting" or not Raid.busy or interrupted() or lobby() then return false end
         local panel, ambiguous = results()
         return not panel and not ambiguous and hud() ~= nil
     end
@@ -4796,8 +4798,10 @@ do
         if not model or interrupted() then r.spawn = nil; return end
         if r.boss then
             -- No pose settling: the game should start steering immediately.
+            if r.phase == "results" and r.round > 0 then r.retries = r.retries + 1 end
             beginRound(now, button)
             r.character, r.resultPosition, r.returning = model, nil, false
+            r.retryAt, r.retrySeconds, r.resetSeen = nil, nil, nil
             r.warmup, r.nextFight = nil, nil
             bossTick(now, model, root, humanoid)
             return
@@ -4828,6 +4832,52 @@ do
         beginRound(now, button)
         startMoving(model, root, humanoid)
     end
+    -- The title can already say "Retry in 2 seconds" on the first poll.
+    -- Reading it only refines the wait when the arena reuses the same HUD.
+    local function retryCountdown(panel)
+        local group = path(panel, "Retry")
+        if not group then return end
+        local nodes = group:GetDescendants()
+        table.insert(nodes, group)
+        for _, node in ipairs(nodes) do
+            if isText(node) and visible(node) then
+                local seconds = tonumber(clean(node.Text):match("^retry%s+in%s+(%d+)%s+seconds?$"))
+                if seconds then return seconds end
+            end
+        end
+    end
+    local function awaitBossRound(now, panel, button)
+        if r.phase ~= "results" then
+            release()
+            if r.raidAnchor then tools.SetFeature("auto-relocate", false) end
+            local _, root = character()
+            r.resultPosition = root and root.Position
+            r.center, r.distance, r.pendingFight, r.fightLabel = nil, nil, nil, nil
+            r.warmup, r.returning, r.missingAt = nil, false, nil
+            if r.phase == "fighting" then r.completed = r.completed + 1 end
+            r.retryAt = now + BOSS_RETRY_SECONDS
+            state("results", "game-retry")
+        end
+        if not button or button ~= r.hud or player.Character ~= r.character then r.resetSeen = true end
+        if panel then
+            r.retrySeconds = retryCountdown(panel)
+            if r.retrySeconds then r.retryAt = math.min(r.retryAt, now + r.retrySeconds) end
+            state("results", "game-retry")
+            return
+        end
+        r.retrySeconds = nil
+        state("results", "wait-next-raid")
+        if not button then return end
+        -- Some rounds teleport the same avatar without replacing the HUD.
+        -- For a reused spawn, wait out the countdown. A timer alone can
+        -- never start combat under results, in the lobby or without a HUD.
+        if not r.resetSeen and now < r.retryAt then
+            local _, root = character()
+            if not root or not r.resultPosition or horizontal(root.Position, r.resultPosition) <= RESET_DISTANCE then return end
+            r.resetSeen = true
+        end
+        enter(now, button)
+    end
     local function tick()
         local now = os.clock()
         local panel, ambiguous = results()
@@ -4843,16 +4893,22 @@ do
         end
         watchLeave("leave", button)
         watchLeave("exit", panel and control(path(panel, "Leave")))
+        if r.boss then
+            if ambiguous then
+                -- Results screens can overlap briefly as the game replaces the UI.
+                release()
+                r.warmup = nil
+                return
+            end
+            if panel or r.phase == "results" then
+                awaitBossRound(now, panel, button)
+                return
+            end
+        end
         if ambiguous then Raid.stop("ambiguous-results"); return end
         if r.phase == "retrying" then
             if now - r.since >= TIMEOUT then Raid.stop("retry-timeout"); return end
             if not button or button ~= r.hud or player.Character ~= r.character then r.resetSeen = true end
-            -- The game can move the same avatar into a different arena without
-            -- replacing the HUD. Require the result to close and evidence of a new arena.
-            if r.boss and not panel and not r.resetSeen and r.resultPosition then
-                local _, root = character()
-                if root and horizontal(root.Position, r.resultPosition) > RESET_DISTANCE then r.resetSeen = true end
-            end
             if not panel and button and r.resetSeen then enter(now, button) else r.spawn = nil end
             return
         end
@@ -4860,13 +4916,6 @@ do
             if r.phase ~= "results" then
                 release()
                 if r.phase ~= "fighting" then Raid.stop("unexpected-results"); return end
-                if r.boss then
-                    if r.raidAnchor then tools.SetFeature("auto-relocate", false) end
-                    local _, root = character()
-                    r.resultPosition = root and root.Position
-                    r.center, r.distance, r.pendingFight, r.fightLabel = nil, nil, nil, nil
-                    r.warmup, r.returning = nil, false
-                end
                 r.completed, r.heading, r.resetSeen = r.completed + 1, nil, not button
                 state("results", "checking-retry")
             end
@@ -4885,7 +4934,7 @@ do
             return
         end
         if r.phase == "entering" then
-            if now - r.since >= TIMEOUT then Raid.stop("entry-timeout"); return end
+            if not r.boss and now - r.since >= TIMEOUT then Raid.stop("entry-timeout"); return end
             if button then enter(now, button) else r.spawn = nil end
             return
         end
@@ -4897,7 +4946,7 @@ do
                 bossState("warming-up", "wait-raid")
             end
             r.missingAt = r.missingAt or now
-            if now - r.missingAt >= TIMEOUT then Raid.stop("lost-raid-hud") end
+            if not r.boss and now - r.missingAt >= TIMEOUT then Raid.stop("lost-raid-hud") end
             return
         end
         r.missingAt, r.hud = nil, button
@@ -4951,6 +5000,7 @@ do
         end
         if r.phase == "retrying" then return "Retrying · Chờ trận mới" end
         if r.phase == "results" then
+            if r.boss then return Raid.bossHint() end
             return r.candidate and "Đã kết thúc · Chờ Retry" or "Đã kết thúc · Đang kiểm tra nút Retry"
         end
         if r.reason == "retry-timeout" then return "Đã dừng · Chưa thấy trận mới sau Retry." end
@@ -4975,7 +5025,11 @@ do
             return "Neo sau " .. WARMUP .. "s · R " .. S.RaidBossRadius .. " studs"
         end
         if r.phase == "waiting" then return "Vào Raid và bấm Start" end
-        if r.phase == "retrying" or r.phase == "results" then return "Chờ Retry" end
+        if r.phase == "results" then
+            if r.reason == "wait-next-raid" then return "Chờ trận mới" end
+            return r.retrySeconds and ("Game Retry sau " .. r.retrySeconds .. "s") or "Chờ game tự Retry"
+        end
+        if r.missingAt then return "Chờ giao diện Raid" end
         if r.phase ~= "fighting" then return "Chờ vào trận" end
         if r.bossReason == "immobile" then return "Chờ di chuyển" end
         if r.bossReason == "wait-fight-off" then return "Chờ Auto Fight OFF" end
@@ -4990,6 +5044,7 @@ do
         if not r.boss then return end
         if r.phase == "waiting" then return "Tự vào Raid và bấm Start để bắt đầu." end
         if r.phase ~= "fighting" then return Raid.description() end
+        if r.missingAt then return "Chờ giao diện trận Raid." end
         if r.bossReason == "immobile" then return "Chờ nhân vật di chuyển được để về tâm." end
         if r.bossReason == "wait-fight-off" then return "Chờ Auto Fight OFF để chạy về tâm." end
         if r.bossReason == "wait-fight-on" then return "Chờ Auto Fight ON." end
