@@ -109,8 +109,8 @@ function sharedDefaults(state, hasVirtualUser = true) {
   requireThat(REPORT_IDS.every(id => feature(state, id).group === 'Phát triển'), 'Reporting tools belong in developer tools');
   const sharedIds = features.filter(f => f.scope === 'shared').map(f => f.id);
   const relocate = feature(state, 'auto-relocate');
-  requireThat(relocate.kind === 'toggle' && relocate.enabled === false,
-    'Auto Relocate should start OFF in every place');
+  requireThat(relocate.kind === 'toggle' && relocate.enabled === false && shared.relocate.radius === 0,
+    'Auto Relocate should start OFF with a zero-stud radius in every place');
   const landscape = feature(state, 'force-landscape');
   requireThat(landscape.kind === 'toggle' && landscape.available && !landscape.enabled && !shared.forceLandscape,
     'Force Landscape should start OFF in every place');
@@ -251,6 +251,12 @@ async function samuraiDefaults(session) {
   requireThat(moduleState(state).autoRebirth === false, 'Auto Rebirth must start OFF');
   requireThat(moduleState(state).autoFarm === false && feature(state, 'auto-farm').enabled === false,
     'Auto Farm must start OFF');
+  requireThat(!state.hub.features.some(f => f.id.includes('raid')), 'Retired Raid tools are present');
+  for (const id of ['auto-rush', 'auto-skill']) {
+    const f = feature(state, id);
+    requireThat(f.kind === 'toggle' && f.scope === 'game' && f.enabled === false,
+      id + ' should be an independent Samurai toggle starting OFF');
+  }
   requireThat(moduleState(state).antiAfk === true, 'Anti-AFK must start ON');
   requireThat(moduleState(state).recordEvents === false, 'Passive recording must start OFF');
   requireThat(feature(state, 'record-events').passive === true, 'The recorder is not marked passive');
@@ -260,7 +266,17 @@ async function samuraiDefaults(session) {
   state = await session.command({ action: 'advance', seconds: 6 });
   requireThat(metric(state, 'rebirths') === 0, 'Disabled automation changed the fixture');
   requireThat(metric(state, 'afkDown') === 0, 'Anti-AFK sent input before its deadline without an idle event');
-  return 'Only Anti-AFK starts ON. Passive recording stays OFF and the first six seconds produce no fixture actions.';
+  await clickNamed(session, 'AutoHubFeature_anti-afk');
+  state = await clickNamed(session, 'AutoHubFeature_auto-rush');
+  requireThat(moduleState(state).autoRush && !moduleState(state).autoSkill
+    && sameData(state.hub.features.filter(f => f.enabled).map(f => f.id), ['auto-rush']),
+    'Auto Rush requires or enables another toggle');
+  await clickNamed(session, 'AutoHubFeature_auto-skill');
+  state = await clickNamed(session, 'AutoHubFeature_auto-rush');
+  requireThat(moduleState(state).autoSkill && !moduleState(state).autoRush
+    && sameData(state.hub.features.filter(f => f.enabled).map(f => f.id), ['auto-skill']),
+    'Auto Skill depends on another toggle');
+  return 'Only Anti-AFK starts ON. Auto Rush and Auto Skill can each run independently.';
 }
 
 async function saspDefaults(session) {
@@ -616,7 +632,7 @@ async function favorites(session) {
 async function landscapeControls(session) {
   let state = await loaded(session, 'one-plus-samurai-adventure');
   sharedDefaults(state);
-  const quick = ['auto-rebirth', 'auto-farm', 'auto-raid', 'raid-boss', 'anti-afk', 'auto-relocate'];
+  const quick = ['auto-rebirth', 'auto-farm', 'auto-rush', 'auto-skill', 'anti-afk', 'auto-relocate'];
   const buttons = quick.map(id => nodeNamed(state, 'AutoHubFeature_' + id));
   for (const {name, isButton, rect, clipRect} of buttons) {
     requireThat(isButton && rect.height >= 42 && rect.x >= clipRect.x && rect.y >= clipRect.y
@@ -630,6 +646,17 @@ async function landscapeControls(session) {
     }
   }
   requireThat(new Set(buttons.map(node => node.rect.x)).size >= 2, 'Expected multiple columns on a landscape phone');
+  state = await clickNamed(session, 'AutoHubFeature_auto-relocate');
+  requireThat(state.hub.shared.relocate.phase === 'warming-up', 'Auto Relocate anchored too early');
+  for (const radius of [5, 10, 15, 20, 0]) {
+    state = await clickNamed(session, 'AutoHubInline_relocate-radius');
+    requireThat(state.hub.shared.relocate.radius === radius, 'Unexpected Auto Relocate radius');
+  }
+  state = await session.command({action: 'advance', seconds: 4.9});
+  requireThat(state.hub.shared.relocate.phase === 'warming-up', 'Auto Relocate skipped its entry delay');
+  state = await session.command({action: 'advance', seconds: .4});
+  requireThat(state.hub.shared.relocate.phase === 'anchored', 'Auto Relocate failed to anchor after five seconds');
+  await clickNamed(session, 'AutoHubFeature_auto-relocate');
   requireThat(DEVELOPER_IDS.every(id => feature(state, id).group === 'Phát triển'
     && !visibleFeatures(state).includes(id)), 'Developer tools leaked onto the main dashboard');
   state = await clickNamed(session, 'AutoHubTab_developer');
@@ -790,9 +817,11 @@ async function recorderReport(session) {
   const encoded = state.clipboard || '';
   const report = JSON.parse(encoded);
   requireThat(report.schemaVersion === 1 && report.placeId === state.placeId, 'Event report lacks its schema/place identity');
-  const boss = report.state.raidBoss;
-  requireThat(boss.enabled === false && boss.warmupSeconds === 4 && boss.radius === 13,
-    'Auto Raid Boss should start OFF with a 4-second Auto Fight warm-up and a 13-stud radius');
+  const data = report.state;
+  requireThat(data.autoSkill === false && data.skill.attempts === 0 && data.autoRush === false && data.rush.confirmed === 0,
+    'Event report lacks independent Skill and Rush counters');
+  requireThat(!['raid', 'raidBoss', 'autoRaid', 'antiAfkRush'].some(key => key in data),
+    'Obsolete Raid or Anti-AFK Rush report fields are present');
   requireThat(sameData(report.profile?.path, learned.path), 'Event report dropped the observed profile');
   requireThat(Array.isArray(report.recentEvents) && report.recentEvents.length > 0, 'Event report lacks the actual recorded events');
   requireThat(![privateText, 'SimulatorPlayer', 'Simulator Player', '123456789'].some(value => encoded.includes(value)), 'Event report exposed a typed value or fixture account identity');

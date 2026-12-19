@@ -2,11 +2,11 @@
   "schemaVersion": 1,
   "kind": "roblox-simulator-web",
   "version": "1.6.0",
-  "sourceCommit": "bd1d39d04872a5861505c1973fa24c989f532ad0",
+  "sourceCommit": "977446b2c98eea85a48bfd59e6e9dfd5a89f33b1",
   "runtime": "Lua 5.4 / Wasmoon / Web Worker",
   "hub": {
-    "version": "v2.11.1",
-    "sha256": "dcc5e5bb59394290dcb236d273141f4e8891f08b391b3d14d597a71b30cadff5"
+    "version": "v2.12.0",
+    "sha256": "7760f0a0bbc92ba2dee6653f250602740b49f437933c035082c020cd94648b11"
   },
   "wasmoon": {
     "version": "1.16.0",
@@ -28,20 +28,20 @@
       "bytes": 39887
     },
     "assets/hub.json": {
-      "sha256": "c4586287f6dca2fc6b68afe743a915d4ae7f963baae6cd7a3c1413096897ca40",
-      "bytes": 1987
+      "sha256": "442b8c85e92a9f19d17624d40fd0c595fdf1bf206e180f0669ee08f4b5e47b44",
+      "bytes": 1959
     },
     "assets/hub.lua": {
-      "sha256": "dcc5e5bb59394290dcb236d273141f4e8891f08b391b3d14d597a71b30cadff5",
-      "bytes": 398290
+      "sha256": "7760f0a0bbc92ba2dee6653f250602740b49f437933c035082c020cd94648b11",
+      "bytes": 369054
     },
     "assets/runtime.lua": {
-      "sha256": "0db4930f100dc8c66751dc07e8f239a80627c8569d7dee8c755243e7898f8baa",
-      "bytes": 89459
+      "sha256": "199d85f257325a23932ba25109cbb04ea2583b15d14a0ec25d3a62a4b78a457b",
+      "bytes": 89567
     },
     "browser-checks.js": {
-      "sha256": "b29eea44a9c849606a92cd02aaa66ffb79a8f4e8ca6ddd6f2620043e15e236af",
-      "bytes": 66964
+      "sha256": "88f650a64b37b26b5ca745e6d9c189932ec3840c4982b3c85a05ec0ff58ae0c1",
+      "bytes": 68962
     },
     "browser-client.js": {
       "sha256": "0f256d859155eee2940d3e53a4694b99bbaf9a9c278a1a38efbe93ab6e4622ba",
@@ -52,8 +52,8 @@
       "bytes": 8563
     },
     "index.html": {
-      "sha256": "cf2637d25e36857e457d92e5389cd6fd5685aedb0ea0c40f05de24e7a8dd1683",
-      "bytes": 17644
+      "sha256": "a584a6027911e5395bb95403a0a639e724cd10c373598ff2c910cd74d8f24698",
+      "bytes": 17807
     },
     "lua-worker.js": {
       "sha256": "5cd410daa3eb3bfec2fb329d48cdf7b0118c88e9c1db81557f65c2ea6c6ef4de",

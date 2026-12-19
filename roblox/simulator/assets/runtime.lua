@@ -1189,6 +1189,8 @@ function M.new(options)
             result.module.recording=result.module.recordEvents
             result.module.autoOpen3=sm.AutoOpenThree==true or sm.AutoOpen3==true
             result.module.autoFarm=sm.AutoFarm==true
+            result.module.autoRush=sm.AutoRush==true
+            result.module.autoSkill=sm.AutoSkill==true
             result.module.farmState=type(sm.FarmState)=='string'and sm.FarmState or ''
             result.module.farmReason=type(sm.FarmReason)=='string'and sm.FarmReason or ''
             result.module.farmRecoveries=finite(sm.FarmRecoveries)and sm.FarmRecoveries or 0
