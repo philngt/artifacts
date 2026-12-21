@@ -983,13 +983,13 @@ end
 -- Standalone builds use a private instance. A hub wrapper shadows this local.
 local HUB_TOOLS
 
--- +1 Samurai Adventure | Rebirth, Anti-AFK, Open 3, Auto Farm, Auto Rush and Auto Skill | v1.15.0
+-- +1 Samurai Adventure | Rebirth, Anti-AFK, Open 3, Auto Farm, Auto Rush and Auto Skill | v1.15.1
 -- Game: https://www.roblox.com/games/120076752101491
 -- Build the standalone module with tools/release.py to include the shared factory.
 -- The hub passes its own instance. Telegram delivery requires explicit opt-in.
 --
 -- HOW TO USE
--- Run through Roblox Hub v2.13.0 for all shared controls. Only Anti-AFK
+-- Run through Roblox Hub v2.13.1 for all shared controls. Only Anti-AFK
 -- starts ON when VirtualUser is available. Recording requires opt-in.
 -- The embedded hub offers guided setup and compacts its board while the user
 -- touches the real game icon. Natural learning and explicit manual selection
@@ -1078,7 +1078,7 @@ local S = {
     OpenInput = nil, OpenNext = "Activated", OpenFailures = 0,
     Learning = false, LearnConnections = {}, LearnEpoch = 0,
     Pick = nil, PickGesture = nil,
-    Epoch = 0, Version = "1.15.0", Embedded = false,
+    Epoch = 0, Version = "1.15.1", Embedded = false,
     ObserverEpoch = 0, ObserverState = "disabled", ObserverReason = "Passive recording is OFF.",
     Observation = nil,
     LearnedProfile = rememberedProfile, ObserverCallbacks = setmetatable({}, {__mode = "k"}),
@@ -1288,7 +1288,7 @@ S.Collapsed = false
 make("UICorner", panel, {CornerRadius = UDim.new(0, 10)})
 local title = make("TextLabel", panel, {
     Size = UDim2.new(1, -44, 0, 32), Position = UDim2.fromOffset(8, 0),
-    Text = "SAMURAI v1.15.0 | Auto Rebirth", Active = true,
+    Text = "SAMURAI v1.15.1 | Auto Rebirth", Active = true,
     BackgroundTransparency = 1, TextColor3 = Color3.new(1, 1, 1),
     Font = Enum.Font.GothamBold, TextSize = 13,
     TextXAlignment = Enum.TextXAlignment.Left,
@@ -1354,7 +1354,7 @@ local function refresh()
     openEventButton.Text = "Mo: " .. S.OpenMode
     learnButton.Text = S.Learning and "Huy chon" or "Chon nut mo"
     pickerLayer.Visible = S.Learning and (S.Embedded or not S.Collapsed)
-    title.Text = S.Collapsed and "SAMURAI v1.15.0" or "SAMURAI v1.15.0 | Auto Rebirth"
+    title.Text = S.Collapsed and "SAMURAI v1.15.1" or "SAMURAI v1.15.1 | Auto Rebirth"
     collapseButton.Text = S.Collapsed and "+" or "-"
     saveButton.BackgroundColor3 = S.Learning and S.Pick
         and Color3.fromRGB(45, 110, 77) or Color3.fromRGB(55, 66, 85)
@@ -2234,7 +2234,15 @@ local function buttonMetadata(buttonObject)
     end
     return {label = safeText(table.concat(labels, " | "), 160), imageId = imageId, buttonClass = buttonObject.ClassName}
 end
-local function passiveCandidate(input)
+-- On mobile the transparent TouchControlFrame can span the whole viewport.
+-- Only its inert background is pass-through. Controls inside it still block.
+local function touchBackdrop(object)
+    local root = object.Parent
+    return object.Name == "TouchControlFrame" and object:IsA("Frame")
+        and object.Active == false and object.BackgroundTransparency == 1
+        and root and root.Name == "TouchGui" and root:IsA("ScreenGui") and root.Parent == playerGui
+end
+local function passiveCandidate(input, rushOnly)
     local focused
     local focusOK = pcall(function() focused = UIS:GetFocusedTextBox() end)
     if focusOK and focused then return nil, "focused-text-input" end
@@ -2243,7 +2251,7 @@ local function passiveCandidate(input)
     end)
     if not ok or type(objects) ~= "table" then return nil, "hit-test-unavailable" end
     for _, object in ipairs(objects) do
-        if visible(object) then
+        if visible(object) and not (rushOnly and touchBackdrop(object)) then
             if ownedUI(object) then return nil, "own-ui" end
             if sensitiveUI(object) then return nil, "sensitive-input" end
             local buttonObject = nearestButton(object)
@@ -2438,6 +2446,14 @@ connect(UIS.InputBegan, function(input)
         -- Excluded UI is not recorded: no chat text, native/hub actions or account input.
         if reason == "hit-test-unavailable" then S.ObserverState, S.ObserverReason = "rejected", reason end
         return
+    end
+    -- A touch on the Rush target is not a candidate Rebirth opener.
+    if buttonObject.Name == "Hit" and buttonObject.Parent and buttonObject.Parent.Name == "Rush" then
+        local screen = buttonObject.Parent.Parent
+        if screen and screen.Name == "SamuraiStationRush" and screen.Parent == playerGui then
+            interaction("rush.manual", {inputType=safeText(input.UserInputType, 48)})
+            return
+        end
     end
     local before = popupSnapshot(buttonObject)
     if before.count == 0 and blockedOpener(buttonObject) then return end
@@ -2933,12 +2949,15 @@ function Recovery.screenCenter(button)
     local service, camera = game:GetService("GuiService"), workspace.CurrentCamera
     if not camera then return nil, nil, "input-busy" end
     local pos, size, inset = button.AbsolutePosition, button.AbsoluteSize, service:GetGuiInset()
-    local point = Vector2.new(math.floor(pos.X + size.X / 2 + inset.X), math.floor(pos.Y + size.Y / 2 + inset.Y))
+    -- AbsolutePosition, InputObject.Position and GetGuiObjectsAtPosition
+    -- share GUI coordinates. Only physical pointer APIs need the screen inset.
+    local guiPoint = Vector2.new(math.floor(pos.X + size.X / 2), math.floor(pos.Y + size.Y / 2))
+    local point = guiPoint + inset
     if size.X <= 0 or size.Y <= 0 or point.X < 0 or point.Y < 0
         or point.X >= camera.ViewportSize.X or point.Y >= camera.ViewportSize.Y then
         return nil, nil, "off-screen"
     end
-    return point, camera
+    return point, camera, nil, guiPoint
 end
 
 function Recovery.buttonCenter(button)
@@ -2956,8 +2975,11 @@ function Recovery.pointerPlan(point, camera, previous)
     local click = ok and user and {event = "VirtualUser.ClickButton1", user = user,
         point = point, camera = camera.CFrame}
     if click and previous ~= click.event then return click end
-    local created, input = pcall(function() return UIS:CreateVirtualInput() end)
-    if created and input and type(input.SendMouseButton) == "function" then
+    local created, input = pcall(function()
+        local device = UIS:CreateVirtualInput()
+        if type(device.SendMouseButton) == "function" then return device end
+    end)
+    if created and input then
         return {event = "VirtualInput.SendMouseButton", input = input, point = point}
     end
     if click then return click end
@@ -2968,9 +2990,9 @@ end
 -- hidden/non-covering child must not veto the verified parent hit.
 function Recovery.tapPlan(r, button, previous, attempt)
     if r.Scope ~= resolvePath(POPUP_CONTENT) then return nil, "noncanonical-popup" end
-    local point, camera, why = Recovery.buttonCenter(button)
+    local point, camera, why, guiPoint = Recovery.buttonCenter(button)
     if not point then return nil, why end
-    local hit, reason = passiveCandidate({Position = point})
+    local hit, reason = passiveCandidate({Position = guiPoint})
     if hit and hit == r.Reach and hit ~= button and button == r.Button then
         local binding, route = Recovery.reachBinding(r)
         if not binding then return nil, "reach-blocked" end
@@ -2988,6 +3010,7 @@ function Recovery.releaseInput()
     if not tap then return true end
     for _ = 1, 2 do
         local ok, result = pcall(function()
+            if tap.touch then return tap.input:SendTouch(tap.touch, Enum.UserInputState.End, tap.point) end
             return tap.input:SendMouseButton(tap.point, Enum.UserInputType.MouseButton1, false, 0)
         end)
         if ok and result ~= false then Recovery.down = nil; return true end
@@ -3001,6 +3024,18 @@ function Recovery.tap(tap)
         return ok and result ~= false
     end
     Recovery.down = tap
+    if tap.touch then
+        local ok, result = pcall(function()
+            return tap.input:SendTouch(tap.touch, Enum.UserInputState.Begin, tap.point)
+        end)
+        if not ok or result == false then
+            if Recovery.down == tap then Recovery.down = nil end
+            return false
+        end
+        -- A tap ends on the same finger and point. Stop can release it first.
+        task.wait()
+        return Recovery.down ~= tap or Recovery.releaseInput()
+    end
     local ok, result = pcall(function()
         return tap.input:SendMouseButton(tap.point, Enum.UserInputType.MouseButton1, true, 0)
     end)
@@ -3036,6 +3071,7 @@ do
         for key in pairs(stats) do stats[key] = nil end
         stats.detected, stats.attempts, stats.bubbles, stats.confirmed, stats.unconfirmed = 0, 0, 0, 0, 0
         stats.x2, stats.x3, stats.unknown, stats.quickDismissals = 0, 0, 0, 0
+        stats.inputBegan, stats.activated = 0, 0
         stats.directions = {unknown = {detected=0, confirmed=0, unconfirmed=0}}
         for _, name in ipairs(sectors) do
             stats.directions[name] = {detected=0, confirmed=0, unconfirmed=0}
@@ -3046,9 +3082,32 @@ do
     Actions.clearRush = clear
     function Actions.rushSummary(short)
         local total = "Đã nhận " .. stats.confirmed
-        if short then return total .. (stats.confirmationRate and string.format(" · %.1f%%", stats.confirmationRate) or " · x2/x3") end
+        if short then
+            if stats.confirmed == 0 and stats.detected > 0 then return total .. " · thử " .. stats.bubbles end
+            return total .. (stats.confirmationRate and string.format(" · %.1f%%", stats.confirmationRate) or " · x2/x3")
+        end
         return total .. " · x2 " .. stats.x2 .. " · x3 " .. stats.x3
             .. (stats.unknown > 0 and " · chưa rõ hệ số " .. stats.unknown or "")
+    end
+    local blockLabels = {
+        ["own-ui"]="Hub che nút", ["different-hit"]="Nút khác che", ["non-button-overlay"]="Lớp che",
+        ["no-button"]="Không trúng nút", ["disabled"]="Nút chưa sẵn sàng",
+        ["input-unavailable"]="Thiếu thao tác", ["input-error"]="Gửi lỗi",
+        ["input-busy"]="Đang nhập", ["busy"]="Đang bận", ["rebirth"]="Chờ Rebirth",
+        ["blocked"]="Nút không hợp lệ", ["off-screen"]="Ngoài màn hình",
+        ["sensitive-input"]="Vùng nhập", ["unavailable"]="Lỗi kiểm tra"
+    }
+    function Actions.rushInputSummary()
+        local detail = stats.lastBlock and (blockLabels[stats.lastBlock] or stats.lastBlock)
+        return "Chạm " .. stats.inputBegan .. " · Kích hoạt " .. stats.activated
+            .. (detail and " · " .. detail or "")
+    end
+    local function blocked(reason)
+        stats.status, stats.lastBlock = reason, reason
+        if bubble and not bubble.closed and bubble.block ~= reason then
+            bubble.block = reason
+            interaction("rush.blocked", {bubble=bubble.id, reason=reason, tries=bubble.tries})
+        end
     end
     function Actions.rushReport()
         local result = serializable(stats)
@@ -3110,13 +3169,14 @@ do
         stats.lastHideMs = b.hideMs
         interaction("rush.result", {bubble=b.id, direction=b.direction, tries=b.tries, result=reason, signal=signal,
             multiplier=multiplier or b.multiplier, rewardConfirmed=confirmed, delayMs=stats.lastDelayMs,
-            hideMs=b.hideMs, confirmed=stats.confirmed})
+            hideMs=b.hideMs, confirmed=stats.confirmed, block=b.block, method=b.method,
+            inputBegan=b.began == true, activated=b.activated == true})
     end
     local function observe(now, hit)
         local b = pending
         if not b then return end
         if b.tries == 0 then
-            if hit ~= b.hit then finish("not-tapped") end
+            if hit ~= b.hit then finish(b.began and "manual-input" or "not-tapped") end
             return
         end
         if now > b.deadline then finish(b.quick and "quick-hide" or "unconfirmed"); return end
@@ -3187,7 +3247,24 @@ do
             children(rush, "Hit")
             if rush:IsA("GuiObject") then properties(rush, {"Visible", "Position"}) end
         end
-        if hit then properties(hit, {"Visible", "Position", "Active", "Text"}) end
+        if hit then
+            properties(hit, {"Visible", "Position", "Active", "Text"})
+            -- These are observations on the exact Hit. Neither an input
+            -- signal nor a timer disappearing is a reward acknowledgement.
+            local function received(kind, input)
+                if epoch ~= S.RushEpoch or boundHit ~= hit or not S.AutoRush or not S.Running then return end
+                if kind == "inputBegan" and (not input or (input.UserInputType ~= Enum.UserInputType.Touch
+                    and input.UserInputType ~= Enum.UserInputType.MouseButton1)) then return end
+                local b = bubble or pending
+                if not b or b.hit ~= hit then return end
+                stats[kind] = stats[kind] + 1
+                if kind == "inputBegan" then b.began = true else b.activated = true end
+                interaction("rush.input", {bubble=b.id, event=kind, method=b.method,
+                    inputType=input and safeText(input.UserInputType, 48) or nil})
+            end
+            table.insert(connections, hit.InputBegan:Connect(function(input) received("inputBegan", input) end))
+            table.insert(connections, hit.Activated:Connect(function(input) received("activated", input) end))
+        end
         boundScreen, boundRush, boundHit = screen, rush, hit
     end
     local function target(watch)
@@ -3224,11 +3301,34 @@ do
         return true, multiplier
     end
     local function busy(now)
-        return tools.Held or tools.AfkBusy or now < (tools.InputPauseUntil or 0)
+        -- DispatchUntil protects the opener recorder for 3 s. Repeated
+        -- 2 s resets can keep it set permanently. Respect the actual
+        -- input hold and popup, then allow Rush while Auto Fight settles.
+        if ((S.RebirthBusy or Recovery.pending) and not (Recovery.pending and Recovery.pending.resetAt))
+            or Recovery.opening or popupPending(nil) then return "rebirth" end
+        if tools.Held or tools.AfkBusy or now < (tools.InputPauseUntil or 0)
             or tools.AfkReleasedAt and now - tools.AfkReleasedAt < CONFIG.InputSettle
-            or S.RebirthBusy or Recovery.pending or Recovery.down or S.FarmBusy
-            or S.Learning or S.Observation or S.Guidance and not S.Guidance.Enabled
-            or S.DispatchDepth > 0 or now < S.DispatchUntil or dragInput
+            or Recovery.down or S.FarmBusy or S.Learning or S.Observation
+            or S.Guidance and not S.Guidance.Enabled or S.DispatchDepth > 0 or dragInput then
+            return "busy"
+        end
+    end
+    local function rushPlan(point, guiPoint, camera, previous)
+        -- Prefer touch on devices that support it. Older clients may not
+        -- expose VirtualInput, SendTouch or configurable ScreenInsets.
+        if UIS.TouchEnabled and previous ~= "VirtualInput.SendTouch" then
+            local ok, input = pcall(function()
+                local device = UIS:CreateVirtualInput()
+                if type(device.SendTouch) ~= "function" then return end
+                local configured = pcall(function()
+                    device.ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets
+                end)
+                local useGUI = configured and device.ScreenInsets == Enum.ScreenInsets.CoreUISafeInsets
+                return {event="VirtualInput.SendTouch", input=device, touch=1, point=useGUI and guiPoint or point}
+            end)
+            if ok and input then return input end
+        end
+        return Recovery.pointerPlan(point, camera, previous)
     end
     local function detect(now, hit, rush, point, camera, multiplier)
         -- The same Hit may be recycled without a hidden frame. Ignore small
@@ -3243,6 +3343,7 @@ do
         finish("replaced")
         local sector, reference = direction(point, camera)
         stats.detected = stats.detected + 1
+        stats.lastBlock, stats.lastMethod = nil, nil
         stats.direction, stats.directionOrigin = sector, reference
         local counts = stats.directions[sector]
         counts.detected = counts.detected + 1
@@ -3263,24 +3364,26 @@ do
             bubble, stats.status = nil, pending and "checking" or "waiting"
             return
         end
-        local point, camera, why = Recovery.screenCenter(hit)
-        if not point then observe(now, hit); stats.status = why; return end
+        local point, camera, why, guiPoint = Recovery.screenCenter(hit)
+        if not point then observe(now, hit); blocked(why); return end
         local safe, multiplier = safeLabel(rush, hit)
-        if not safe then observe(now, hit); stats.status = "blocked"; return end
+        if not safe then observe(now, hit); blocked("blocked"); return end
         local b = detect(now, hit, rush, point, camera, multiplier)
         observe(now, hit)
         if b.closed or b.tries >= MAX_TRIES then stats.status = "wait-change"; return end
         if b.lastTap and now < b.lastTap + RETRY then return end
-        if not enabledButton(hit) then stats.status = "disabled"; return end
-        if busy(now) then stats.status = "busy"; return end
-        local center, _, reason = Recovery.buttonCenter(hit)
-        if not center then stats.status = reason; return end
-        if (point - center).Magnitude > 0 or passiveCandidate({Position=point}) ~= hit then
-            stats.status = "covered"
-            return
+        if not enabledButton(hit) then blocked("disabled"); return end
+        local pause = busy(now)
+        if pause then blocked(pause); return end
+        local center, _, reason, currentGUI = Recovery.buttonCenter(hit)
+        if not center then blocked(reason); return end
+        if (point - center).Magnitude > 0 or (guiPoint - currentGUI).Magnitude > 0 then
+            blocked("moving"); return
         end
-        local tap, failure = Recovery.pointerPlan(point, camera, b.method)
-        if not tap then stats.status = failure; return end
+        local atCenter, blocker = passiveCandidate({Position=guiPoint}, true)
+        if atCenter ~= hit then blocked(blocker or "different-hit"); return end
+        local tap, failure = rushPlan(point, guiPoint, camera, b.method)
+        if not tap then blocked(failure); return end
         if not S.Running or not S.AutoRush or S.RushEpoch ~= epoch or pending ~= b
             or target() ~= hit or not enabledButton(hit) or busy(os.clock()) then return end
         if b.tries == 0 then
@@ -3291,12 +3394,13 @@ do
         b.lastTap, b.deadline = now, now + WINDOW
         b.tries, b.method = b.tries + 1, tap.event
         stats.attempts, stats.multiplier = stats.attempts + 1, b.multiplier
-        S.RushPoint, S.RushUntil = point, now + .25
+        b.block, stats.lastBlock, stats.lastMethod = nil, nil, tap.event
+        S.RushPoint, S.RushUntil = guiPoint, now + .25
         tap.rush = true
         local sent = Recovery.tap(tap)
         if not S.Running or epoch ~= S.RushEpoch or pending ~= b then return end
         b.sent = sent or b.sent
-        stats.status = sent and "dispatched" or "input-error"
+        if sent then stats.status = "dispatched" else blocked("input-error") end
         stats.lastStatus = stats.status
         interaction("rush.tap", {attempt=stats.attempts, bubble=b.id, direction=b.direction,
             try=b.tries, multiplier=multiplier, method=tap.event, status=stats.status, rewardConfirmed=false})
@@ -3317,7 +3421,7 @@ do
         polling = false
         if not ok and epoch == S.RushEpoch then
             if stats.status ~= "unavailable" then logEvent("rush.error", {reason="unavailable"}) end
-            stats.status = "unavailable"
+            blocked("unavailable")
         end
     end
     wake = function()
@@ -5013,11 +5117,12 @@ S.GetDiagnostics = function()
         status = state,
         detail = (S.ObserverReason or "") .. "\n" .. (S.StatusText or "") .. "\nEgg: " .. S.EggStatus,
         metrics = {
-            {label = "Auto Skill", value = Actions.skillSummary()},
             {label = "Auto Rush", value = Actions.rushSummary()},
+            {label = "Nút Rush", value = Actions.rushInputSummary()},
             {label = "Phát hiện", value = S.Rush.detected .. " · đã thử " .. S.Rush.bubbles .. " · " .. S.Rush.attempts .. " lần chạm"},
             {label = "Chưa xác nhận", value = S.Rush.unconfirmed .. " · tỷ lệ xác nhận "
                 .. (S.Rush.confirmationRate and string.format("%.1f%%", S.Rush.confirmationRate) or "—")},
+            {label = "Auto Skill", value = Actions.skillSummary()},
             {label = "Auto Farm", value = S.FarmState .. " · " .. S.FarmRecoveries .. " lần về Home"},
             {label = "Observer", value = S.ObserverState},
             {label = "Onboarding", value = S.Guidance and S.Guidance.Step or "Inactive"},
