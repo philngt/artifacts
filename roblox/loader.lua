@@ -1,6 +1,6 @@
 -- Generated Roblox Hub; modules are pinned and bundled locally.
-local HUB_VERSION = "v2.12.0"
-local HUB_CATALOG = {{["name"] = "+1 Samurai Adventure", ["placeIds"] = {120076752101491}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "executor", ["guiName"] = "__SAMURAI_AFK_REBIRTH_V1", ["hideMethod"] = "CancelSelection", ["key"] = "__SAMURAI_AFK_REBIRTH_V1", ["logMethod"] = "ExportLogs", ["preserveFields"] = {"OpenPath", "LearnedProfile"}, ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "f387cb26f2d2bd5c3cd6b41edafe7cdca8ec510261f30553d16f70079f065c47", ["sharedVersion"] = "v1.6.0", ["slug"] = "one-plus-samurai-adventure", ["sourcePath"] = "games/one-plus-samurai-adventure/versions/v1.14.0/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v1.14.0"}, {["name"] = "Steal a Superpower!", ["placeIds"] = {74183246285569}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "global", ["guiName"] = "SASPSelfContainedHub", ["key"] = "SASPHubState", ["logMethod"] = "ExportLogs", ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "d36bc830905101f0fa753e50ed77a3f87a357d824071078126d04128865ff545", ["slug"] = "steal-a-superpower", ["sourcePath"] = "games/steal-a-superpower/versions/v0.2.0/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v0.2.0"}}
+local HUB_VERSION = "v2.13.0"
+local HUB_CATALOG = {{["name"] = "+1 Samurai Adventure", ["placeIds"] = {120076752101491}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "executor", ["guiName"] = "__SAMURAI_AFK_REBIRTH_V1", ["hideMethod"] = "CancelSelection", ["key"] = "__SAMURAI_AFK_REBIRTH_V1", ["logMethod"] = "ExportLogs", ["preserveFields"] = {"OpenPath", "LearnedProfile"}, ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "ed01fa14a253d13564ecb334558ea0a1d9d979041a6fcaa8c038a7180ef495d0", ["sharedVersion"] = "v1.6.0", ["slug"] = "one-plus-samurai-adventure", ["sourcePath"] = "games/one-plus-samurai-adventure/versions/v1.15.0/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v1.15.0"}, {["name"] = "Steal a Superpower!", ["placeIds"] = {74183246285569}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "global", ["guiName"] = "SASPSelfContainedHub", ["key"] = "SASPHubState", ["logMethod"] = "ExportLogs", ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "d36bc830905101f0fa753e50ed77a3f87a357d824071078126d04128865ff545", ["slug"] = "steal-a-superpower", ["sourcePath"] = "games/steal-a-superpower/versions/v0.2.0/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v0.2.0"}}
 local HUB_MODULES = {}
 -- Hub shared tools v1.6.0. The packager embeds this factory once.
 -- All delivery is opt-in. Only the Telegram transport can read credentials.
@@ -988,13 +988,13 @@ end
 local HUB_TOOLS
 
 HUB_MODULES["one-plus-samurai-adventure"] = function(HUB_TOOLS)
--- +1 Samurai Adventure | Rebirth, Anti-AFK, Open 3, Auto Farm, Auto Rush and Auto Skill | v1.14.0
+-- +1 Samurai Adventure | Rebirth, Anti-AFK, Open 3, Auto Farm, Auto Rush and Auto Skill | v1.15.0
 -- Game: https://www.roblox.com/games/120076752101491
 -- Build the standalone module with tools/release.py to include the shared factory.
 -- The hub passes its own instance. Telegram delivery requires explicit opt-in.
 --
 -- HOW TO USE
--- Run through Roblox Hub v2.12.0 for all shared controls. Only Anti-AFK
+-- Run through Roblox Hub v2.13.0 for all shared controls. Only Anti-AFK
 -- starts ON when VirtualUser is available. Recording requires opt-in.
 -- The embedded hub offers guided setup and compacts its board while the user
 -- touches the real game icon. Natural learning and explicit manual selection
@@ -1083,7 +1083,7 @@ local S = {
     OpenInput = nil, OpenNext = "Activated", OpenFailures = 0,
     Learning = false, LearnConnections = {}, LearnEpoch = 0,
     Pick = nil, PickGesture = nil,
-    Epoch = 0, Version = "1.14.0", Embedded = false,
+    Epoch = 0, Version = "1.15.0", Embedded = false,
     ObserverEpoch = 0, ObserverState = "disabled", ObserverReason = "Passive recording is OFF.",
     Observation = nil,
     LearnedProfile = rememberedProfile, ObserverCallbacks = setmetatable({}, {__mode = "k"}),
@@ -1293,7 +1293,7 @@ S.Collapsed = false
 make("UICorner", panel, {CornerRadius = UDim.new(0, 10)})
 local title = make("TextLabel", panel, {
     Size = UDim2.new(1, -44, 0, 32), Position = UDim2.fromOffset(8, 0),
-    Text = "SAMURAI v1.14.0 | Auto Rebirth", Active = true,
+    Text = "SAMURAI v1.15.0 | Auto Rebirth", Active = true,
     BackgroundTransparency = 1, TextColor3 = Color3.new(1, 1, 1),
     Font = Enum.Font.GothamBold, TextSize = 13,
     TextXAlignment = Enum.TextXAlignment.Left,
@@ -1359,7 +1359,7 @@ local function refresh()
     openEventButton.Text = "Mo: " .. S.OpenMode
     learnButton.Text = S.Learning and "Huy chon" or "Chon nut mo"
     pickerLayer.Visible = S.Learning and (S.Embedded or not S.Collapsed)
-    title.Text = S.Collapsed and "SAMURAI v1.14.0" or "SAMURAI v1.14.0 | Auto Rebirth"
+    title.Text = S.Collapsed and "SAMURAI v1.15.0" or "SAMURAI v1.15.0 | Auto Rebirth"
     collapseButton.Text = S.Collapsed and "+" or "-"
     saveButton.BackgroundColor3 = S.Learning and S.Pick
         and Color3.fromRGB(45, 110, 77) or Color3.fromRGB(55, 66, 85)
@@ -2932,11 +2932,11 @@ function Recovery.finishTouch(cycle, reset)
     cycle.needsTouch = nil
 end
 
-function Recovery.buttonCenter(button)
+-- A visible bubble can be measured even when the menu or another action
+-- owns the input. Only buttonCenter below authorizes input planning.
+function Recovery.screenCenter(button)
     local service, camera = game:GetService("GuiService"), workspace.CurrentCamera
-    if not camera or service.MenuIsOpen or UIS:GetFocusedTextBox() or tools.Held or Recovery.down then
-        return nil, nil, "input-busy"
-    end
+    if not camera then return nil, nil, "input-busy" end
     local pos, size, inset = button.AbsolutePosition, button.AbsoluteSize, service:GetGuiInset()
     local point = Vector2.new(math.floor(pos.X + size.X / 2 + inset.X), math.floor(pos.Y + size.Y / 2 + inset.Y))
     if size.X <= 0 or size.Y <= 0 or point.X < 0 or point.Y < 0
@@ -2944,6 +2944,13 @@ function Recovery.buttonCenter(button)
         return nil, nil, "off-screen"
     end
     return point, camera
+end
+
+function Recovery.buttonCenter(button)
+    if game:GetService("GuiService").MenuIsOpen or UIS:GetFocusedTextBox() or tools.Held or Recovery.down then
+        return nil, nil, "input-busy"
+    end
+    return Recovery.screenCenter(button)
 end
 
 function Recovery.pointerPlan(point, camera, previous)
@@ -3008,33 +3015,50 @@ end
 -- In Samurai the expiring x2/x3 bubble has a blank TextButton. Its label
 -- may be a sibling or an image. Never search the rest of the HUD for "x2".
 do
-    local POLL, RETRY, MAX_TRIES = .15, .8, 2
-    local bubble, epoch, nextTap = nil, nil, 0
-    local stats = S.Rush
-    -- A tap and a disappearing timer are not receipts. Only new, explicit
-    -- positive feedback on the same StationRush screen can close a claim.
+    local POLL, RETRY, MAX_TRIES = .05, .15, 2
     local WINDOW, QUICK = 1.5, .45
-    local pending
+    local bubble, pending
+    local stats = S.Rush
+    -- Sectors are telemetry only. Never generate a tap from a sector.
+    local sectors = {"E", "SE", "S", "SW", "W", "NW", "N", "NE"}
+    local function direction(point, camera)
+        local origin, reference = camera.ViewportSize * .5, "viewport"
+        local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+        if root then
+            local ok, projected, onScreen = pcall(function()
+                return camera:WorldToViewportPoint(root.Position)
+            end)
+            if ok and onScreen and projected then origin, reference = projected, "character" end
+        end
+        local dx, dy = point.X - origin.X, point.Y - origin.Y
+        if dx == 0 and dy == 0 then return "unknown", reference end
+        local angle = (math.atan2 or math.atan)(dy, dx)
+        return sectors[math.floor(angle * 4 / math.pi + .5) % 8 + 1], reference
+    end
     local function clear()
-        if bubble and bubble.tries > 0 then bubble.closed = true end
+        if bubble then bubble.closed = true end
         pending = nil
         for key in pairs(stats) do stats[key] = nil end
-        stats.attempts, stats.bubbles, stats.confirmed, stats.unconfirmed = 0, 0, 0, 0
+        stats.detected, stats.attempts, stats.bubbles, stats.confirmed, stats.unconfirmed = 0, 0, 0, 0, 0
         stats.x2, stats.x3, stats.unknown, stats.quickDismissals = 0, 0, 0, 0
+        stats.directions = {unknown = {detected=0, confirmed=0, unconfirmed=0}}
+        for _, name in ipairs(sectors) do
+            stats.directions[name] = {detected=0, confirmed=0, unconfirmed=0}
+        end
         stats.status, stats.rewardConfirmed = "waiting", false
     end
     clear()
     Actions.clearRush = clear
     function Actions.rushSummary(short)
         local total = "Đã nhận " .. stats.confirmed
-        if short then return total .. " · x2/x3" end
+        if short then return total .. (stats.confirmationRate and string.format(" · %.1f%%", stats.confirmationRate) or " · x2/x3") end
         return total .. " · x2 " .. stats.x2 .. " · x3 " .. stats.x3
             .. (stats.unknown > 0 and " · chưa rõ hệ số " .. stats.unknown or "")
     end
     function Actions.rushReport()
         local result = serializable(stats)
         if not S.AutoRush then result.status = "off" end
-        result.pending = pending ~= nil and S.AutoRush and epoch == S.RushEpoch
+        result.pending = pending ~= nil and S.AutoRush
         return result
     end
     local receipts = {
@@ -3082,16 +3106,24 @@ do
             stats.unconfirmed = stats.unconfirmed + 1
             if b.quick then stats.quickDismissals = stats.quickDismissals + 1 end
         end
+        local counts = stats.directions[b.direction]
+        local outcome = confirmed and "confirmed" or "unconfirmed"
+        counts[outcome] = counts[outcome] + 1
+        stats.confirmationRate = 100 * stats.confirmed / (stats.confirmed + stats.unconfirmed)
         stats.lastResult, stats.rewardConfirmed, stats.lastSignal = reason, confirmed, signal
         stats.lastDelayMs = math.floor((os.clock() - b.first) * 1000 + .5)
         stats.lastHideMs = b.hideMs
-        interaction("rush.result", {bubble=stats.bubbles, tries=b.tries, result=reason, signal=signal,
+        interaction("rush.result", {bubble=b.id, direction=b.direction, tries=b.tries, result=reason, signal=signal,
             multiplier=multiplier or b.multiplier, rewardConfirmed=confirmed, delayMs=stats.lastDelayMs,
             hideMs=b.hideMs, confirmed=stats.confirmed})
     end
     local function observe(now, hit)
         local b = pending
         if not b then return end
+        if b.tries == 0 then
+            if hit ~= b.hit then finish("not-tapped") end
+            return
+        end
         if now > b.deadline then finish(b.quick and "quick-hide" or "unconfirmed"); return end
         if hit and (hit ~= b.hit or b.hidden) then finish("replaced"); return end
         if not hit and not b.hidden then
@@ -3104,7 +3136,13 @@ do
             return
         end
         local signal, value
-        for id, n in pairs(feedback(b.screen, b.rush, b.hit)) do
+        -- A previous x2 receipt can still be visible when the next x2
+        -- is tapped. Require an observed gap before accepting it again.
+        local current = feedback(b.screen, b.rush, b.hit)
+        for id in pairs(b.baseline) do
+            if not current[id] then b.baseline[id] = nil end
+        end
+        for id, n in pairs(current) do
             if not b.baseline[id] then
                 if n ~= "unknown" then
                     if (b.multiplier and n ~= b.multiplier) or (value and n ~= value) then
@@ -3118,13 +3156,54 @@ do
         end
         if signal then finish("confirmed", value or b.multiplier, signal) end
     end
-    local function target()
-        if not playerGui:FindFirstChild("SamuraiStationRush") then return end
-        local screen = oneChild(playerGui, "SamuraiStationRush")
-        local rush = screen and screen:IsA("ScreenGui") and oneChild(screen, "Rush")
+    -- Watch only this path. A replacement invalidates all bindings below it.
+    -- Polling independently repairs missing notifications and renamed controls.
+    local connections, boundScreen, boundRush, boundHit = {}
+    local wake
+    local function unbind()
+        for _, connection in ipairs(connections) do connection:Disconnect() end
+        connections, boundScreen, boundRush, boundHit = {}, nil, nil, nil
+    end
+    local function bind(screen, rush, hit)
+        if #connections > 0 and screen == boundScreen and rush == boundRush and hit == boundHit then return end
+        unbind()
+        local epoch = S.RushEpoch
+        local function changed()
+            if epoch == S.RushEpoch then wake() end
+        end
+        local function children(parent, name)
+            local function onChild(child)
+                if child.Name == name then changed() end
+            end
+            table.insert(connections, parent.ChildAdded:Connect(onChild))
+            table.insert(connections, parent.ChildRemoved:Connect(onChild))
+        end
+        local function properties(node, names)
+            for _, name in ipairs(names) do
+                table.insert(connections, node:GetPropertyChangedSignal(name):Connect(changed))
+            end
+        end
+        children(playerGui, "SamuraiStationRush")
+        if screen then
+            properties(screen, {"Enabled"})
+            children(screen, "Rush")
+        end
+        if rush then
+            children(rush, "Hit")
+            if rush:IsA("GuiObject") then properties(rush, {"Visible", "Position"}) end
+        end
+        if hit then properties(hit, {"Visible", "Position", "Active", "Text"}) end
+        boundScreen, boundRush, boundHit = screen, rush, hit
+    end
+    local function target(watch)
+        local screen = playerGui:FindFirstChild("SamuraiStationRush") and oneChild(playerGui, "SamuraiStationRush")
+        if screen and not screen:IsA("ScreenGui") then screen = nil end
+        local rush = screen and oneChild(screen, "Rush")
         local hit = rush and oneChild(rush, "Hit")
-        if not hit or not hit:IsA("TextButton") or not visible(hit) then return end
-        return hit, rush
+        if hit and not hit:IsA("TextButton") then hit = nil end
+        -- Missing signal support must not prevent the fallback scan.
+        if watch and not pcall(bind, screen, rush, hit) then unbind() end
+        if hit and visible(hit) then return hit, rush end
     end
     local function safeLabel(rush, hit)
         local nodes = rush:GetDescendants()
@@ -3156,80 +3235,128 @@ do
             or S.Learning or S.Observation or S.Guidance and not S.Guidance.Enabled
             or S.DispatchDepth > 0 or now < S.DispatchUntil or dragInput
     end
-    function Actions.setRush(value)
-        if S.AutoRush == value then return end
-        S.AutoRush, S.RushEpoch = value, S.RushEpoch + 1
-        if not value then
-            if Recovery.down and Recovery.down.rush then Recovery.releaseInput() end
-            finish("cancelled")
+    local function detect(now, hit, rush, point, camera, multiplier)
+        -- The same Hit may be recycled without a hidden frame. Ignore small
+        -- animation steps, but a jump by a button width starts a new budget.
+        local b = bubble
+        if b and not b.hidden and b.hit == hit and b.rush == rush and b.screen == rush.Parent
+            and (point - b.previous).Magnitude < math.max(24, hit.AbsoluteSize.X)
+            and not (multiplier and b.multiplier and multiplier ~= b.multiplier) then
+            b.previous = point
+            return b
         end
-        stats.status = value and "waiting" or "off"
-        logEvent("toggle.rush", {enabled=value})
+        finish("replaced")
+        local sector, reference = direction(point, camera)
+        stats.detected = stats.detected + 1
+        stats.direction, stats.directionOrigin = sector, reference
+        local counts = stats.directions[sector]
+        counts.detected = counts.detected + 1
+        stats.lastResult, stats.lastSignal, stats.lastDelayMs, stats.lastHideMs = nil, nil, nil, nil
+        stats.rewardConfirmed, stats.multiplier = false, multiplier
+        b = {id=stats.detected, screen=rush.Parent, rush=rush, hit=hit, previous=point,
+            direction=sector, first=now, multiplier=multiplier, tries=0}
+        bubble, pending = b, b
+        interaction("rush.detect", {bubble=b.id, direction=sector, origin=reference, multiplier=multiplier})
+        return b
     end
-    local function poll()
+    local function poll(epoch)
         if Recovery.down and Recovery.down.rush then Recovery.releaseInput() end
-        if not S.AutoRush then
-            if bubble and not visible(bubble.hit) then bubble = nil end
+        local hit, rush = target(true)
+        local now = os.clock()
+        if not hit then
+            observe(now, nil)
+            bubble, stats.status = nil, pending and "checking" or "waiting"
             return
         end
-        epoch = S.RushEpoch
-        local hit, rush = target()
-        local now = os.clock()
+        local point, camera, why = Recovery.screenCenter(hit)
+        if not point then observe(now, hit); stats.status = why; return end
+        local safe, multiplier = safeLabel(rush, hit)
+        if not safe then observe(now, hit); stats.status = "blocked"; return end
+        local b = detect(now, hit, rush, point, camera, multiplier)
         observe(now, hit)
-        if not hit then bubble, stats.status = nil, pending and "checking" or "waiting"; return end
-        if not bubble or bubble.hit ~= hit then bubble = {hit=hit, tries=0} end
-        if now < nextTap then return end
+        if b.closed or b.tries >= MAX_TRIES then stats.status = "wait-change"; return end
+        if b.lastTap and now < b.lastTap + RETRY then return end
         if not enabledButton(hit) then stats.status = "disabled"; return end
         if busy(now) then stats.status = "busy"; return end
-        local safe, multiplier = safeLabel(rush, hit)
-        if not safe then stats.status = "blocked"; return end
-        local point, camera, why = Recovery.buttonCenter(hit)
-        if not point then stats.status = why; return end
-        -- A recycled Hit can jump directly to a new position between polls.
-        -- Small animation offsets must not turn a single bubble into a loop.
-        if bubble.point and (now - bubble.first >= 1.5) and
-            ((point - bubble.point).Magnitude >= math.max(24, hit.AbsoluteSize.X)
-            or (multiplier and bubble.multiplier and multiplier ~= bubble.multiplier)) then
-            finish("replaced")
-            bubble = {hit=hit, tries=0}
+        local center, _, reason = Recovery.buttonCenter(hit)
+        if not center then stats.status = reason; return end
+        if (point - center).Magnitude > 0 or passiveCandidate({Position=point}) ~= hit then
+            stats.status = "covered"
+            return
         end
-        if bubble.closed or bubble.tries >= MAX_TRIES then stats.status = "wait-change"; return end
-        if passiveCandidate({Position=point}) ~= hit then stats.status = "covered"; return end
-        local tap, reason = Recovery.pointerPlan(point, camera, bubble.method)
-        if not tap then stats.status = reason; return end
-        if not S.Running or not S.AutoRush or S.RushEpoch ~= epoch or target() ~= hit
-            or not enabledButton(hit) or busy(os.clock()) then return end
-        if bubble.tries == 0 then
-            bubble.screen, bubble.rush = rush.Parent, rush
-            bubble.baseline = feedback(bubble.screen, rush, hit)
-            bubble.point, bubble.first, bubble.multiplier = point, now, multiplier
-            stats.bubbles, stats.rewardConfirmed = stats.bubbles + 1, false
-            stats.lastResult, stats.lastSignal, stats.lastDelayMs, stats.lastHideMs = nil, nil, nil, nil
-            pending = bubble
+        local tap, failure = Recovery.pointerPlan(point, camera, b.method)
+        if not tap then stats.status = failure; return end
+        if not S.Running or not S.AutoRush or S.RushEpoch ~= epoch or pending ~= b
+            or target() ~= hit or not enabledButton(hit) or busy(os.clock()) then return end
+        if b.tries == 0 then
+            b.baseline = feedback(b.screen, rush, hit)
+            b.first, b.multiplier = now, multiplier
+            stats.bubbles = stats.bubbles + 1
         end
-        bubble.lastTap, bubble.deadline = now, now + WINDOW
-        nextTap, bubble.tries, bubble.method = now + RETRY, bubble.tries + 1, tap.event
-        stats.attempts, stats.multiplier = stats.attempts + 1, bubble.multiplier
+        b.lastTap, b.deadline = now, now + WINDOW
+        b.tries, b.method = b.tries + 1, tap.event
+        stats.attempts, stats.multiplier = stats.attempts + 1, b.multiplier
         S.RushPoint, S.RushUntil = point, now + .25
         tap.rush = true
         local sent = Recovery.tap(tap)
-        if not S.Running or epoch ~= S.RushEpoch or pending ~= bubble then return end
-        bubble.sent = sent or bubble.sent
+        if not S.Running or epoch ~= S.RushEpoch or pending ~= b then return end
+        b.sent = sent or b.sent
         stats.status = sent and "dispatched" or "input-error"
         stats.lastStatus = stats.status
-        interaction("rush.tap", {attempt=stats.attempts, try=bubble.tries, multiplier=multiplier,
-            method=tap.event, status=stats.status, rewardConfirmed=false})
+        interaction("rush.tap", {attempt=stats.attempts, bubble=b.id, direction=b.direction,
+            try=b.tries, multiplier=multiplier, method=tap.event, status=stats.status, rewardConfirmed=false})
         observe(os.clock(), target())
-    end
-    task.spawn(function()
-        while S.Running do
-            if not pcall(poll) then
-                if stats.status ~= "unavailable" then logEvent("rush.error", {reason="unavailable"}) end
-                stats.status = "unavailable"
-            end
-            task.wait(pending and .075 or POLL)
+        if b.tries < MAX_TRIES and pending == b then
+            task.delay(RETRY, function()
+                if epoch == S.RushEpoch and pending == b then wake() end
+            end)
         end
-    end)
+    end
+    -- Serialize signals, retries and the watchdog. Re-read the current target
+    -- after the game's GUI updates, never retain a click coordinate in a job.
+    local queued, polling
+    local function check(epoch)
+        if polling or not S.Running or not S.AutoRush or S.RushEpoch ~= epoch then return end
+        polling = true
+        local ok = pcall(poll, epoch)
+        polling = false
+        if not ok and epoch == S.RushEpoch then
+            if stats.status ~= "unavailable" then logEvent("rush.error", {reason="unavailable"}) end
+            stats.status = "unavailable"
+        end
+    end
+    wake = function()
+        local epoch = S.RushEpoch
+        if queued == epoch or not S.AutoRush then return end
+        queued = epoch
+        task.defer(function()
+            if queued ~= epoch then return end
+            queued = nil
+            check(epoch)
+        end)
+    end
+    function Actions.setRush(value)
+        if S.AutoRush == value then return end
+        S.AutoRush, S.RushEpoch = value, S.RushEpoch + 1
+        queued = nil
+        if not value then
+            unbind()
+            if Recovery.down and Recovery.down.rush then Recovery.releaseInput() end
+            finish("cancelled")
+            bubble = nil
+        end
+        stats.status = value and "waiting" or "off"
+        logEvent("toggle.rush", {enabled=value})
+        if value then
+            local epoch = S.RushEpoch
+            task.spawn(function()
+                while S.Running and S.AutoRush and epoch == S.RushEpoch do
+                    check(epoch)
+                    task.wait(POLL)
+                end
+            end)
+        end
+    end
 end
 
 -- Gate only dispatch, never the reset listener. Even a busy input can
@@ -4893,8 +5020,9 @@ S.GetDiagnostics = function()
         metrics = {
             {label = "Auto Skill", value = Actions.skillSummary()},
             {label = "Auto Rush", value = Actions.rushSummary()},
-            {label = "Đã thử", value = S.Rush.bubbles .. " bong bóng · " .. S.Rush.attempts .. " lần chạm"},
-            {label = "Chưa xác nhận", value = S.Rush.unconfirmed .. " · biến mất nhanh " .. S.Rush.quickDismissals},
+            {label = "Phát hiện", value = S.Rush.detected .. " · đã thử " .. S.Rush.bubbles .. " · " .. S.Rush.attempts .. " lần chạm"},
+            {label = "Chưa xác nhận", value = S.Rush.unconfirmed .. " · tỷ lệ xác nhận "
+                .. (S.Rush.confirmationRate and string.format("%.1f%%", S.Rush.confirmationRate) or "—")},
             {label = "Auto Farm", value = S.FarmState .. " · " .. S.FarmRecoveries .. " lần về Home"},
             {label = "Observer", value = S.ObserverState},
             {label = "Onboarding", value = S.Guidance and S.Guidance.Step or "Inactive"},
@@ -5504,7 +5632,7 @@ print('[SASP Hub] Loaded. No external script downloads. All toggles OFF by defau
 
 end
 
--- Roblox Hub runtime v2.12.0. Build with tools/release.py package-hub.
+-- Roblox Hub runtime v2.13.0. Build with tools/release.py package-hub.
 -- HUB_VERSION, HUB_CATALOG and HUB_MODULES are injected at build time.
 -- All modules are local. Only explicit Telegram delivery uses outbound HTTP.
 
