@@ -140,7 +140,7 @@ function M.new(options)
     local function topInset()
         return sim.scenario=='samurai' and sim.controls.farmMode=='samurai-top' and 36 or 0
     end
-    sim.metrics={rebirths=0,paidActions=0,afkDown=0,afkUp=0,toolActivations=0,popupOpens=0,prompts={},eggOpen3=0,eggOpen1=0,eggAuto=0,eggAttempts=0,eggRejected=0,farmJoins=0,farmLeaves=0,farmToggles=0,respawnRequests=0,respawns=0}
+    sim.metrics={rebirths=0,paidActions=0,afkDown=0,afkUp=0,toolActivations=0,popupOpens=0,prompts={},eggOpen3=0,eggOpen1=0,eggAuto=0,eggAttempts=0,eggRejected=0,farmJoins=0,farmLeaves=0,farmToggles=0,raidRetries=0,respawnRequests=0,respawns=0}
     sim.worldObjects={}
     function sim:event(kind,message)
         self.seq=self.seq+1
@@ -671,6 +671,26 @@ function M.new(options)
                 end
                 nested={wrapper=wrapper,panel=panel}
                 self.opener:Destroy();self.opener=nil;kind=nil;self:updateFixture()
+            elseif operation=='raid-results'then
+                -- Match the observed blank TextButton. A manual or Hub
+                -- activation closes results before the built-in countdown.
+                if not self.raidResults then
+                    local screen=make('ScreenGui','SamuraiRaidResults',pg,{DisplayOrder=10,ResetOnSpawn=false})
+                    self.raidResults=screen
+                    local content=screen
+                    for _,name in ipairs({'Scene','Body','Panel','Content'})do
+                        content=make('Frame',name,content,{Size=udim2(1,0,1,0),BackgroundTransparency=1})
+                    end
+                    local retry=make('Frame','Retry',content,{Position=udim2(.5,-80,.5,30),Size=size(160,48),BackgroundColor3=color(.12,.42,.35)})
+                    make('TextLabel','Title',retry,{Text='Retry in 6 seconds',Size=size(160,48),TextSize=15,TextColor3=color(1,1,1),BackgroundTransparency=1})
+                    fixtureButton('Reach','',retry,0,0,160,48,function()
+                        if not screen.Enabled then return end
+                        self.metrics.raidRetries=self.metrics.raidRetries+1
+                        screen.Enabled=false
+                        self:event('fixture.raidRetry','Retry activated')
+                    end).BackgroundTransparency=1
+                end
+                self.raidResults.Enabled=true
             elseif operation=='recreate-opener'then
                 self.opener:Destroy();self.opener=nil;createOpener();self:updateFixture()
             elseif operation=='recreate-popup'then
@@ -1222,6 +1242,8 @@ function M.new(options)
             result.module.autoOpen3=sm.AutoOpenThree==true or sm.AutoOpen3==true
             result.module.autoRush=sm.AutoRush==true
             result.module.autoSkill=sm.AutoSkill==true
+            result.module.autoRetry=sm.AutoRetry==true
+            result.module.retry=safeRecord(sm.Retry)
             if sm.AutoRespawn~=nil then
                 result.module.autoRespawn=sm.AutoRespawn==true
                 result.module.respawnState=type(sm.RespawnState)=='string'and sm.RespawnState or ''
@@ -1302,7 +1324,7 @@ function M.new(options)
         elseif action=='scroll'then local n=self.instances[request.id];assert(n and n:IsA('ScrollingFrame'),'Expected scrolling frame');n.CanvasPosition=vector(0,math.max(0,n.CanvasPosition.Y+(request.delta or 0)));self.layoutDirty=true
         elseif action=='fixture'then
             assert(self.scenario=='samurai'and self.fixtureOperation,'Fixture GUI operations require the Samurai scenario')
-            assert(request.operation=='recreate-opener'or request.operation=='recreate-popup'or request.operation=='close-popup'or request.operation=='samurai-layout'or request.operation=='boss-invite'or request.operation=='dismiss-invite','Unknown fixture operation')
+            assert(request.operation=='recreate-opener'or request.operation=='recreate-popup'or request.operation=='close-popup'or request.operation=='samurai-layout'or request.operation=='raid-results'or request.operation=='boss-invite'or request.operation=='dismiss-invite','Unknown fixture operation')
             self:fixtureOperation(request.operation)
         elseif action=='configure'then
             for k,v in pairs(request.values or {})do

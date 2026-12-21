@@ -254,7 +254,7 @@ async function samuraiDefaults(session) {
   requireThat(moduleState(state).respawn.fightAfter === 'on', 'Auto Fight after respawn must default to ON');
   requireThat(!state.hub.features.some(f => f.id === 'auto-farm'), 'Retired Auto Farm is still present');
   requireThat(!state.hub.features.some(f => f.id.includes('raid')), 'Retired Raid tools are present');
-  for (const id of ['auto-rush', 'auto-skill']) {
+  for (const id of ['auto-rush', 'auto-skill', 'auto-retry']) {
     const f = feature(state, id);
     requireThat(f.kind === 'toggle' && f.scope === 'game' && f.enabled === false,
       id + ' should be an independent Samurai toggle starting OFF');
@@ -264,11 +264,13 @@ async function samuraiDefaults(session) {
   requireThat(feature(state, 'record-events').passive === true, 'The recorder is not marked passive');
   requireThat(state.hub.collapsed === false, 'The unified hub must start expanded');
   await reveal(session, 'AutoHubFeature_auto-rebirth');
-  await reveal(session, 'AutoHubFeature_anti-afk');
+  await reveal(session, 'AutoHubFeature_auto-retry');
   state = await session.command({ action: 'advance', seconds: 6 });
   requireThat(metric(state, 'rebirths') === 0, 'Disabled automation changed the fixture');
   requireThat(metric(state, 'afkDown') === 0, 'Anti-AFK sent input before its deadline without an idle event');
+  await clickNamed(session, 'AutoHubTab_shared');
   await clickNamed(session, 'AutoHubFeature_anti-afk');
+  await clickNamed(session, 'AutoHubTab_all');
   state = await clickNamed(session, 'AutoHubFeature_auto-rush');
   requireThat(moduleState(state).autoRush && !moduleState(state).autoSkill
     && sameData(state.hub.features.filter(f => f.enabled).map(f => f.id), ['auto-rush']),
@@ -372,6 +374,7 @@ async function unreadableLevel(session) {
 
 async function idleBalance(session) {
   await loaded(session, 'one-plus-samurai-adventure');
+  await clickNamed(session, 'AutoHubTab_shared');
   let state = await clickNamed(session, 'AutoHubFeature_anti-afk');
   requireThat(moduleState(state).antiAfk === false, 'Real GUI click did not disable the default Anti-AFK');
   state = await clickNamed(session, 'AutoHubFeature_anti-afk');
@@ -400,12 +403,36 @@ async function proactiveAfk(session) {
       `Expected down=up=${expected} at ${state.time} seconds`);
   }
   await clickNamed(session, 'AutoHubLauncher');
+  await clickNamed(session, 'AutoHubTab_shared');
   await clickNamed(session, 'AutoHubFeature_anti-afk');
   await session.command({action: 'advance', seconds: 60});
   const state = await session.command({action: 'advance', seconds: 16});
   requireThat(moduleState(state).antiAfk === false && metric(state, 'afkDown') === 2 && metric(state, 'afkUp') === 2
     && !state.lastError, 'Turning Anti-AFK off failed to stop the timer cleanly');
   return 'With the hub collapsed, two balanced input pulses occur 75 seconds apart without an idle event. Turning Anti-AFK off stops further pulses.';
+}
+
+async function samuraiRetry(session) {
+  let state = await loaded(session, 'one-plus-samurai-adventure');
+  requireThat(moduleState(state).autoRetry === false, 'Auto Retry must start OFF');
+  await session.command({action: 'fixture', operation: 'raid-results'});
+  state = await session.command({action: 'advance', seconds: .25});
+  requireThat(metric(state, 'raidRetries') === 0 && moduleState(state).retry.attempts === 0,
+    'Disabled Auto Retry touched the result screen');
+  await clickNamed(session, 'AutoHubFeature_auto-retry');
+  await clickNamed(session, 'AutoHubCollapse');
+  for (const count of [1, 2]) {
+    if (count === 2) await session.command({action: 'fixture', operation: 'raid-results'});
+    state = await session.command({action: 'advance', seconds: .15});
+    requireThat(moduleState(state).autoRetry && state.hub.collapsed
+      && metric(state, 'raidRetries') === count && moduleState(state).retry.attempts === count,
+    'Auto Retry did not press Retry once within 150 ms');
+    state = await session.command({action: 'advance', seconds: 6});
+    requireThat(metric(state, 'raidRetries') === count && moduleState(state).retry.attempts === count
+      && metric(state, 'paidActions') === 0 && !state.lastError,
+    'Retry repeated, triggered a paid action or raised a runtime error');
+  }
+  return 'Auto Retry handles open results and the next round immediately, once per screen.';
 }
 
 async function samuraiRespawn(session, fightAfter) {
@@ -504,10 +531,13 @@ async function missingCapability(session) {
   await loaded(session, 'one-plus-samurai-adventure');
   await clickNamed(session, 'AutoHubFeature_auto-rebirth');
   await clickNamed(session, 'AutoHubFeature_auto-respawn');
+  await clickNamed(session, 'AutoHubFeature_auto-retry');
   const state = await session.command({ action: 'advance', seconds: 8 });
   requireThat(moduleState(state).autoRebirth === false, 'A missing capability must keep Auto Rebirth OFF');
   requireThat(moduleState(state).autoRespawn === false && feature(state, 'auto-respawn').available === false,
     'Auto Farm must remain unavailable without getconnections');
+  requireThat(moduleState(state).autoRetry === false && !feature(state, 'auto-retry').available,
+    'Auto Retry must remain unavailable without getconnections');
   requireThat(metric(state, 'rebirths') === 0, 'Missing getconnections still dispatched a fixture rebirth');
   requireThat(String(state.logs || '').toLowerCase().includes('getconnections'), 'Missing capability is absent from diagnostics');
   requireThat(state.hub?.running === true, 'Capability loss destroyed the hub');
@@ -612,7 +642,9 @@ async function favorites(session) {
 async function landscapeControls(session) {
   let state = await loaded(session, 'one-plus-samurai-adventure');
   sharedDefaults(state);
-  const quick = ['auto-rebirth', 'auto-respawn', 'auto-rush', 'auto-skill', 'anti-afk', 'auto-relocate'];
+  const quick = ['auto-rebirth', 'auto-respawn', 'auto-rush', 'auto-skill', 'auto-retry', 'auto-relocate'];
+  requireThat(!visibleFeatures(state).includes('anti-afk'), 'Anti-AFK is still in the quick controls');
+  requireThat(nodeNamed(state, 'AutoHubFeatureLabel_auto-retry').text === 'Auto Retry', 'Missing Auto Retry label');
   const buttons = quick.map(id => nodeNamed(state, 'AutoHubFeature_' + id));
   for (const {name, isButton, rect, clipRect} of buttons) {
     requireThat(isButton && rect.height >= 42 && rect.x >= clipRect.x && rect.y >= clipRect.y
@@ -626,6 +658,10 @@ async function landscapeControls(session) {
     }
   }
   requireThat(new Set(buttons.map(node => node.rect.x)).size >= 2, 'Expected multiple columns on a landscape phone');
+  state = await clickNamed(session, 'AutoHubTab_shared');
+  requireThat(visibleFeatures(state).includes('anti-afk') && !visibleFeatures(state).includes('auto-retry')
+    && moduleState(state).antiAfk, 'Anti-AFK must remain enabled and reachable from shared tools');
+  await clickNamed(session, 'AutoHubTab_all');
   state = await clickNamed(session, 'AutoHubFeature_auto-relocate');
   requireThat(state.hub.shared.relocate.phase === 'warming-up', 'Auto Relocate anchored too early');
   for (const radius of [5, 10, 15, 20, 0]) {
@@ -674,6 +710,7 @@ async function stopAll(session) {
   await session.command({action: 'idle'});
   state = await session.command({action: 'advance', seconds: 6});
   requireThat(sameData(['rebirths', 'afkDown', 'afkUp'].map(name => metric(state, name)), stopped), 'Stop All left automation or a duplicate input release running');
+  await clickNamed(session, 'AutoHubTab_shared');
   state = await clickNamed(session, 'AutoHubFeature_anti-afk');
   requireThat(moduleState(state).antiAfk === true, 'Stop All left the hub unable to restart a feature');
   requireThat(moduleState(state).recordEvents === false, 'Starting a feature silently resumed passive recording');
@@ -686,6 +723,7 @@ async function missingAfkCapability(session) {
   const afk = feature(state, 'anti-afk');
   requireThat(afk.available === false && afk.reason && !afk.enabled && !state.hub.shared.antiAfk,
     'Unavailable Anti-AFK should be OFF with a blocking reason');
+  await clickNamed(session, 'AutoHubTab_shared');
   await clickNamed(session, 'AutoHubFeature_anti-afk');
   await session.command({action: 'idle'});
   state = await session.command({action: 'advance', seconds: 1});
@@ -800,6 +838,8 @@ async function recorderReport(session) {
   const data = report.state;
   requireThat(data.autoSkill === false && data.skill.attempts === 0 && data.autoRush === false && data.rush.confirmed === 0,
     'Event report lacks independent Skill and Rush counters');
+  requireThat(data.autoRetry === false && data.retry.attempts === 0,
+    'Event report lacks the Auto Retry state and attempt counter');
   requireThat(!['raid', 'raidBoss', 'autoRaid', 'antiAfkRush'].some(key => key in data),
     'Obsolete Raid or Anti-AFK Rush report fields are present');
   requireThat(sameData(report.profile?.path, learned.path), 'Event report dropped the observed profile');
@@ -952,6 +992,8 @@ const CHECKS = [
   ['unreadable-level', 'Samurai: 100% with unreadable level', 'samurai', {}, unreadableLevel],
   ['idle-balance', 'Anti-AFK: balanced idle input and Stop', 'samurai', {}, idleBalance],
   ['proactive-afk', 'Anti-AFK: 75-second timer while collapsed', 'samurai', {}, proactiveAfk],
+  ['samurai-retry', 'Auto Retry: immediately retry each raid result once', 'samurai',
+    {width: 640, height: 360}, samuraiRetry],
   ['samurai-respawn', 'Auto Farm: Restore Auto Fight ON after a direct reset', 'samurai',
     {controls: {farmMode: 'stuck'}}, session => samuraiRespawn(session, true)],
   ['samurai-respawn-moving', 'Auto Farm: Keep playing while maps change', 'samurai',

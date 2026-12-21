@@ -90,7 +90,7 @@ export function validateCommand(value) {
     }
   }
   if (action === "key" && (request.key !== "RightShift" || !["down", "up"].includes(request.phase))) throw new Error("Unsupported keyboard key or phase");
-  if (action === "fixture" && !["recreate-opener", "recreate-popup", "close-popup", "samurai-layout", "boss-invite", "dismiss-invite"].includes(request.operation)) throw new Error("Unknown fixture operation");
+  if (action === "fixture" && !["recreate-opener", "recreate-popup", "close-popup", "samurai-layout", "raid-results", "boss-invite", "dismiss-invite"].includes(request.operation)) throw new Error("Unknown fixture operation");
   if (action === "click" || action === "pointer") {
     if (action === "pointer" || !("id" in request)) for (const name of ["x", "y"]) number(request[name], name, -4096, 4096);
     if ("id" in request && (typeof request.id !== "string" || request.id.length > 100)) throw new Error("Invalid node id");

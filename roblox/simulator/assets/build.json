@@ -2,11 +2,11 @@
   "schemaVersion": 1,
   "kind": "roblox-simulator-web",
   "version": "1.6.0",
-  "sourceCommit": "e04f3d4c6f71298418870a4eac456a3de55b31f4",
+  "sourceCommit": "f0705c14c9fc533748afcf60c68e8f826a1ea51b",
   "runtime": "Lua 5.4 / Wasmoon / Web Worker",
   "hub": {
-    "version": "v2.14.1",
-    "sha256": "472f6ed4392a1d2e2abef65993c5ca1133b19bc48855c8764bf0f3c996948126"
+    "version": "v2.15.0",
+    "sha256": "2c9f99e304373872e33fd4b67c38e01a70414572729eb2761656edae03407769"
   },
   "wasmoon": {
     "version": "1.16.0",
@@ -28,28 +28,28 @@
       "bytes": 40004
     },
     "assets/hub.json": {
-      "sha256": "5d8704c2bdec21a877f5c8170dc6c5cd8b82ef3f77ff00ab105370fe2038250e",
+      "sha256": "b8e0076bf55eb8b307834bcc66ef3be87ac83643f4151bd30af8ad81d9e4b6de",
       "bytes": 1959
     },
     "assets/hub.lua": {
-      "sha256": "472f6ed4392a1d2e2abef65993c5ca1133b19bc48855c8764bf0f3c996948126",
-      "bytes": 364622
+      "sha256": "2c9f99e304373872e33fd4b67c38e01a70414572729eb2761656edae03407769",
+      "bytes": 371810
     },
     "assets/runtime.lua": {
-      "sha256": "b6131893ae8d0304c31d24d84ce606aeb472c5e1d7d3eea96d2e483f78cb4f1e",
-      "bytes": 92069
+      "sha256": "f9141b1346aaef7ea66b5065d2f4e7be5b09bafa547ce55cb1a1bc1e4fc1510a",
+      "bytes": 93627
     },
     "browser-checks.js": {
-      "sha256": "56dcf2d32075fae5981154445e3bb6babaf650c82ccadc4ba4539c30e1d37421",
-      "bytes": 68443
+      "sha256": "51f9687a2a08d4618afe015958db1dfcbe7ae62bab5b62414ccde377b76c8481",
+      "bytes": 71191
     },
     "browser-client.js": {
       "sha256": "0f256d859155eee2940d3e53a4694b99bbaf9a9c278a1a38efbe93ab6e4622ba",
       "bytes": 9861
     },
     "browser-session.js": {
-      "sha256": "fda3851be3d7b110b13ad941bd49f66444349260d93ff3425dc59601ac2eecee",
-      "bytes": 8581
+      "sha256": "b37c40e322127e3d84a54a4150b5eab41a9a9186538d3c1d2f75acd43add1983",
+      "bytes": 8597
     },
     "index.html": {
       "sha256": "b62f5bdcb098cddddd091f14ba1a5f2dd57a4e0140758014bfd50b778cc9620e",
