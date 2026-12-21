@@ -287,7 +287,8 @@ function M.new(options)
         for _,s in pairs(self._properties)do for _,c in ipairs(s.connections)do c:Disconnect()end end
         sim.layoutDirty=true
     end
-    function methods:GetGuiObjectsAtPosition(x,y)return sim:hits(x,y)end
+    -- Hit tests take GUI coordinates. Rendering and the pointer driver use screen pixels.
+    function methods:GetGuiObjectsAtPosition(x,y)return sim:hits(x,y+topInset())end
     function methods:Activate()
         assert(self:IsA('Tool'),'Activate is only implemented for Tool')
         sim.metrics.toolActivations=sim.metrics.toolActivations+1
@@ -467,19 +468,19 @@ function M.new(options)
             local target=targetAt(x,y)
             if target and target:IsA('TextBox')then target:CaptureFocus()
             elseif self.focusedTextBox then self.focusedTextBox:ReleaseFocus(false)end
-            local input={UserInputType=inputType=='touch'and enum.UserInputType.Touch or enum.UserInputType.MouseButton1,Position=vector(x,y),UserInputState=enum.UserInputState.Begin}
+            local input={UserInputType=inputType=='touch'and enum.UserInputType.Touch or enum.UserInputType.MouseButton1,Position=vector(x,y-topInset()),UserInputState=enum.UserInputState.Begin}
             self.pointer={input=input,target=target,x=x,y=y}
             uis.InputBegan:Emit(input,target~=nil);if target then target.InputBegan:Emit(input)end
         elseif phase=='move'then
             if self.pointer then
                 local input=self.pointer.input
-                if input.UserInputType==enum.UserInputType.Touch then input.Position=vector(x,y);uis.InputChanged:Emit(input)
-                else uis.InputChanged:Emit({UserInputType=enum.UserInputType.MouseMovement,Position=vector(x,y),UserInputState=enum.UserInputState.Change})end
+                if input.UserInputType==enum.UserInputType.Touch then input.Position=vector(x,y-topInset());uis.InputChanged:Emit(input)
+                else uis.InputChanged:Emit({UserInputType=enum.UserInputType.MouseMovement,Position=vector(x,y-topInset()),UserInputState=enum.UserInputState.Change})end
             end
         elseif phase=='up'then
             local pointer=self.pointer
             if pointer then
-                local input=pointer.input;input.Position=vector(x,y);input.UserInputState=enum.UserInputState.End
+                local input=pointer.input;input.Position=vector(x,y-topInset());input.UserInputState=enum.UserInputState.End
                 uis.InputEnded:Emit(input,false)
                 local target=pointer.target
                 if target and not target._destroyed then
