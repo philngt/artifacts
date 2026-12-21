@@ -983,13 +983,13 @@ end
 -- Standalone builds use a private instance. A hub wrapper shadows this local.
 local HUB_TOOLS
 
--- +1 Samurai Adventure | Rebirth, Anti-AFK, Open 3, Auto Respawn, Auto Rush and Auto Skill | v1.16.0
+-- +1 Samurai Adventure | Rebirth, Anti-AFK, Open 3, Auto Farm, Auto Rush and Auto Skill | v1.16.1
 -- Game: https://www.roblox.com/games/120076752101491
 -- Build the standalone module with tools/release.py to include the shared factory.
 -- The hub passes its own instance. Telegram delivery requires explicit opt-in.
 --
 -- HOW TO USE
--- Run through Roblox Hub v2.14.0 for all shared controls. Only Anti-AFK
+-- Run through Roblox Hub v2.14.1 for all shared controls. Only Anti-AFK
 -- starts ON when VirtualUser is available. Recording requires opt-in.
 -- The embedded hub offers guided setup and compacts its board while the user
 -- touches the real game icon. Natural learning and explicit manual selection
@@ -1010,7 +1010,7 @@ local HUB_TOOLS
 -- exact Open 3 button inside an egg popup and attempts at least 1.5 seconds apart.
 -- Auto Skill uses the visible Technique control when its cooldown expires.
 -- Auto Relocate remembers Auto Fight before walking back to its anchor.
--- Auto Respawn watches for 60s without progress during Auto Fight.
+-- Auto Farm watches for 60s without progress during Auto Fight.
 -- Request one character reset, then verify the chosen Auto Fight state.
 -- The native panel keeps the existing AFK/Rebirth/manual-picker controls; the
 -- shared hub exposes recording, Open 3 and JSON event-report controls as well.
@@ -1078,7 +1078,7 @@ local S = {
     OpenInput = nil, OpenNext = "Activated", OpenFailures = 0,
     Learning = false, LearnConnections = {}, LearnEpoch = 0,
     Pick = nil, PickGesture = nil,
-    Epoch = 0, Version = "1.16.0", Embedded = false,
+    Epoch = 0, Version = "1.16.1", Embedded = false,
     ObserverEpoch = 0, ObserverState = "disabled", ObserverReason = "Passive recording is OFF.",
     Observation = nil,
     LearnedProfile = rememberedProfile, ObserverCallbacks = setmetatable({}, {__mode = "k"}),
@@ -1097,7 +1097,7 @@ local Respawn, Recovery, Actions = {}, {}, {}
 local tools = HUB_TOOLS or createHubTools(player, playerGui, env, {moduleVersion=S.Version})
 function tools.RelocatePause()
     if Actions.onResults then return "Kết quả" end
-    if S.RespawnBusy then return "Auto Respawn" end
+    if S.RespawnBusy then return "Auto Farm" end
     if tools.InputPauseUntil and os.clock() < tools.InputPauseUntil then return "Rebirth" end
 end
 tools.HandlesInput = true -- Samurai correlates the gesture with its Rebirth popup.
@@ -1167,7 +1167,7 @@ S.ExportLogs = function()
                 .. " | selecting=" .. tostring(S.Learning),
             tools.AfkLog(),
             "Auto Rush=" .. tostring(S.AutoRush) .. " | " .. (Actions.rushSummary and Actions.rushSummary() or ""),
-            "Auto Respawn=" .. S.RespawnState .. " | reason=" .. S.RespawnReason .. " | recoveries=" .. S.RespawnRecoveries
+            "Auto Farm=" .. S.RespawnState .. " | reason=" .. S.RespawnReason .. " | recoveries=" .. S.RespawnRecoveries
                 .. " | map=" .. safeText(S.RespawnMap or "-") .. " | Auto Fight=" .. (S.RespawnAuto or "-"),
             "Auto Skill=" .. S.Skill.status .. " | attempts=" .. S.Skill.attempts,
             "Observer=" .. S.ObserverState .. " | recording=" .. tostring(tools.RecordEvents) .. " | pending=" .. tostring(S.Observation ~= nil),
@@ -1288,7 +1288,7 @@ S.Collapsed = false
 make("UICorner", panel, {CornerRadius = UDim.new(0, 10)})
 local title = make("TextLabel", panel, {
     Size = UDim2.new(1, -44, 0, 32), Position = UDim2.fromOffset(8, 0),
-    Text = "SAMURAI v1.16.0 | Auto Rebirth", Active = true,
+    Text = "SAMURAI v1.16.1 | Auto Rebirth", Active = true,
     BackgroundTransparency = 1, TextColor3 = Color3.new(1, 1, 1),
     Font = Enum.Font.GothamBold, TextSize = 13,
     TextXAlignment = Enum.TextXAlignment.Left,
@@ -1354,7 +1354,7 @@ local function refresh()
     openEventButton.Text = "Mo: " .. S.OpenMode
     learnButton.Text = S.Learning and "Huy chon" or "Chon nut mo"
     pickerLayer.Visible = S.Learning and (S.Embedded or not S.Collapsed)
-    title.Text = S.Collapsed and "SAMURAI v1.16.0" or "SAMURAI v1.16.0 | Auto Rebirth"
+    title.Text = S.Collapsed and "SAMURAI v1.16.1" or "SAMURAI v1.16.1 | Auto Rebirth"
     collapseButton.Text = S.Collapsed and "+" or "-"
     saveButton.BackgroundColor3 = S.Learning and S.Pick
         and Color3.fromRGB(45, 110, 77) or Color3.fromRGB(55, 66, 85)
@@ -4078,7 +4078,7 @@ do
         if reason then
             status("paused", reason, "Đã dừng · " .. reason .. ". Kiểm tra game rồi bật lại.", "Đã tạm dừng")
             event("paused", {reason=reason})
-            tools.Telegram.Notify("Auto Respawn · đã dừng (" .. reason .. ").")
+            tools.Telegram.Notify("Auto Farm · đã dừng (" .. reason .. ").")
         else
             status("off", "disabled")
         end
@@ -4110,7 +4110,7 @@ do
         local ok, err = pcall(function() humanoid.Health = 0 end)
         if not ok then S.LastError = safeText(err); stop("reset-blocked"); return end
         event("request", {attempt=S.RespawnAttempts, fightAfter=S.RespawnFight, map=S.RespawnMap})
-        tools.Telegram.Notify("Auto Respawn · đã yêu cầu hồi sinh.")
+        tools.Telegram.Notify("Auto Farm · đã yêu cầu hồi sinh.")
     end
     local function restore(view, now, fight, button, label)
         if now >= session.deadline then
@@ -4142,7 +4142,7 @@ do
             session = {home=view.position}
             status("waiting", "recovered", "Đã hồi sinh · Auto Fight " .. string.upper(fight), "Đã hồi sinh")
             event("recovered", {recoveries=S.RespawnRecoveries, auto=fight})
-            tools.Telegram.Notify("Auto Respawn · đã hồi sinh, Auto Fight " .. string.upper(fight) .. ".")
+            tools.Telegram.Notify("Auto Farm · đã hồi sinh, Auto Fight " .. string.upper(fight) .. ".")
         elseif button and not session.sent then
             local attempt = session
             attempt.sent = true
@@ -4614,7 +4614,7 @@ local FEATURES = {
     {id = "auto-rebirth", label = "Auto Rebirth", description = "Tự bấm Rebirth miễn phí khi icon đạt 100%. Giữ trạng thái Auto Fight sau Rebirth.", group = "Automation", kind = "toggle", field = "AutoRebirth"},
     {id = "setup-rebirth", label = "Thiết lập Auto Rebirth", description = "Hướng dẫn từng bước; hub thu nhỏ để chạm icon, học nút mở rồi bật Auto Rebirth.", group = "Bắt đầu", kind = "action"},
     {id = "auto-open-three", label = "Auto Open 3", description = "Attempt only one exact enabled Open 3 control in a visible egg popup; at least 1.5 seconds apart.", group = "Automation", kind = "toggle", field = "AutoOpenThree"},
-    {id = "auto-respawn", label = "Auto Respawn", description = "Tự hồi sinh khi Auto Fight ON và kẹt ở cùng map 60s.", group = "Automation", kind = "toggle", field = "AutoRespawn"},
+    {id = "auto-respawn", label = "Auto Farm", description = "Tự hồi sinh khi kẹt map 60 giây với Auto Fight ON.", group = "Automation", kind = "toggle", field = "AutoRespawn"},
     {id = "auto-rush", label = "Auto Rush", description = "Chạm bong bóng x2/x3 khi xuất hiện.", group = "Automation", kind = "toggle", field = "AutoRush"},
     {id = "auto-skill", label = "Auto Skill", description = "Dùng kỹ năng khi nút đã hồi, kể cả khi Auto Fight tắt.", group = "Automation", kind = "toggle", field = "AutoSkill"},
     {id = "learn-opener", label = "Choose opener", description = "Select the game's menu icon without activating it.", group = "Phát triển", kind = "action"},
@@ -4635,9 +4635,9 @@ S.GetFeatures = function()
         if definition.id == "auto-respawn" then
             local choice = string.upper(S.RespawnFight)
             feature.description = S.RespawnDetail or feature.description
-            feature.shortDescription = S.RespawnShort or "Kẹt map 60s"
+            feature.shortDescription = S.RespawnShort or "Kẹt 60s → hồi sinh"
             feature.configureWhileOff = true
-            feature.inlineActions = {{id="auto-respawn-fight", label="Sau hồi sinh · Auto Fight " .. choice,
+            feature.inlineActions = {{id="auto-respawn-fight", label="Auto Fight sau hồi sinh · " .. choice,
                 shortLabel="Fight " .. choice, kind="action", scope="game", available=not S.RespawnBusy,
                 reason=S.RespawnBusy and "Đang hồi sinh." or ""}}
         end
@@ -4736,7 +4736,7 @@ S.RunAction = function(id)
         if S.RespawnBusy then return false, "Đang hồi sinh." end
         S.RespawnFight = S.RespawnFight == "on" and "off" or "on"
         logEvent("respawn.preference", {fightAfter=S.RespawnFight})
-        return true, "Sau hồi sinh · Auto Fight " .. string.upper(S.RespawnFight)
+        return true, "Auto Fight sau hồi sinh · " .. string.upper(S.RespawnFight)
     end
     local known = false
     for _, feature in ipairs(FEATURES) do
@@ -4833,7 +4833,7 @@ S.GetDiagnostics = function()
             {label = "Chưa xác nhận", value = S.Rush.unconfirmed .. " · tỷ lệ xác nhận "
                 .. (S.Rush.confirmationRate and string.format("%.1f%%", S.Rush.confirmationRate) or "—")},
             {label = "Auto Skill", value = Actions.skillSummary()},
-            {label = "Auto Respawn", value = S.RespawnState .. " · " .. S.RespawnRecoveries .. " lần · Fight " .. string.upper(S.RespawnFight)},
+            {label = "Auto Farm", value = S.RespawnState .. " · " .. S.RespawnRecoveries .. " lần · Fight " .. string.upper(S.RespawnFight)},
             {label = "Observer", value = S.ObserverState},
             {label = "Onboarding", value = S.Guidance and S.Guidance.Step or "Inactive"},
             {label = "Profile origin", value = S.LearnedProfile and S.LearnedProfile.origin or "None"},
