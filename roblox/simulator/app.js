@@ -179,7 +179,7 @@
       $("fixture-boss-invite").hidden = controls.bossInvite;
       $("fixture-dismiss-invite").hidden = !controls.bossInvite;
       $("farm-status").textContent = `${controls.farmMap} · Auto Fight ${controls.farmAuto ? "On" : "Off"}`;
-      $("farm-metrics").textContent = `Join ${finite(metrics.farmJoins)} · Leave ${finite(metrics.farmLeaves)} · Bật lại ${finite(metrics.farmToggles)}`;
+      $("farm-metrics").textContent = `Yêu cầu ${finite(metrics.respawnRequests)} · Hồi sinh ${finite(metrics.respawns)} · Đổi Auto Fight ${finite(metrics.farmToggles)}`;
     }
     $("egg-delay-field").hidden = $("egg-mode").value === "hidden";
     $("delay-field").hidden = !["delayed", "lazy"].includes($("opener-mode").value);
@@ -620,6 +620,7 @@
   $("viewport").addEventListener("change", () => reset().catch(() => {}));
   $("play-button").addEventListener("click", toggleClock);
   $("step-button").addEventListener("click", () => send({action: "advance", seconds: 1}));
+  $("respawn-advance").addEventListener("click", () => send({action: "advance", seconds: 10}));
   $("farm-advance").addEventListener("click", () => send({action: "advance", seconds: 60}));
   $("idle-button").addEventListener("click", () => send({action: "idle"}));
   $("respawn-button").addEventListener("click", () => send({action: "respawn"}));

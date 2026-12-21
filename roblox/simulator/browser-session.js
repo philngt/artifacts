@@ -1,7 +1,7 @@
 // Shared browser protocol validation; the native CLI uses the same field names.
 export const SIMULATOR_VERSION = "1.6.0";
 export const SCENARIOS = Object.freeze([
-  {id: "samurai", name: "+1 Samurai Adventure", placeId: 120076752101491, description: "Auto Farm, World Boss, Rebirth, mở trứng và Anti-AFK."},
+  {id: "samurai", name: "+1 Samurai Adventure", placeId: 120076752101491, description: "Auto Respawn, Auto Fight, Rebirth, mở trứng và Anti-AFK."},
   {id: "sasp", name: "Steal a Superpower!", placeId: 74183246285569, description: "NPC, boss, packs, prompts và bộ công cụ hiện có."},
   {id: "unsupported", name: "Game chưa có module", placeId: 999999, description: "Thử Anti-AFK, ghi sự kiện và xuất báo cáo trong nhóm Dùng chung."},
 ]);
@@ -40,7 +40,7 @@ function controls(values) {
     "boss-banner", "boss-moving", "boss-countdown", "boss-paid",
     "samurai-alert", "samurai-live", "samurai-paid", "samurai-off",
     "samurai-top", "samurai-late", "samurai-unsafe", "samurai-outside", "samurai-duplicate",
-    "join-failed", "leave-failed", "auto-failed", "auto-stays-on", "ambiguous", "paid", "price-label",
+    "join-failed", "leave-failed", "auto-failed", "respawn-failed", "auto-stays-on", "ambiguous", "paid", "price-label",
   ].includes(values.farmMode)) throw new Error("Invalid farmMode");
   if ("eggDelay" in values) number(values.eggDelay, "eggDelay", 0, 10);
   return result;

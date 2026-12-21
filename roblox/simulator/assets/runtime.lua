@@ -123,7 +123,7 @@ local farmModes={hidden=true,stuck=true,moving=true,off=true,position=true,['pos
     ['boss-banner']=true,['boss-moving']=true,['boss-countdown']=true,['boss-paid']=true,
     ['samurai-alert']=true,['samurai-live']=true,['samurai-paid']=true,['samurai-off']=true,
     ['samurai-top']=true,['samurai-late']=true,['samurai-unsafe']=true,['samurai-outside']=true,['samurai-duplicate']=true,
-    ['join-failed']=true,['leave-failed']=true,['auto-failed']=true,['auto-stays-on']=true,ambiguous=true,paid=true}
+    ['join-failed']=true,['leave-failed']=true,['auto-failed']=true,['respawn-failed']=true,['auto-stays-on']=true,ambiguous=true,paid=true}
 
 function M.new(options)
     options=options or {}
@@ -140,7 +140,7 @@ function M.new(options)
     local function topInset()
         return sim.scenario=='samurai' and sim.controls.farmMode=='samurai-top' and 36 or 0
     end
-    sim.metrics={rebirths=0,paidActions=0,afkDown=0,afkUp=0,toolActivations=0,popupOpens=0,prompts={},eggOpen3=0,eggOpen1=0,eggAuto=0,eggAttempts=0,eggRejected=0,farmJoins=0,farmLeaves=0,farmToggles=0}
+    sim.metrics={rebirths=0,paidActions=0,afkDown=0,afkUp=0,toolActivations=0,popupOpens=0,prompts={},eggOpen3=0,eggOpen1=0,eggAuto=0,eggAttempts=0,eggRejected=0,farmJoins=0,farmLeaves=0,farmToggles=0,respawnRequests=0,respawns=0}
     sim.worldObjects={}
     function sim:event(kind,message)
         self.seq=self.seq+1
@@ -507,6 +507,29 @@ function M.new(options)
         local character=make('Model','Character',workspace)
         local root=make('Part','HumanoidRootPart',character,{Position=vector(0,0,0)});character.PrimaryPart=root
         local humanoid=make('Humanoid','Humanoid',character,{Health=100, WalkSpeed=16})
+        if sim.scenario=='samurai'then
+            -- A reset leaves the dead model in place until a new character
+            -- arrives. A manual replacement supersedes the pending one.
+            local pending
+            humanoid:GetPropertyChangedSignal('Health'):Connect(function()
+                if player.Character~=character then return end
+                if humanoid.Health>0 then pending=nil;return end
+                if pending then return end
+                sim.metrics.respawnRequests=sim.metrics.respawnRequests+1
+                sim:event('fixture.respawnRequest','Local character died')
+                if sim.controls.farmMode=='respawn-failed'then return end
+                pending=enqueue(function()
+                    if pending~=coroutine.running() or player.Character~=character or humanoid.Health>0 then return end
+                    sim:createCharacter()
+                    sim.metrics.respawns=sim.metrics.respawns+1
+                    if sim.farm then
+                        sim.farm.map.Text='Home'
+                        sim.farm.resetAfterRespawn()
+                    end
+                    sim:event('fixture.respawn','Local character replaced after death')
+                end,{},3)
+            end)
+        end
         -- Flat-world walking for the simulation. A zero request or respawn
         -- stops integration without moving to the destination in one step.
         local velocity,integrating
@@ -787,6 +810,7 @@ function M.new(options)
                     end)
                 end
                 setAuto(mode~='samurai-off')
+                function farm.resetAfterRespawn()setAuto(false)end
                 -- A fresh button appears after the level reset. Keep the old
                 -- HUD visible for one second so an immediate read is stale.
                 function farm.resetAfterRebirth()
@@ -911,6 +935,9 @@ function M.new(options)
                 or fixtureButton('AutoFight','',bottom,0,0,118,54)
             label(auto,'Title','Auto Fight',118,26)
             farm.state=label(auto,'State',mode=='off'and 'Off'or 'On',118,26,26)
+            function farm.resetAfterRespawn()
+                farm.state.Text=mode=='auto-stays-on'and 'On'or 'Off'
+            end
             local reach=fixtureButton('Reach','',auto,0,0,118,54,function()
                 respond('farmToggles','auto-failed',.5,function()
                     farm.state.Text=farm.state.Text=='On'and 'Off'or 'On'
@@ -1125,7 +1152,11 @@ function M.new(options)
         local highlighted={};metrics.highlights=0
         for _,node in ipairs(self.pg:GetDescendants())do if node:IsA('Highlight') and node.Adornee then highlighted[node.Adornee]=true;metrics.highlights=metrics.highlights+1 end end
         local world=array()
-        if self.characterRoot and self.characterRoot.Parent then world[#world+1]={id='character',name='Local player',kind='player',x=self.characterRoot.Position.X,z=self.characterRoot.Position.Z,health=player.Character:FindFirstChildOfClass('Humanoid').Health}end
+        if self.characterRoot and self.characterRoot.Parent then
+            local humanoid=player.Character and player.Character:FindFirstChildOfClass('Humanoid')
+            world[#world+1]={id='character',name='Local player',kind='player',
+                x=self.characterRoot.Position.X,z=self.characterRoot.Position.Z,health=humanoid and humanoid.Health}
+        end
         for _,entry in ipairs(self.worldObjects)do local o=entry.object;if o.Parent then local part=o:IsA('Model')and o.PrimaryPart or o;local hum=o:FindFirstChildOfClass('Humanoid');world[#world+1]={id=o._id,name=o.Name,kind=entry.kind,x=part.Position.X,z=part.Position.Z,health=hum and hum.Health or nil,highlighted=highlighted[o]==true}end end
         local logs='';if h and type(h.ExportLogs)=='function'then local ok,result=pcall(h.ExportLogs);logs=ok and tostring(result)or tostring(result)end
         local result={schemaVersion=1,scenario=self.scenario,placeId=self.placeId,time=self.now,viewport={width=self.width,height=self.height},hub={status=h and h.Status or 'not-loaded',version=h and h.Version or '',selected=h and h.Selected and h.Selected.slug or '',running=h and h.Running==true or false,collapsed=h and h.Collapsed==true or false},module={slug=h and h.Selected and h.Selected.slug or '',running=moduleRunning==true,autoRebirth=sm and sm.AutoRebirth==true or false,antiAfk=sm and sm.AntiAFK==true or false,learning=sm and sm.Learning==true or false,attempts=sm and sm.Attempts or 0},nodes=nodes,world=world,metrics=metrics,events=self.events,clipboard=self.clipboard,logs=logs,capabilities=shallow(self.capabilities),controls=shallow(self.controls),lastError=self.lastError or ''}
@@ -1189,12 +1220,23 @@ function M.new(options)
             end
             result.module.recording=result.module.recordEvents
             result.module.autoOpen3=sm.AutoOpenThree==true or sm.AutoOpen3==true
-            result.module.autoFarm=sm.AutoFarm==true
             result.module.autoRush=sm.AutoRush==true
             result.module.autoSkill=sm.AutoSkill==true
-            result.module.farmState=type(sm.FarmState)=='string'and sm.FarmState or ''
-            result.module.farmReason=type(sm.FarmReason)=='string'and sm.FarmReason or ''
-            result.module.farmRecoveries=finite(sm.FarmRecoveries)and sm.FarmRecoveries or 0
+            if sm.AutoRespawn~=nil then
+                result.module.autoRespawn=sm.AutoRespawn==true
+                result.module.respawnState=type(sm.RespawnState)=='string'and sm.RespawnState or ''
+                result.module.respawnReason=type(sm.RespawnReason)=='string'and sm.RespawnReason or ''
+                result.module.respawnRecoveries=finite(sm.RespawnRecoveries)and sm.RespawnRecoveries or 0
+                if shared and type(shared.ReportData)=='function'then
+                    local ok,data=pcall(shared.ReportData)
+                    if ok and type(data)=='table'then result.module.respawn=safeRecord(data.respawn)end
+                end
+            elseif sm.AutoFarm~=nil then
+                result.module.autoFarm=sm.AutoFarm==true
+                result.module.farmState=type(sm.FarmState)=='string'and sm.FarmState or ''
+                result.module.farmReason=type(sm.FarmReason)=='string'and sm.FarmReason or ''
+                result.module.farmRecoveries=finite(sm.FarmRecoveries)and sm.FarmRecoveries or 0
+            end
             result.module.observerState=type(sm.ObserverState)=='string'and sm.ObserverState or ''
             result.module.observationState=result.module.observerState
             result.module.observerReason=type(sm.ObserverReason)=='string'and sm.ObserverReason or ''

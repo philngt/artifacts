@@ -2,11 +2,11 @@
   "schemaVersion": 1,
   "kind": "roblox-simulator-web",
   "version": "1.6.0",
-  "sourceCommit": "71e1f9d46275e465e52d88065b4bf53ed8373236",
+  "sourceCommit": "9a474b80ef20a2d6058b984d28dc931e23af6826",
   "runtime": "Lua 5.4 / Wasmoon / Web Worker",
   "hub": {
-    "version": "v2.13.1",
-    "sha256": "500fec1c8f0197355a469ac3137a9a898819ea4bd03d39e22cdfaedcd98a156f"
+    "version": "v2.14.0",
+    "sha256": "bb63f8b85ef00ff03c0d436e9fb737c6700a3eef5f5ed7683ae0e474f80139de"
   },
   "wasmoon": {
     "version": "1.16.0",
@@ -24,36 +24,36 @@
       "bytes": 21826
     },
     "app.js": {
-      "sha256": "e58b16ea03dc1d1d9bfc2fdb994b9bec931ace26c32fff636102697f1a521ce8",
-      "bytes": 39887
+      "sha256": "7d7fb4fb3bf5da56ff91bfc56b27f282f3d970c92b55a6d47a75eb80e89f2b79",
+      "bytes": 40004
     },
     "assets/hub.json": {
-      "sha256": "cfdb66c4b62b0ce157269f9a12fb7be5a7669829e8f5529d45cae124d14cc9c8",
+      "sha256": "25b9a03a2caeff16212396b4cc856cce3f4b26f63bd21f290976b9c3d650bcf3",
       "bytes": 1959
     },
     "assets/hub.lua": {
-      "sha256": "500fec1c8f0197355a469ac3137a9a898819ea4bd03d39e22cdfaedcd98a156f",
-      "bytes": 381030
+      "sha256": "bb63f8b85ef00ff03c0d436e9fb737c6700a3eef5f5ed7683ae0e474f80139de",
+      "bytes": 364630
     },
     "assets/runtime.lua": {
-      "sha256": "ba4ea031e4c6d8242383d3b7bca755c916cecb7665e5de192e42b20e90210567",
-      "bytes": 89713
+      "sha256": "b6131893ae8d0304c31d24d84ce606aeb472c5e1d7d3eea96d2e483f78cb4f1e",
+      "bytes": 92069
     },
     "browser-checks.js": {
-      "sha256": "88f650a64b37b26b5ca745e6d9c189932ec3840c4982b3c85a05ec0ff58ae0c1",
-      "bytes": 68962
+      "sha256": "2692a1e41dd066ff9b336a77bf2aadfaa79312536a20b27add8442f83cfa9e63",
+      "bytes": 68491
     },
     "browser-client.js": {
       "sha256": "0f256d859155eee2940d3e53a4694b99bbaf9a9c278a1a38efbe93ab6e4622ba",
       "bytes": 9861
     },
     "browser-session.js": {
-      "sha256": "b7a2acb850030ea47511f99a3e92c6d46f9916a589d9b6b79486a7665e31c092",
-      "bytes": 8563
+      "sha256": "b4a566a84a633cedc8df95c8a0e66e9e10fed8e1c035cd189b8b32fb26f3a357",
+      "bytes": 8584
     },
     "index.html": {
-      "sha256": "a584a6027911e5395bb95403a0a639e724cd10c373598ff2c910cd74d8f24698",
-      "bytes": 17807
+      "sha256": "56e9d9ffca0854bc102f9de1720d237fd90cf0e0279180e8e7c5dce106654ad0",
+      "bytes": 18187
     },
     "lua-worker.js": {
       "sha256": "5cd410daa3eb3bfec2fb329d48cdf7b0118c88e9c1db81557f65c2ea6c6ef4de",
