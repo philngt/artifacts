@@ -1,6 +1,6 @@
 -- Generated Roblox Hub; modules are pinned and bundled locally.
-local HUB_VERSION = "v2.13.1"
-local HUB_CATALOG = {{["name"] = "+1 Samurai Adventure", ["placeIds"] = {120076752101491}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "executor", ["guiName"] = "__SAMURAI_AFK_REBIRTH_V1", ["hideMethod"] = "CancelSelection", ["key"] = "__SAMURAI_AFK_REBIRTH_V1", ["logMethod"] = "ExportLogs", ["preserveFields"] = {"OpenPath", "LearnedProfile"}, ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "c3575213f5aa294171662a613c1afa1d55d7d847815abc0322c1d50c36bd74c9", ["sharedVersion"] = "v1.6.0", ["slug"] = "one-plus-samurai-adventure", ["sourcePath"] = "games/one-plus-samurai-adventure/versions/v1.15.1/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v1.15.1"}, {["name"] = "Steal a Superpower!", ["placeIds"] = {74183246285569}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "global", ["guiName"] = "SASPSelfContainedHub", ["key"] = "SASPHubState", ["logMethod"] = "ExportLogs", ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "d36bc830905101f0fa753e50ed77a3f87a357d824071078126d04128865ff545", ["slug"] = "steal-a-superpower", ["sourcePath"] = "games/steal-a-superpower/versions/v0.2.0/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v0.2.0"}}
+local HUB_VERSION = "v2.14.0"
+local HUB_CATALOG = {{["name"] = "+1 Samurai Adventure", ["placeIds"] = {120076752101491}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "executor", ["guiName"] = "__SAMURAI_AFK_REBIRTH_V1", ["hideMethod"] = "CancelSelection", ["key"] = "__SAMURAI_AFK_REBIRTH_V1", ["logMethod"] = "ExportLogs", ["preserveFields"] = {"OpenPath", "LearnedProfile"}, ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "d0bcf95b16b5c3d48583b2674798df68280d77fd7da5c2a0d1f6e21e03e382d5", ["sharedVersion"] = "v1.6.0", ["slug"] = "one-plus-samurai-adventure", ["sourcePath"] = "games/one-plus-samurai-adventure/versions/v1.16.0/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v1.16.0"}, {["name"] = "Steal a Superpower!", ["placeIds"] = {74183246285569}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "global", ["guiName"] = "SASPSelfContainedHub", ["key"] = "SASPHubState", ["logMethod"] = "ExportLogs", ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "d36bc830905101f0fa753e50ed77a3f87a357d824071078126d04128865ff545", ["slug"] = "steal-a-superpower", ["sourcePath"] = "games/steal-a-superpower/versions/v0.2.0/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v0.2.0"}}
 local HUB_MODULES = {}
 -- Hub shared tools v1.6.0. The packager embeds this factory once.
 -- All delivery is opt-in. Only the Telegram transport can read credentials.
@@ -988,13 +988,13 @@ end
 local HUB_TOOLS
 
 HUB_MODULES["one-plus-samurai-adventure"] = function(HUB_TOOLS)
--- +1 Samurai Adventure | Rebirth, Anti-AFK, Open 3, Auto Farm, Auto Rush and Auto Skill | v1.15.1
+-- +1 Samurai Adventure | Rebirth, Anti-AFK, Open 3, Auto Respawn, Auto Rush and Auto Skill | v1.16.0
 -- Game: https://www.roblox.com/games/120076752101491
 -- Build the standalone module with tools/release.py to include the shared factory.
 -- The hub passes its own instance. Telegram delivery requires explicit opt-in.
 --
 -- HOW TO USE
--- Run through Roblox Hub v2.13.1 for all shared controls. Only Anti-AFK
+-- Run through Roblox Hub v2.14.0 for all shared controls. Only Anti-AFK
 -- starts ON when VirtualUser is available. Recording requires opt-in.
 -- The embedded hub offers guided setup and compacts its board while the user
 -- touches the real game icon. Natural learning and explicit manual selection
@@ -1015,8 +1015,8 @@ HUB_MODULES["one-plus-samurai-adventure"] = function(HUB_TOOLS)
 -- exact Open 3 button inside an egg popup and attempts at least 1.5 seconds apart.
 -- Auto Skill uses the visible Technique control when its cooldown expires.
 -- Auto Relocate remembers Auto Fight before walking back to its anchor.
--- Auto Farm watches Auto Fight ON for 60s without map progress. Only a new
--- World Boss invitation can start recovery. An unreadable step times out.
+-- Auto Respawn watches for 60s without progress during Auto Fight.
+-- Request one character reset, then verify the chosen Auto Fight state.
 -- The native panel keeps the existing AFK/Rebirth/manual-picker controls; the
 -- shared hub exposes recording, Open 3 and JSON event-report controls as well.
 -- Collapse keeps recording/automation states. Stop All disables every feature,
@@ -1083,7 +1083,7 @@ local S = {
     OpenInput = nil, OpenNext = "Activated", OpenFailures = 0,
     Learning = false, LearnConnections = {}, LearnEpoch = 0,
     Pick = nil, PickGesture = nil,
-    Epoch = 0, Version = "1.15.1", Embedded = false,
+    Epoch = 0, Version = "1.16.0", Embedded = false,
     ObserverEpoch = 0, ObserverState = "disabled", ObserverReason = "Passive recording is OFF.",
     Observation = nil,
     LearnedProfile = rememberedProfile, ObserverCallbacks = setmetatable({}, {__mode = "k"}),
@@ -1094,14 +1094,15 @@ local S = {
     EggStatus = "OFF",
     AutoRush = false, RushEpoch = 0, AutoSkill = false, SkillEpoch = 0,
     Skill = {status="off", attempts=0},
-    AutoFarm = false, FarmEpoch = 0, FarmState = "off", FarmReason = "disabled", FarmRecoveries = 0,
+    AutoRespawn = false, RespawnBusy = false, RespawnFight = "on", RespawnAttempts = 0,
+    RespawnState = "off", RespawnReason = "disabled", RespawnRecoveries = 0,
 }
 env[KEY] = S
-local Farm, Recovery, Actions = {}, {}, {}
+local Respawn, Recovery, Actions = {}, {}, {}
 local tools = HUB_TOOLS or createHubTools(player, playerGui, env, {moduleVersion=S.Version})
 function tools.RelocatePause()
     if Actions.onResults then return "Kết quả" end
-    if S.FarmBusy then return "World Boss" end
+    if S.RespawnBusy then return "Auto Respawn" end
     if tools.InputPauseUntil and os.clock() < tools.InputPauseUntil then return "Rebirth" end
 end
 tools.HandlesInput = true -- Samurai correlates the gesture with its Rebirth popup.
@@ -1171,10 +1172,9 @@ S.ExportLogs = function()
                 .. " | selecting=" .. tostring(S.Learning),
             tools.AfkLog(),
             "Auto Rush=" .. tostring(S.AutoRush) .. " | " .. (Actions.rushSummary and Actions.rushSummary() or ""),
-            "Auto Farm=" .. S.FarmState .. " | reason=" .. S.FarmReason .. " | recoveries=" .. S.FarmRecoveries
-                .. " | map=" .. safeText(S.FarmMap or "-") .. " | Auto Fight=" .. (S.FarmAuto or "-"),
+            "Auto Respawn=" .. S.RespawnState .. " | reason=" .. S.RespawnReason .. " | recoveries=" .. S.RespawnRecoveries
+                .. " | map=" .. safeText(S.RespawnMap or "-") .. " | Auto Fight=" .. (S.RespawnAuto or "-"),
             "Auto Skill=" .. S.Skill.status .. " | attempts=" .. S.Skill.attempts,
-            "Last boss invite=" .. (S.FarmLastInvite and renderDetails(S.FarmLastInvite) or "none"),
             "Observer=" .. S.ObserverState .. " | recording=" .. tostring(tools.RecordEvents) .. " | pending=" .. tostring(S.Observation ~= nil),
             "Observer reason: " .. safeText(S.ObserverReason),
             "Onboarding: " .. (S.Guidance and safeText(S.Guidance.Step or "starting") or "inactive"),
@@ -1243,7 +1243,7 @@ S.Stop = function(reason)
     if Actions.setRush then Actions.setRush(false) end
     if Actions.setSkill then Actions.setSkill(false) end
     if tools.RelocateCancel then tools.RelocateCancel() end
-    if Farm.set then Farm.set(false) end
+    if Respawn.set then Respawn.set(false) end
     S.ObserverState = "stopped"
     S.EggEpoch = S.EggEpoch + 1
     logEvent("session.stop", {reason = type(reason) == "string" and reason or "stop"})
@@ -1293,7 +1293,7 @@ S.Collapsed = false
 make("UICorner", panel, {CornerRadius = UDim.new(0, 10)})
 local title = make("TextLabel", panel, {
     Size = UDim2.new(1, -44, 0, 32), Position = UDim2.fromOffset(8, 0),
-    Text = "SAMURAI v1.15.1 | Auto Rebirth", Active = true,
+    Text = "SAMURAI v1.16.0 | Auto Rebirth", Active = true,
     BackgroundTransparency = 1, TextColor3 = Color3.new(1, 1, 1),
     Font = Enum.Font.GothamBold, TextSize = 13,
     TextXAlignment = Enum.TextXAlignment.Left,
@@ -1359,7 +1359,7 @@ local function refresh()
     openEventButton.Text = "Mo: " .. S.OpenMode
     learnButton.Text = S.Learning and "Huy chon" or "Chon nut mo"
     pickerLayer.Visible = S.Learning and (S.Embedded or not S.Collapsed)
-    title.Text = S.Collapsed and "SAMURAI v1.15.1" or "SAMURAI v1.15.1 | Auto Rebirth"
+    title.Text = S.Collapsed and "SAMURAI v1.16.0" or "SAMURAI v1.16.0 | Auto Rebirth"
     collapseButton.Text = S.Collapsed and "+" or "-"
     saveButton.BackgroundColor3 = S.Learning and S.Pick
         and Color3.fromRGB(45, 110, 77) or Color3.fromRGB(55, 66, 85)
@@ -1903,13 +1903,11 @@ end
 local function press(buttonObject, mode, input, preferred, epoch, target, guard, onDispatch)
     if not enabledButton(buttonObject) then return false, "Nut dang an hoac chua san sang." end
     target = target or "unknown"
-    local farmAction = target:sub(1, 5) == "farm-"
     local function permitted()
         if not S.Running or S.Learning or S.Observation then return false end
         if S.Guidance and not S.Guidance.Enabled then return false end
         if guard then return guard() end
-        if farmAction then return S.AutoFarm and S.FarmEpoch == epoch and S.FarmBusy end
-        if S.FarmBusy then return false end
+        if S.RespawnBusy then return false end
         if target == "egg-open-three" then return S.AutoOpenThree and S.EggEpoch == epoch end
         return S.AutoRebirth and S.Epoch == epoch
     end
@@ -1954,21 +1952,12 @@ local function press(buttonObject, mode, input, preferred, epoch, target, guard,
                     logEvent("button.aborted", {id = dispatchId, target = target, event = name, beforeHandler = index})
                     return false, "Da dung/thay doi che do."
                 end
-                -- FarmBusy already excludes competing features. A game handler
-                -- can remain suspended until the player leaves the arena.
-                if farmAction then
-                    if tools.RecordEvents and S.FarmLastInvite then
-                        S.FarmLastInvite[target:sub(6) .. "Event"] = name
-                    end
-                elseif not guard then
-                    S.DispatchDepth = S.DispatchDepth + 1
-                end
+                if not guard then S.DispatchDepth = S.DispatchDepth + 1 end
                 local called, err = pcall(handler.Function, table.unpack(args))
-                if not farmAction and not guard then S.DispatchDepth = math.max(0, S.DispatchDepth - 1) end
-                if farmAction and epoch ~= S.FarmEpoch then return false, "Farm step ended." end
+                if not guard then S.DispatchDepth = math.max(0, S.DispatchDepth - 1) end
                 -- Only a Rebirth dispatch might produce a late Rebirth popup.
                 -- A 3s guard renewed by every 1.5s egg would block all learning.
-                if not guard and not farmAction and target ~= "egg-open-three" then S.DispatchUntil = os.clock() + CONFIG.OpenWait end
+                if not guard and target ~= "egg-open-three" then S.DispatchUntil = os.clock() + CONFIG.OpenWait end
                 if not called then
                     S.LastError = safeText(err)
                     logEvent("callback.error", {
@@ -2445,7 +2434,7 @@ connect(UIS.InputBegan, function(input)
         Recovery.observeTouch(input, Recovery.pending)
         return
     end
-    if S.FarmBusy or S.RebirthBusy or S.DispatchDepth > 0 or os.clock() < S.DispatchUntil then return end
+    if S.RespawnBusy or S.RebirthBusy or S.DispatchDepth > 0 or os.clock() < S.DispatchUntil then return end
     local buttonObject, reason, metadata, path = passiveCandidate(input)
     if not buttonObject then
         -- Excluded UI is not recorded: no chat text, native/hub actions or account input.
@@ -2549,15 +2538,15 @@ connect(UIS.InputEnded, function(input)
     if observation and sameGesture(input, observation) then observation.Released = true end
 end)
 -- The common recorder owns the buffer, opt-in state and JSON envelope.
--- Only the game knows what counts as a Rebirth or a farm transition.
+-- Only the game knows what counts as a Rebirth or a respawn.
 tools.ReportData = function()
     return {
         observerState = S.ObserverState, observerReason = S.ObserverReason,
         autoRush = S.AutoRush, rush = Actions.rushReport(),
         autoSkill = S.AutoSkill, skill = serializable(S.Skill), relocateFight = S.RelocateFight,
         autoRebirth = S.AutoRebirth, autoOpenThree = S.AutoOpenThree, pending = S.Observation ~= nil,
-        autoFarm = S.AutoFarm, farmState = S.FarmState, farmReason = S.FarmReason,
-        farmRecoveries = S.FarmRecoveries, farm = Farm.report(),
+        autoRespawn = S.AutoRespawn, respawnState = S.RespawnState, respawnReason = S.RespawnReason,
+        respawnRecoveries = S.RespawnRecoveries, respawn = Respawn.report(),
         lastCurrentLevel = S.LastLevel and S.LastLevel.Current, lastRequiredLevel = S.LastLevel and S.LastLevel.Required,
         rebirthAttempts = S.Attempts, openThreeAttempts = S.EggAttempts, lastPopup = S.LastPopup,
         rebirthFight = S.RebirthFight, rebirthPace = S.RebirthPace, rebirthAttempt = S.RebirthAttempt,
@@ -2592,7 +2581,7 @@ tools.OnClear = function()
     S.Skill.attempts, S.RelocateFight = 0, nil
     S.RebirthAttempt, S.RebirthGate = nil, nil
     S.CancelObservation("event-log-cleared")
-    S.Logs, logDedup, S.FarmLastInvite, S.RebirthFight = {}, {}, nil, nil
+    S.Logs, logDedup, S.RebirthFight = {}, {}, nil
     env.__SAMURAI_LAST_EVENT_REPORT, env.__SAMURAI_LAST_LOG = nil, nil
     S.ObserverState = tools.RecordEvents and (S.LearnedProfile and "learned" or "waiting") or "disabled"
     S.ObserverReason = "Local event history cleared. Saved profile kept."
@@ -2615,7 +2604,7 @@ end
 
 local function rebirthActive(epoch)
     return S.Running and S.AutoRebirth and S.Epoch == epoch and not S.Learning
-        and not S.Observation and not S.FarmBusy and not (S.Guidance and not S.Guidance.Enabled)
+        and not S.Observation and not S.RespawnBusy and not (S.Guidance and not S.Guidance.Enabled)
 end
 
 -- Scope the badge to the canonical icon, or to the resolved opener in
@@ -2701,7 +2690,7 @@ local function watchReset(epoch, cycle)
             -- game replacing its Auto Fight control. A close alone is not a reset.
             local scope = cycle.record.Scope
             if scope == resolvePath(POPUP_CONTENT) and not scope.Visible and not popupPending(nil) then
-                local state, replacement = Farm.readFight()
+                local state, replacement = Respawn.readFight()
                 if state and replacement and replacement ~= cycle.fightButton and enabledButton(replacement) then
                     hit = {beforePercent = 100, afterPercent = 100, source = "popup-closed-fight-rebuilt",
                         observedAt = os.clock() - S.LogStarted}
@@ -2786,7 +2775,7 @@ local function afterRebirth(epoch, pending)
         end
         -- Replacing the HUD or interrupting the cycle invalidates a prior sample.
         if pending.sampleAt and now + 1e-6 >= pending.sampleAt then
-            local state, button = Farm.readFight()
+            local state, button = Respawn.readFight()
             if not state or state ~= pending.lastState or button ~= pending.lastButton or epoch ~= pending.epoch then
                 pending.stableAt, pending.lastState, pending.lastButton, pending.epoch = now, state, button, epoch
             end
@@ -3313,7 +3302,7 @@ do
             or Recovery.opening or popupPending(nil) then return "rebirth" end
         if tools.Held or tools.AfkBusy or now < (tools.InputPauseUntil or 0)
             or tools.AfkReleasedAt and now - tools.AfkReleasedAt < CONFIG.InputSettle
-            or Recovery.down or S.FarmBusy or S.Learning or S.Observation
+            or Recovery.down or S.RespawnBusy or S.Learning or S.Observation
             or S.Guidance and not S.Guidance.Enabled or S.DispatchDepth > 0 or dragInput then
             return "busy"
         end
@@ -3646,7 +3635,7 @@ function Recovery.recheck(epoch, cycle, now)
     end
     -- An Auto Fight transition alone neither confirms Rebirth nor cancels
     -- the loop. Require two stable samples and keep the pre-popup state.
-    local fight, fightButton = Farm.readFight()
+    local fight, fightButton = Respawn.readFight()
     if not check.readyAt or check.fight ~= fight or check.fightButton ~= fightButton then
         check.fight, check.fightButton = fight, fightButton
         check.readyAt = math.max(check.retryAt, now + CONFIG.RetryValidation)
@@ -3705,7 +3694,7 @@ local function tickRebirth(epoch)
         or os.clock() > pending.expires or not opened) then
         S.OpenSnapshot, pending = nil, nil
     end
-    local before = pending and pending.before or Actions.fightBeforeMove or Farm.readFight()
+    local before = pending and pending.before or Actions.fightBeforeMove or Respawn.readFight()
     Recovery.opening = true
     local r = ensureOpen(epoch, {epoch = epoch, key = key, before = before, badge = badge, label = label})
     Recovery.opening = nil
@@ -3739,7 +3728,7 @@ local function tickRebirth(epoch)
     local current, required = logLevel(r)
     gate.current, gate.required = current, required
     S.OpenSnapshot = nil
-    local fight, fightButton = Farm.readFight()
+    local fight, fightButton = Respawn.readFight()
     local cycle = {before = before or fight, fightButton = fightButton, label = liveLabel}
     if not Recovery.submit(epoch, cycle, r, button, current, required, gate.reason, path) then return end
     return afterRebirth(epoch, cycle)
@@ -3840,27 +3829,15 @@ local function tickEgg()
     end
 end
 
--- Auto Farm is a recovery loop for the game's own Auto Fight. Check the
--- displayed map or a large movement alongside the actual controls.
--- A timer or a callback return cannot confirm a map change.
+-- The stall timer runs only while the game's own Auto Fight is ON.
+-- Rebirth and Relocate also use the same read-only HUD checks.
 do
-    local STALL, TIMEOUT, JOIN_TIMEOUT, POLL = 60, 12, 30, 0.5
-    local HOME_RADIUS, TELEPORT, FIGHT_SPAN = 80, 120, 180
-    local INVITE_WINDOW, EARLY = 5, 3
+    local STALL, FIGHT_SPAN, POLL = 60, 180, 0.5
+    local RESPAWN_TIMEOUT, FIGHT_TIMEOUT, HUD_SETTLE = 15, 12, 1
     local session = {}
-    local actions = {
-        join = "join", accept = "join", joinboss = "join", joinworldboss = "join",
-        joinbossfight = "join", joinnow = "join", enter = "join", fight = "join",
-        yes = "join", teleport = "join",
-        leave = "leave", leaveboss = "leave", leaveworldboss = "leave",
-        leavebossfight = "leave", exit = "leave", leavearena = "leave",
-        autofight = "auto", autofighton = "auto", autofightoff = "auto",
-    }
+    local actions = {autofight=true, autofighton=true, autofightoff=true}
     local function key(text)
         return (clean(text):gsub("[%s_%-:!%.]", ""))
-    end
-    local function bossName(name)
-        return name:find("worldboss", 1, true) or name:find("bossfight", 1, true)
     end
     local function risky(text)
         for _, word in ipairs({"skip","r$","robux","purchase","buy","premium","gamepass","shop","store",
@@ -3875,81 +3852,6 @@ do
         local pos, size = button.AbsolutePosition, button.AbsoluteSize
         local x, y = pos.X + size.X / 2, pos.Y + size.Y / 2
         return size.X > 0 and size.Y > 0 and x >= 0 and y >= 0 and x < viewport.X and y < viewport.Y
-    end
-
-    -- Leave sits in the top bar. Its reported center can be above the
-    -- inset origin even while the button is visible on the physical screen.
-    -- Confine this adjustment to the recorded boss HUD hit area.
-    local function arenaLayout(button)
-        if onScreen(button) then return "viewport" end
-        local pos, size = button.AbsolutePosition, button.AbsoluteSize
-        local x, y = pos.X + size.X / 2, pos.Y + size.Y / 2
-        local viewport = workspace.CurrentCamera.ViewportSize
-        if size.X <= 0 or size.Y <= 0 or x < 0 or x >= viewport.X or y >= 0 then return end
-        local ok, inset = pcall(function() return game:GetService("GuiService"):GetGuiInset().Y end)
-        if ok and type(inset) == "number" and y + math.min(inset, 128) >= 0 then return "top-inset" end
-        if pos.Y + size.Y > 0 then return "top-edge" end
-    end
-
-    -- A Boss Fight banner can have separate branches for its heading, timer
-    -- and Join control. Match the compact panel, never the entire HUD.
-    local function markHeading(scopes, title, text)
-        if text:find("next",1,true) or text:find("countdown",1,true)
-            or text:find("here",1,true) or text:find("%%") or risky(text) or sensitiveUI(title) then return end
-        local prompt = text:find("join",1,true) or text:find("invite",1,true)
-            or text:find("spawned",1,true) or text:find("started",1,true)
-        -- Within a live banner the title may end with a short countdown.
-        -- "Next Boss fight in: 1:40" and globally visible health bars are not invitations.
-        local short = text:match("^bossfightin(%d+)s?$") or text:match("^worldbossin(%d+)s?$")
-        if (text:find("bossin%d") or text:find("fightin%d")) and not (short and tonumber(short) <= 10) then return end
-        if not onScreen(title) then return end
-        local node = title.Parent
-        for depth = 1, 5 do
-            if not node or node == playerGui or node:IsA("ScreenGui") or risky(key(node.Name)) then break end
-            if node:IsA("GuiObject") then
-                local direct = depth == 1 or depth == 2 and (key(title.Parent.Name) == "header" or key(title.Parent.Name) == "title")
-                local viewport = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize
-                local compact = viewport and node.AbsoluteSize.Y <= math.max(150, viewport.Y * .38)
-                    and node.AbsoluteSize.Y > 0 and node.AbsoluteSize.X > 0
-                if direct or compact then
-                    local scope = scopes[node] or {}
-                    scopes[node] = scope
-                    scope.title = title
-                    scope.direct = scope.direct or direct
-                    scope.prompt = scope.prompt or prompt
-                    scope.banner = scope.banner or compact
-                end
-            end
-            node = node.Parent
-        end
-        return true
-    end
-
-    local function inScope(button, kind, scopes, label)
-        local node = button.Parent
-        local boss, invite, nearby, heading = false, false, true
-        local strict = label:sub(1,4) == "join" or label:sub(1,5) == "leave"
-        for depth = 1, 32 do
-            if not node or node == playerGui then break end
-            local name = key(node.Name)
-            if risky(name) then return false end
-            if kind ~= "auto" then
-                local prompt = name:find("invite",1,true) or name:find("invitation",1,true)
-                    or name:find("notification",1,true) or name:find("prompt",1,true)
-                    or name:find("popup",1,true)
-                if bossName(name) or prompt and name:find("boss",1,true) then boss = true end
-                if prompt then invite = true end
-                local scope = scopes[node]
-                if scope and (nearby and scope.direct or strict and depth <= 5 and scope.banner) then
-                    boss, heading = true, heading or scope.title
-                    if scope.prompt or strict then invite = true end
-                end
-                nearby = nearby and (name == "buttons" or name == "actions" or name == "footer"
-                    or name == "buttonrow" or name == "controls")
-            end
-            node = node.Parent
-        end
-        return kind == "auto" or boss and (kind == "leave" or invite), heading
     end
 
     local function hitArea(node)
@@ -3975,23 +3877,21 @@ do
 
     -- A visible label and its empty Reach overlay form one control in Samurai.
     -- Only inspect the owner and its own labels, never a neighbouring Buy button.
-    local function readControl(owner, scopes, view, binding)
-        local action, state, stateLabel, reach, invalid, caption
-        local expected = binding and binding.kind
-        local arena = binding and binding.source == "arena"
-        local ambiguous
+    local function readControl(owner, view, compact)
+        if sensitiveUI(owner) then return end
+        local ancestor = owner
+        while ancestor and ancestor ~= playerGui do
+            if risky(key(ancestor.Name)) then return end
+            ancestor = ancestor.Parent
+        end
+        local state, stateLabel, reach, invalid
         local function examine(node)
             local name = key(node.Name)
             local text = isText(node) and key(node.Text) or ""
             if risky(name) or risky(text) or text:match("^%d[%d,]*[kmbt]?$")
                 or text:find("$",1,true) or name:find("currency",1,true) or name:find("coin",1,true)
                 or node:IsA("TextBox") then invalid = true end
-            local label = actions[text]
-            if name == "autofight" or name == "autofightbutton" then label = "auto" end
-            if label then
-                if action and action ~= label then invalid = true end
-                action, caption = label, text
-            end
+            if text == "join" or text == "leave" or text == "accept" then invalid = true end
             local value = (text == "on" or text == "autofighton") and "on"
                 or (text == "off" or text == "autofightoff") and "off"
             if value then
@@ -3999,61 +3899,25 @@ do
                 state, stateLabel = value, node
             end
         end
-        local guard = binding and binding.guard or owner
-        examine(guard)
-        for _, node in ipairs(guard:GetDescendants()) do
-            if node:IsA("GuiButton") and visible(node) and node ~= owner then
-                if hitArea(node) then
-                    if reach then ambiguous = true else reach = node end
-                elseif not arena or enabledButton(node) then
-                    ambiguous = true
+        examine(owner)
+        for _, node in ipairs(owner:GetDescendants()) do
+            if node:IsA("GuiObject") and visible(node) then
+                if node:IsA("GuiButton") then
+                    if hitArea(node) and not reach then reach = node else invalid = true end
                 end
+                examine(node)
             end
-            if node:IsA("GuiObject") and visible(node) then examine(node) end
         end
-        if ambiguous then invalid = true end
-        if binding then
-            -- The two manually recorded Reach buttons can be completely blank.
-            -- The HUD shortcut was only observed by its exact Join label.
-            if action and action ~= expected then invalid = true end
-            if binding.source == "live" then
-                local label = binding.label
-                if not label or not isText(label) or key(label.Text) ~= "join" then invalid = true end
-            end
-            if binding.source ~= "live" and (not reach or reach.Name ~= "Reach") then invalid = true end
-            if reach and reach.Parent ~= owner then invalid = true end
-            action = expected
-        end
-        if not action or sensitiveUI(owner) then return end
-        local accepted, heading
-        if binding then accepted = true else accepted, heading = inScope(owner, action, scopes, caption) end
         local target = reach or owner
-        if arena then
-            local field = view.leave
-            if ambiguous then field.check = "ambiguous"; return end
-            if not reach then field.check = "missing-reach"; return end
-            field.layout = arenaLayout(target)
-            if not field.layout then field.check = "offscreen"; return end
-            field.check = invalid and "unsafe" or not enabledButton(target) and "disabled" or "ready"
-        elseif not target:IsA("GuiButton") or not onScreen(target) then
-            return
-        end
-        if action == "join" and caption and caption:sub(1,4) == "join" then view.joinHint = target end
-        if not accepted then return end
-        local valid = not invalid and enabledButton(target) and (binding or not owner:IsA("GuiButton") or enabledButton(owner))
-        local field = view[action]
+        if not target:IsA("GuiButton") or not onScreen(target) then return end
+        local field = view.auto
         field.count = field.count + 1
-        if field.count == 1 then field.target, field.heading = target, heading end
-        if field.count == 1 and not invalid then
-            field.candidate, field.state, field.stateLabel = target, state, stateLabel
-            if valid then
-                field.button = target
-                if reach and owner:IsA("GuiButton") and (not binding or binding.source == "live") and enabledButton(owner) then
-                    field.wrapper = owner
-                end
-            end
-        else
-            field.button, field.state, field.candidate, field.wrapper = nil, nil, nil, nil
+        if compact and (not reach or reach.Name ~= "Reach" or reach.Parent ~= owner) then return end
+        if invalid or field.count > 1 then return end
+        field.state, field.stateLabel = state, stateLabel
+        if enabledButton(target) and (compact or not owner:IsA("GuiButton") or enabledButton(owner)) then
+            field.button = target
+            if not compact and reach and owner:IsA("GuiButton") then field.wrapper = owner end
         end
     end
 
@@ -4081,53 +3945,6 @@ do
         end
         view.map, view.source, view.priority = name, source, priority
     end
-    -- Names come from the manual touch trace. Resolve from PlayerGui each
-    -- time since AutoClick swaps controls when the game turns Auto Fight off.
-    -- Never choose between duplicate live paths or use the nearby friend invite.
-    local function samuraiControls(view)
-        local function branch(root, ...)
-            local node = root
-            for i = 1, select("#", ...) do
-                local name = select(i, ...)
-                if not node or not node:FindFirstChild(name) then return nil end
-                local match
-                for _, child in ipairs(node:GetChildren()) do
-                    if child.Name == name and visible(child) then
-                        if match then view.duplicate = true; return nil end
-                        match = child
-                    end
-                end
-                node = match
-            end
-            return node
-        end
-        -- Resolve the arena independently. Duplicate invitation panels can
-        -- overlap while the game is switching from the event to the fight.
-        local leave = branch(playerGui, "SamuraiGlobalBossHud", "Group", "Leave")
-        local duplicateArena = view.duplicate
-        local hud = branch(playerGui, "SamuraiHud")
-        local alert = branch(playerGui, "SamuraiBossAlert", "Root", "BossCard", "Join")
-        local live = branch(hud, "Boss", "EventLive", "Join")
-        local function bind(kind, source, owner, guard)
-            local field = {count=0, source=source}
-            view[kind] = field
-            if owner then
-                local label = source == "live" and branch(owner, "Label")
-                readControl(owner, {}, view, {kind=kind, source=source, guard=guard, label=label})
-            end
-        end
-        -- Both may be visible together. A paid or ambiguous alert must never
-        -- be bypassed by dispatching a second control for the same event.
-        if alert then
-            bind("join", "alert", branch(alert, "Button"), alert)
-        elseif live then
-            bind("join", "live", branch(live, "Button"), live)
-        end
-        if leave then bind("leave", "arena", leave, leave) end
-        if duplicateArena then view.leave.check = "ambiguous" end
-        view.arenaVisible = duplicateArena or leave ~= nil and view.leave.check ~= "offscreen"
-        return branch(hud, "AutoClick"), hud
-    end
     local function readMapAttributes(view, character)
         if not view.map then
             for _, container in ipairs({player, character}) do
@@ -4138,12 +3955,12 @@ do
             end
         end
     end
-    local function scan(diagnostics)
-        local view = {auto={count=0}, join={count=0}, leave={count=0}, hints={}}
+    local function scan()
+        local view = {auto={count=0}}
         local character = player.Character
         local root = character and character:FindFirstChild("HumanoidRootPart")
         view.position, view.character = root and root.Position, character
-        local owners, scopes = {}, {}
+        local owners = {}
         local function inspect(node)
             if ownedNode(node) or node:IsA("TextBox") or (node:IsA("ScreenGui") and not node.Enabled)
                 or (node:IsA("GuiObject") and not node.Visible) then return end
@@ -4152,41 +3969,31 @@ do
                 local value = isText(node) and key(node.Text) or ""
                 if actions[value] or name == "autofight" or name == "autofightbutton" then
                     local owner = controlOwner(node)
-                    if actions[value] == "join" and value:sub(1,4) == "join"
-                        and not sensitiveUI(node) and onScreen(node) then view.joinHint = node end
                     if owner then owners[owner] = true end
-                end
-                if diagnostics and #view.hints < 16 and (actions[value] or bossName(value) or bossName(name)
-                    or name:find("autofight",1,true) or name:find("bossinvite",1,true))
-                    and not sensitiveUI(node) then
-                    table.insert(view.hints, pathText(objectPath(node)))
                 end
                 if node:IsA("TextLabel") then
                     if (mapNames[name] or (name == "map" or name == "world" or name == "zone"
                         or name == "stage" or name == "area") and (value:find("%d+$") or value == "home"
                         or value == "lobby" or value == "worldboss")) and not nearestButton(node) and not sensitiveUI(node) then
                         readMap(view, node.Text, node)
-                    elseif bossName(value) and markHeading(scopes, node, value) then
-                        view.heading = node
                     end
                 end
             end
             for _, child in ipairs(node:GetChildren()) do inspect(child) end
         end
-        local nativeAuto, hud = samuraiControls(view)
-        if nativeAuto or view.arenaVisible then
-            -- The observed game has more than 1,500 visible buttons. Limit
-            -- regular polls to the relevant controls and map indicators.
-            if nativeAuto then inspect(nativeAuto) end
+        local hud, duplicate = oneChild(playerGui, "SamuraiHud")
+        local nativeAuto
+        if hud then nativeAuto, duplicate = oneChild(hud, "AutoClick") end
+        if duplicate then view.conflict = true; return view end
+        if nativeAuto then
+            if visible(nativeAuto) then
+                inspect(nativeAuto)
+                view.autoPanel = nativeAuto
+            end
             for _, node in ipairs(hud and hud:GetChildren() or {}) do
                 local name = key(node.Name)
                 if mapNames[name] or name == "map" or name == "world" or name == "stage" or name == "top" then
                     inspect(node)
-                end
-            end
-            if diagnostics then
-                for _, field in ipairs({view.join, view.leave}) do
-                    if field.target then table.insert(view.hints, pathText(objectPath(field.target))) end
                 end
             end
         else
@@ -4196,17 +4003,12 @@ do
             end
         end
         readMapAttributes(view, character)
-        for owner in pairs(owners) do
-            if not (hud and owner:IsDescendantOf(hud) and owner.Parent and owner.Parent.Name == "Join"
-                and view.join.source) then readControl(owner, scopes, view) end
-        end
-        view.autoPanel = nativeAuto
-        if view.duplicate then view.conflict = true end
+        for owner in pairs(owners) do readControl(owner, view) end
         return view
     end
     -- Read only known map labels or attributes for the movement loop.
     -- Do not walk the entire game UI on every frame.
-    function Farm.mapIdentity()
+    function Respawn.mapIdentity()
         local view = {}
         local hud = oneChild(playerGui, "SamuraiHud")
         local function labels(parent)
@@ -4234,57 +4036,6 @@ do
         if not a or not b then return 0 end
         return (a - b).Magnitude
     end
-    local function event(kind, data)
-        if kind == "attempt" and data.action == "join" then
-            tools.Telegram.Notify("Auto Farm · đã bấm Join World Boss.")
-        elseif kind == "attempt" and data.action == "leave" then
-            tools.Telegram.Notify("Auto Farm · đã bấm Leave.")
-        elseif kind == "recovered" then
-            tools.Telegram.Notify("Auto Farm · đã về Home, Auto Fight ON.")
-        elseif kind == "paused" then
-            tools.Telegram.Notify("Auto Farm · đã dừng (" .. data.reason .. ").")
-        end
-        if tools.RecordEvents then interaction("farm." .. kind, data) else logEvent("farm." .. kind, data) end
-    end
-    local function status(state, reason, detail)
-        if state ~= S.FarmState or reason ~= S.FarmReason then
-            logEvent("farm.state", {state = state, reason = reason})
-        end
-        S.FarmState, S.FarmReason, S.FarmDetail = state, reason, detail
-    end
-    local function rememberInvite(view, age, reason)
-        local button = view.join.target or view.joinHint
-        local heading = view.join.heading or view.heading
-        local snapshot = {path = button and pathText(objectPath(button)) or "unavailable",
-            headingPath = heading and pathText(objectPath(heading)) or nil,
-            autoOnPath = view.auto.target and pathText(objectPath(view.auto.target)) or nil,
-            source = view.join.source or "banner", auto = S.FarmAuto, map = S.FarmMap, ageSeconds = age, reason = reason,
-            joins = view.join.count, active = view.join.button ~= nil,
-            lastReset = session.resetReason, time = math.floor(os.clock() - S.LogStarted)}
-        if tools.RecordEvents then S.FarmLastInvite = snapshot end
-        event("invite", snapshot)
-    end
-    local function outcome(reason)
-        if tools.RecordEvents and S.FarmLastInvite then S.FarmLastInvite.reason = reason end
-    end
-    local function stop(reason)
-        if S.FarmBusy or session.pending then outcome(reason or "cancelled") end
-        S.AutoFarm, S.FarmBusy = false, false
-        S.FarmEpoch = S.FarmEpoch + 1
-        session = {}
-        if reason then
-            status("paused", reason, "Đã dừng · " .. reason .. ". Kiểm tra game rồi bật lại.")
-            event("paused", {reason = reason})
-        else
-            status("off", "disabled", nil)
-        end
-    end
-
-    local steps = {
-        join = {"joining", "Đang chờ vào World Boss"},
-        leave = {"leaving", "Đã bấm Leave · chờ về Home"},
-        auto = {"resuming", "Đã bật lại · chờ Auto Fight ON"},
-    }
     -- A transparent Reach may forward gestures to its wrapper. Prefer the
     -- overlay, falling back only when neither of its events has a listener.
     local function hasListeners(button)
@@ -4301,125 +4052,126 @@ do
         end
         return button
     end
-    -- Share the HUD checks, not Auto Farm's ON-only boss recovery policy.
-    -- Neither reading nor restoring the control requires Auto Farm enabled.
-    function Farm.readFight()
-        local view = scan()
-        if view.conflict or view.arenaVisible or view.map == "boss" or view.leave.count ~= 0 then return nil end
+    function Respawn.readFight(view)
+        view = view or scan()
+        if view.conflict or view.map == "boss" or Actions.matchContext() == "boss" then return nil end
         -- The compact HUD can omit the "Auto Fight" title. Require an
         -- explicit ON/OFF label on a unique AutoClick control with Reach.
         if view.autoPanel and view.auto.count == 0 then
             for _, owner in ipairs(view.autoPanel:GetChildren()) do
                 if visible(owner) and owner.Name:match("^AutoClick_") and owner:IsA("GuiObject") then
-                    readControl(owner, {}, view, {kind = "auto", source = "auto-click"})
+                    readControl(owner, view, true)
                 end
             end
         end
         if view.auto.count ~= 1 or not view.auto.state then return nil end
         return view.auto.state, controlButton(view.auto), view.auto.stateLabel
     end
-    local function send(action, control, now)
-        -- Retire any handler still yielding from the previous step. Its
-        -- eventual return cannot run a sibling handler or stop a newer step.
-        S.FarmEpoch = S.FarmEpoch + 1
-        local epoch = S.FarmEpoch
-        local button = controlButton(control)
-        if action == "join" then
-            session.joinSource, session.joinTime = control.source, now
-            outcome("join-dispatched")
-            if tools.RecordEvents and S.FarmLastInvite then
-                S.FarmLastInvite.path = pathText(objectPath(button))
-                S.FarmLastInvite.dispatchAgeSeconds = math.floor(now - session.since)
-            end
-        elseif tools.RecordEvents and S.FarmLastInvite then
-            S.FarmLastInvite[action .. "Path"] = pathText(objectPath(button))
-        end
-        S.FarmBusy = true
-        local timeout = action == "join" and control.source and JOIN_TIMEOUT or TIMEOUT
-        session.action, session.deadline, session.stable = action, now + timeout, nil
-        status(steps[action][1], action, steps[action][2])
-        event("attempt", {action = action, button = pathText(objectPath(button))})
-        -- A game callback may yield. Keep the watchdog independent and
-        -- invalidate the rest of that dispatch if the deadline passes.
-        task.spawn(function()
-            if epoch ~= S.FarmEpoch then return end
-            local ok, sent, detail = pcall(press, button, "Auto", S.LastInput, nil, epoch, "farm-" .. action)
-            if epoch ~= S.FarmEpoch then return end
-            if not ok or not sent then
-                S.LastError = safeText(ok and detail or sent)
-                stop(action .. "-blocked")
-            end
-        end)
+
+    local function event(kind, data)
+        if tools.RecordEvents then interaction("respawn." .. kind, data) else logEvent("respawn." .. kind, data) end
     end
-    local function finish()
-        S.FarmEpoch = S.FarmEpoch + 1
-        outcome("recovered")
-        S.FarmRecoveries = S.FarmRecoveries + 1
-        S.FarmBusy = false
-        event("recovered", {recoveries=S.FarmRecoveries, auto="on", evidence=session.evidence})
-        -- The same EventLive shortcut can remain open after returning to Home.
-        -- Consume its edge without replacing the report of this recovery.
-        session = {home=session.home, invited=true, hadHint=true, hadAlert=true}
-        status("watching", "recovered", "Đã về Home · Auto Fight ON")
-    end
-    local function trackLeave(field, now, busy)
-        local check = field.check or "absent"
-        if check == "ready" and busy then check = "busy" end
-        if check == session.leaveCheck then return end
-        session.leaveCheck = check
-        local delay = math.floor((now - session.joinTime) * 10) / 10
-        if tools.RecordEvents and S.FarmLastInvite then
-            local last = S.FarmLastInvite
-            last.leaveCheck, last.leaveLayout = check, field.layout
-            if check == "ready" then last.leaveDelaySeconds = delay end
+    local function status(state, reason, detail, short)
+        if state ~= S.RespawnState or reason ~= S.RespawnReason then
+            logEvent("respawn.state", {state=state, reason=reason})
         end
-        event("leave-check", {check=check, layout=field.layout, seconds=delay})
-        if check == "ready" then
-            status("joining", "leave-ready", "Đã vào World Boss · chờ nút Leave ổn định")
+        S.RespawnState, S.RespawnReason, S.RespawnDetail, S.RespawnShort = state, reason, detail, short
+    end
+    local function stop(reason)
+        S.AutoRespawn, S.RespawnBusy = false, false
+        session = {}
+        if reason then
+            status("paused", reason, "Đã dừng · " .. reason .. ". Kiểm tra game rồi bật lại.", "Đã tạm dừng")
+            event("paused", {reason=reason})
+            tools.Telegram.Notify("Auto Respawn · đã dừng (" .. reason .. ").")
         else
-            status("joining", "join", "Đã bấm Join · chờ nút Leave")
+            status("off", "disabled")
         end
     end
-    local function recover(view, now, busy)
-        if now >= session.deadline then stop(session.action .. "-timeout"); return end
-        if session.action == "join" then
-            if session.joinSource then trackLeave(view.leave, now, busy) end
-            -- The exact Leave control was absent before Join. Its appearance
-            -- is stronger than guessed travel distance, even when the HUD
-            -- continues to offer an EventLive Join throughout the fight.
-            local native = view.leave.source == "arena" and view.leave.check == "ready"
-            local arrived = native or view.map == "boss" or (not view.map
-                and distance(view.position, session.start) >= TELEPORT)
-            if busy or not arrived or not view.leave.button or not native and (view.conflict or view.join.count ~= 0) then
-                session.stable = nil
-                return
+    local function living(character)
+        if not character or player.Character ~= character or not character.Parent
+            or not character:FindFirstChild("HumanoidRootPart") then return end
+        local humanoid = character:FindFirstChildOfClass("Humanoid")
+        if humanoid and humanoid.Health > 0 then return humanoid end
+    end
+    local function busy()
+        return S.RebirthBusy or Recovery.pending or Recovery.opening or Recovery.down or popupPending(nil)
+            or S.DispatchDepth > 0 or S.Learning or S.Observation or (S.Guidance and not S.Guidance.Enabled)
+            or tools.Held or tools.AfkBusy or os.clock() < (tools.InputPauseUntil or 0)
+            or game:GetService("GuiService").MenuIsOpen or UIS:GetFocusedTextBox()
+            or (tools.AutoRelocate and tools.RelocateReport().phase == "returning")
+    end
+    local function request(character, now)
+        local humanoid = living(character)
+        if not humanoid or busy() then return end
+        -- Keep the old instance as evidence. A health change on that same
+        -- instance cannot acknowledge a new character.
+        session = {previous=character, deadline=now + RESPAWN_TIMEOUT}
+        S.RespawnBusy = true
+        S.Epoch, S.EggEpoch = S.Epoch + 1, S.EggEpoch + 1
+        tools.RelocateCancel()
+        S.RespawnAttempts = S.RespawnAttempts + 1
+        status("respawning", "reset", "Chờ nhân vật mới xuất hiện.", "Đang hồi sinh")
+        local ok, err = pcall(function() humanoid.Health = 0 end)
+        if not ok then S.LastError = safeText(err); stop("reset-blocked"); return end
+        event("request", {attempt=S.RespawnAttempts, fightAfter=S.RespawnFight, map=S.RespawnMap})
+        tools.Telegram.Notify("Auto Respawn · đã yêu cầu hồi sinh.")
+    end
+    local function restore(view, now, fight, button, label)
+        if now >= session.deadline then
+            stop(session.replacement and "fight-timeout" or "respawn-timeout")
+            return
+        end
+        if not session.replacement then
+            if view.character == session.previous or not living(view.character) then return end
+            session.replacement, session.readyAt = view.character, now + HUD_SETTLE
+            session.deadline = now + FIGHT_TIMEOUT
+            status("restoring", "fight", "Chờ Auto Fight " .. string.upper(S.RespawnFight), "Chờ Auto Fight")
+            event("character", {attempt=S.RespawnAttempts})
+            return
+        end
+        if not living(session.replacement) then stop("character-changed"); return end
+        -- The old HUD can survive CharacterAdded. Wait for a stable label
+        -- on two polls after the initial refresh before acting or counting.
+        if now < session.readyAt or not fight or busy() or Actions.matchContext() ~= "world" then
+            session.sample = nil
+            return
+        end
+        if fight ~= session.sample or label ~= session.label then
+            session.sample, session.label = fight, label
+            return
+        end
+        if fight == S.RespawnFight then
+            S.RespawnRecoveries = S.RespawnRecoveries + 1
+            S.RespawnBusy = false
+            session = {home=view.position}
+            status("waiting", "recovered", "Đã hồi sinh · Auto Fight " .. string.upper(fight), "Đã hồi sinh")
+            event("recovered", {recoveries=S.RespawnRecoveries, auto=fight})
+            tools.Telegram.Notify("Auto Respawn · đã hồi sinh, Auto Fight " .. string.upper(fight) .. ".")
+        elseif button and not session.sent then
+            local attempt = session
+            attempt.sent = true
+            -- A yielding handler must not block the watchdog or survive a
+            -- cancellation and then dispatch against a different character.
+            local function valid()
+                if session ~= attempt or not S.RespawnBusy or not living(attempt.replacement)
+                    or os.clock() >= attempt.deadline or busy() or Actions.matchContext() ~= "world" then return false end
+                -- press checks permission before dispatch and before each
+                -- handler. Only resolve the entire HUD for the handler.
+                if not attempt.dispatched then return enabledButton(button) and visible(label) end
+                local current, target, currentLabel = Respawn.readFight()
+                return current == fight and target == button and currentLabel == label
             end
-            if session.leaveTarget ~= view.leave.button then
-                session.leaveTarget, session.stable = view.leave.button, nil
-            end
-            session.stable = session.stable or now
-            if now - session.stable >= 1.5 then
-                session.arena, session.nativeArena = view.position, native
-                send("leave", view.leave, now)
-            end
-        elseif busy or view.conflict then
-            session.stable = nil
-        elseif session.action == "leave" then
-            local exited = session.nativeArena and not view.arenaVisible and view.map ~= "boss"
-                and view.autoPanel and view.auto.button and view.auto.button:IsDescendantOf(view.autoPanel)
-            local home = exited or view.map == "home" or (not view.map
-                and distance(view.position, session.arena) >= TELEPORT
-                and distance(view.position, session.start) >= TELEPORT)
-            if not home or view.arenaVisible or view.leave.count ~= 0 or not view.auto.state
-                or view.auto.state == "off" and not view.auto.button then session.stable = nil; return end
-            if session.auto ~= view.auto.state then session.stable = nil end
-            session.auto, session.stable = view.auto.state, session.stable or now
-            if now - session.stable < (exited and view.auto.state == "on" and 2 or 1) then return end
-            session.home = view.position
-            session.evidence = exited and "boss-hud" or view.map and "map" or "position"
-            if view.auto.state == "on" then finish() else send("auto", view.auto, now) end
-        elseif session.action == "auto" and view.auto.state == "on" and view.leave.count == 0 then
-            finish()
+            task.spawn(function()
+                if session ~= attempt then return end
+                local ok, sent, detail = pcall(press, button, "Auto", S.LastInput, nil, nil, "respawn-auto", valid,
+                    function()
+                        attempt.dispatched = true
+                        event("fight", {before=fight, target=S.RespawnFight})
+                    end)
+                if session ~= attempt then return end
+                if not ok or not sent then S.LastError = safeText(ok and detail or sent) end
+            end)
         end
     end
     -- When the HUD omits the map name, measure the area covered during
@@ -4437,127 +4189,66 @@ do
     end
     local function tick()
         local view, now = scan(), os.clock()
-        local busy = S.RebirthBusy or S.DispatchDepth > 0 or S.Learning or S.Observation or (S.Guidance and not S.Guidance.Enabled)
-        S.FarmMap = view.conflict and "ambiguous" or view.map or (view.position and "position" or "unknown")
-        S.FarmAuto = view.auto.state or "unknown"
-        if S.FarmBusy then recover(view, now, busy); return end
-        local alert = view.join.source == "alert" and view.join.count > 0
-        local fresh = view.join.count > 0 and (session.invited == false or alert and session.hadAlert == false)
-        -- An alert can slide offscreen before it is disabled. Its remaining
-        -- HUD shortcut is still part of the same event, even if the alert
-        -- was paid, ambiguous or never had an actionable Reach.
-        if view.join.source == "alert" then
-            session.sawAlert = true
-        elseif view.join.source == "live" then
-            if session.sawAlert then fresh = false end
-        else
-            session.sawAlert = false
+        local fight, button, label = Respawn.readFight(view)
+        S.RespawnMap = view.conflict and "ambiguous" or view.map or (view.position and "position" or "unknown")
+        S.RespawnAuto = fight or "unknown"
+        if S.RespawnBusy then restore(view, now, fight, button, label); return end
+
+        if session.home and (view.map and view.map ~= "home" or distance(view.position, session.home) > 80) then
+            session.home = nil
         end
-        session.hadAlert = alert
-        local existing = session.invited == nil and view.join.count > 0
-        session.invited = view.join.count > 0
-        local hint = view.joinHint or view.heading
-        local unmatched = not session.invited and hint and not session.hadHint
-        session.hadHint = hint ~= nil
-        local reset
-        if not session.last then reset = "start"
-        elseif now - session.last > 4 then reset = "clock-gap"
-        elseif session.character ~= view.character then reset = "respawn"
-        elseif session.map ~= view.map then reset = "map-change"
-        elseif not view.map and view.position and leftArea(view.position) then reset = "zone-change" end
-        session.last, session.character, session.map = now, view.character, view.map
-        if session.home and (distance(view.position, session.home) > HOME_RADIUS
-            or view.map and view.map ~= "home") then session.home = nil end
         local reason, detail
-        if view.auto.state == "off" then
-            reason, detail = "auto-off", "Chờ bạn bật Auto Fight trong game."
-        elseif not view.auto.state then
-            reason, detail = "auto-unknown", "Chưa đọc được Auto Fight · Copy event report"
-        elseif view.conflict or not (view.map or view.position) then
-            reason, detail = "map-unknown", "Chưa rõ map · Copy event report"
-        elseif view.map == "home" or view.map == "boss" or session.home or view.arenaVisible or view.leave.count > 0 then
-            reason, detail = "outside-farm", "Auto Fight ON · chờ vào map farm"
+        if not living(view.character) then
+            reason, detail = "character", "Chờ nhân vật"
+        elseif view.conflict or Actions.matchContext() ~= "world" or view.map == "boss" then
+            reason, detail = "context", "Chờ map thường"
+        elseif fight ~= "on" then
+            reason, detail = fight == "off" and "auto-off" or "auto-unknown", "Chờ Auto Fight ON"
+        elseif view.map == "home" or session.home then
+            reason, detail = "home", "Chờ rời Home"
         end
-        if reason or reset or not session.since then
-            if session.pending then outcome(reason or reset or "cancelled") end
-            session.since, session.pending, session.area = nil, nil, nil
-            session.resetReason = reason or reset or session.resetReason
-            if not reason then
-                session.since = now
-                if not view.map then leftArea(view.position) end
-            end
+        if reason then
+            session.since, session.area = nil, nil
+            status("waiting", reason, detail, detail)
+            return
         end
-        local age = session.since and math.floor(now - session.since) or 0
-        if fresh or existing or unmatched then
-            local cause = existing and "already-visible" or unmatched and "unmatched-banner"
-                or reason or view.join.count > 1 and "ambiguous-join"
-                or not view.join.candidate and "unsafe-join"
-                or age < STALL - EARLY and "still-tracking" or "pending"
-            rememberInvite(view, age, cause)
-            if fresh then session.pending = nil end
-            if fresh and cause == "pending" then
-                session.notBefore = now + (view.join.source == "live" and 1 or 0)
-                session.pending, session.untilTime = view.join.candidate, now + INVITE_WINDOW
-            end
+        if not session.since or now - session.last > 4 or session.character ~= view.character
+            or session.map ~= view.map or not view.map and leftArea(view.position) then
+            session.since, session.area = now, nil
+            if not view.map then leftArea(view.position) end
         end
-        if reason then status("waiting", reason, detail); return end
-        -- Never queue an old invitation. One that appeared just before 60s
-        -- is usable only while the very same free control remains on screen.
-        if session.pending and (session.pending ~= view.join.candidate or now >= session.untilTime) then
-            outcome(view.join.count == 0 and "invite-gone" or busy and "busy" or "join-unavailable")
-            session.pending = nil
-        end
+        session.last, session.character, session.map = now, view.character, view.map
+        local age = math.floor(now - session.since)
+        local count = age .. "/" .. STALL .. "s"
         if age < STALL then
-            status("watching", "tracking", (view.map and "Cùng map" or "Cùng khu vực") .. " · " .. age .. "/" .. STALL .. "s")
-        elseif session.pending and now >= session.notBefore and view.join.button and not busy then
-            session.pending = nil
-            session.start = view.position
-            S.Epoch, S.EggEpoch = S.Epoch + 1, S.EggEpoch + 1
-            send("join", view.join, now)
+            status("watching", "tracking", (view.map and "Cùng map" or "Cùng khu vực") .. " · " .. count, count)
+        elseif busy() then
+            status("waiting", "busy", "Chờ thao tác hiện tại hoàn tất.", "Chờ thao tác")
         else
-            status("waiting", "waiting-invite", "Đã kẹt " .. age .. "s · chờ lời mời World Boss mới")
+            request(view.character, now)
         end
     end
     local function poll()
-        local epoch = S.FarmEpoch
         local ok, err = pcall(tick)
-        if not ok and S.FarmEpoch == epoch then
+        if not ok and S.AutoRespawn then
             S.LastError = safeText(err)
-            stop("farm-error")
+            stop("respawn-error")
         end
     end
-    function Farm.set(value)
+    function Respawn.set(value)
         if not value then stop(); return end
-        if S.AutoFarm then return end
-        session = {}
-        S.AutoFarm, S.FarmEpoch = true, S.FarmEpoch + 1
-        poll() -- baseline: an invite already on screen must not be consumed
+        if S.AutoRespawn then return end
+        session, S.AutoRespawn = {}, true
+        poll()
     end
-    function Farm.report()
-        local data = {map = S.FarmMap, auto = S.FarmAuto, stallSeconds = STALL, timeout = TIMEOUT, joinTimeout = JOIN_TIMEOUT,
-            lastInvite = S.FarmLastInvite, lastReset = session.resetReason,
-            ageSeconds = session.since and math.floor(os.clock() - session.since) or 0}
-        if S.AutoFarm or S.FarmState == "paused" then
-            local ok, view = pcall(scan, true)
-            if ok then
-                data.visiblePaths = view.hints
-                data.leaveCheck = view.leave.check or "absent"
-                data.leaveLayout = view.leave.layout
-                for _, kind in ipairs({"join", "leave", "auto"}) do
-                    local button = view[kind].button
-                    data[kind .. "Count"] = view[kind].count
-                    if button then data[kind .. "Path"] = pathText(objectPath(button)) end
-                end
-                if view.source then
-                    data.mapSource = type(view.source) == "string" and view.source or pathText(objectPath(view.source))
-                end
-            end
-        end
-        return serializable(data)
+    function Respawn.report()
+        return {map=S.RespawnMap, auto=S.RespawnAuto, fightAfter=S.RespawnFight, attempts=S.RespawnAttempts,
+            stallSeconds=STALL, respawnTimeout=RESPAWN_TIMEOUT, fightTimeout=FIGHT_TIMEOUT,
+            ageSeconds=session.since and math.floor(os.clock() - session.since) or 0}
     end
     task.spawn(function()
         while S.Running do
-            if S.AutoFarm then poll() end
+            if S.AutoRespawn then poll() end
             task.wait(POLL)
         end
     end)
@@ -4576,12 +4267,17 @@ do
     function Actions.resultsVisible()
         return shown(playerGui, "SamuraiRaidResults", "Scene", "Body", "Panel", "Content")
     end
-    function tools.RelocateContext()
+    function Actions.matchContext()
         Actions.onResults = Actions.resultsVisible() ~= nil
         if Actions.onResults then return "results" end
         if shown(playerGui, "SamuraiRaidHud", "Block", "LeaveSlot", "RaidLeave") then return "round" end
         if shown(playerGui, "SamuraiGlobalBossHud", "Group", "Leave") then return "boss" end
-        return "world", Farm.mapIdentity()
+        return "world"
+    end
+    function tools.RelocateContext()
+        local scene = Actions.matchContext()
+        if scene ~= "world" then return scene end
+        return scene, Respawn.mapIdentity()
     end
 
     -- Movement can reset Auto Fight synchronously, or recreate its button
@@ -4597,8 +4293,8 @@ do
     end
     function tools.RelocateMoving()
         pending = nil
-        if not Actions.fightBeforeMove and not Recovery.pending and not S.FarmBusy then
-            Actions.fightBeforeMove = Farm.readFight()
+        if not Actions.fightBeforeMove and not Recovery.pending and not S.RespawnBusy then
+            Actions.fightBeforeMove = Respawn.readFight()
         end
     end
     local function live(request)
@@ -4609,13 +4305,13 @@ do
         while live(request) do
             task.wait(.1)
             if not live(request) then break end
-            if Recovery.pending or S.FarmBusy then
+            if Recovery.pending or S.RespawnBusy then
                 -- Rebirth has its own snapshot and confirmation loop.
                 finish("handed-off")
                 return
             end
             local now = os.clock()
-            local actual, button = Farm.readFight()
+            local actual, button = Respawn.readFight()
             if actual ~= request.last or button ~= request.button then
                 request.last, request.button, request.stableAt = actual, button, now
             end
@@ -4626,9 +4322,9 @@ do
                 end
             elseif actual and button and not request.sent and now >= request.stableAt + .15 then
                 local function valid()
-                    if not live(request) or S.FarmBusy or Recovery.pending or S.RebirthBusy
+                    if not live(request) or S.RespawnBusy or Recovery.pending or S.RebirthBusy
                         or tools.Held or Recovery.down or S.DispatchDepth > 0 or Actions.resultsVisible() then return false end
-                    local current, target = Farm.readFight()
+                    local current, target = Respawn.readFight()
                     return current == actual and target == button and enabledButton(button)
                 end
                 if valid() then
@@ -4662,7 +4358,7 @@ do
     local function readySkill()
         local character = player.Character
         local humanoid = character and character:FindFirstChildOfClass("Humanoid")
-        if not humanoid or humanoid.Health <= 0 or S.FarmBusy or S.RebirthBusy or Recovery.pending
+        if not humanoid or humanoid.Health <= 0 or S.RespawnBusy or S.RebirthBusy or Recovery.pending
             or tools.Held or Recovery.down or S.Learning or S.Observation or S.DispatchDepth > 0
             or (S.Guidance and not S.Guidance.Enabled) or S.RushUntil > os.clock()
             or game:GetService("GuiService").MenuIsOpen or UIS:GetFocusedTextBox()
@@ -4732,7 +4428,7 @@ end
 -- Shared hub adapter. Plain closure calls; native controls use this same API.
 local function featureAvailability(id)
     if not S.Running then return false, "Module has stopped. Reload it first." end
-    if (id == "auto-rebirth" or id == "auto-open-three" or id == "auto-farm" or id == "auto-skill") and type(getconnections) ~= "function" then
+    if (id == "auto-rebirth" or id == "auto-open-three" or id == "auto-respawn" or id == "auto-skill") and type(getconnections) ~= "function" then
         return false, "Executor does not provide getconnections."
     end
     if (id == "learn-opener" or id == "record-events" or id == "auto-rush") and type(playerGui.GetGuiObjectsAtPosition) ~= "function" then
@@ -4923,7 +4619,7 @@ local FEATURES = {
     {id = "auto-rebirth", label = "Auto Rebirth", description = "Tự bấm Rebirth miễn phí khi icon đạt 100%. Giữ trạng thái Auto Fight sau Rebirth.", group = "Automation", kind = "toggle", field = "AutoRebirth"},
     {id = "setup-rebirth", label = "Thiết lập Auto Rebirth", description = "Hướng dẫn từng bước; hub thu nhỏ để chạm icon, học nút mở rồi bật Auto Rebirth.", group = "Bắt đầu", kind = "action"},
     {id = "auto-open-three", label = "Auto Open 3", description = "Attempt only one exact enabled Open 3 control in a visible egg popup; at least 1.5 seconds apart.", group = "Automation", kind = "toggle", field = "AutoOpenThree"},
-    {id = "auto-farm", label = "Auto Farm", description = "Bật Auto Fight trong game. Kẹt 60s sẽ chờ lời mời World Boss để về Home.", group = "Automation", kind = "toggle", field = "AutoFarm"},
+    {id = "auto-respawn", label = "Auto Respawn", description = "Tự hồi sinh khi Auto Fight ON và kẹt ở cùng map 60s.", group = "Automation", kind = "toggle", field = "AutoRespawn"},
     {id = "auto-rush", label = "Auto Rush", description = "Chạm bong bóng x2/x3 khi xuất hiện.", group = "Automation", kind = "toggle", field = "AutoRush"},
     {id = "auto-skill", label = "Auto Skill", description = "Dùng kỹ năng khi nút đã hồi, kể cả khi Auto Fight tắt.", group = "Automation", kind = "toggle", field = "AutoSkill"},
     {id = "learn-opener", label = "Choose opener", description = "Select the game's menu icon without activating it.", group = "Phát triển", kind = "action"},
@@ -4941,7 +4637,15 @@ S.GetFeatures = function()
         for key, value in pairs(definition) do if key ~= "field" then feature[key] = value end end
         if definition.field then feature.enabled = S[definition.field] == true end
         feature.available, feature.reason = featureAvailability(definition.id)
-        if definition.id == "auto-farm" and S.FarmDetail then feature.description = S.FarmDetail end
+        if definition.id == "auto-respawn" then
+            local choice = string.upper(S.RespawnFight)
+            feature.description = S.RespawnDetail or feature.description
+            feature.shortDescription = S.RespawnShort or "Kẹt map 60s"
+            feature.configureWhileOff = true
+            feature.inlineActions = {{id="auto-respawn-fight", label="Sau hồi sinh · Auto Fight " .. choice,
+                shortLabel="Fight " .. choice, kind="action", scope="game", available=not S.RespawnBusy,
+                reason=S.RespawnBusy and "Đang hồi sinh." or ""}}
+        end
         if definition.id == "auto-rebirth" and S.AutoRebirth and S.RebirthGate then
             local gate = S.RebirthGate
             local issue = ({
@@ -4988,7 +4692,7 @@ S.SetFeature = function(id, value)
     if not S.Running then return false, "Module has stopped." end
     if tools.Owns(id) then return tools.SetFeature(id, value) end
     if type(value) ~= "boolean" then return false, "Feature value must be a boolean." end
-    if id ~= "auto-rebirth" and id ~= "auto-open-three" and id ~= "auto-farm" and id ~= "auto-rush" and id ~= "auto-skill" then
+    if id ~= "auto-rebirth" and id ~= "auto-open-three" and id ~= "auto-respawn" and id ~= "auto-rush" and id ~= "auto-skill" then
         return false, "Unknown toggle: " .. safeText(id)
     end
     if value then
@@ -4999,9 +4703,9 @@ S.SetFeature = function(id, value)
         Actions.setRush(value)
     elseif id == "auto-skill" then
         Actions.setSkill(value)
-    elseif id == "auto-farm" then
-        Farm.set(value)
-        logEvent("toggle.farm", {enabled = S.AutoFarm})
+    elseif id == "auto-respawn" then
+        Respawn.set(value)
+        logEvent("toggle.respawn", {enabled = S.AutoRespawn})
     elseif id == "auto-open-three" then
         S.AutoOpenThree, S.AutoOpen3 = value, value
         S.EggEpoch = S.EggEpoch + 1
@@ -5033,6 +4737,12 @@ end
 S.RunAction = function(id)
     if not S.Running then return false, "Module has stopped." end
     if not HUB_TOOLS and tools.Owns(id) then return tools.RunAction(id) end
+    if id == "auto-respawn-fight" then
+        if S.RespawnBusy then return false, "Đang hồi sinh." end
+        S.RespawnFight = S.RespawnFight == "on" and "off" or "on"
+        logEvent("respawn.preference", {fightAfter=S.RespawnFight})
+        return true, "Sau hồi sinh · Auto Fight " .. string.upper(S.RespawnFight)
+    end
     local known = false
     for _, feature in ipairs(FEATURES) do
         if feature.id == id and feature.kind == "action" then known = true; break end
@@ -5089,7 +4799,7 @@ S.StopAll = function()
     Actions.setSkill(false)
     tools.RelocateCancel()
     if not HUB_TOOLS then tools.StopAll() end
-    Farm.set(false)
+    Respawn.set(false)
     S.CancelGuidance("stop-all")
     S.CancelObservation("stop-all")
     S.ObserverState, S.ObserverReason = "disabled", "Stop All disabled recording and every automation."
@@ -5116,7 +4826,7 @@ end
 
 S.GetDiagnostics = function()
     local state = not S.Running and "stopped" or S.Learning and "selecting" or S.Observation and "observing"
-        or (S.AutoRebirth or tools.AntiAFK or S.AutoOpenThree or S.AutoFarm or S.AutoRush or S.AutoSkill) and "active" or S.LearnedProfile and "learned"
+        or (S.AutoRebirth or tools.AntiAFK or S.AutoOpenThree or S.AutoRespawn or S.AutoRush or S.AutoSkill) and "active" or S.LearnedProfile and "learned"
         or tools.RecordEvents and "waiting" or "disabled"
     return {
         status = state,
@@ -5128,7 +4838,7 @@ S.GetDiagnostics = function()
             {label = "Chưa xác nhận", value = S.Rush.unconfirmed .. " · tỷ lệ xác nhận "
                 .. (S.Rush.confirmationRate and string.format("%.1f%%", S.Rush.confirmationRate) or "—")},
             {label = "Auto Skill", value = Actions.skillSummary()},
-            {label = "Auto Farm", value = S.FarmState .. " · " .. S.FarmRecoveries .. " lần về Home"},
+            {label = "Auto Respawn", value = S.RespawnState .. " · " .. S.RespawnRecoveries .. " lần · Fight " .. string.upper(S.RespawnFight)},
             {label = "Observer", value = S.ObserverState},
             {label = "Onboarding", value = S.Guidance and S.Guidance.Step or "Inactive"},
             {label = "Profile origin", value = S.LearnedProfile and S.LearnedProfile.origin or "None"},
@@ -5150,7 +4860,7 @@ task.spawn(function()
     while S.Running do
         local guidancePending = S.Guidance and not S.Guidance.Enabled
         local delay = 0.25
-        if S.AutoRebirth and not S.FarmBusy and not S.Learning and not S.Observation and not guidancePending then
+        if S.AutoRebirth and not S.RespawnBusy and not S.Learning and not S.Observation and not guidancePending then
             local epoch = S.Epoch
             local ok, result = pcall(tickRebirth, epoch)
             if not Recovery.pending then disconnectReset() end
@@ -5178,7 +4888,7 @@ end)
 -- their own dispatch deadline without accelerating Rebirth or overlapping eggs.
 task.spawn(function()
     while S.Running do
-        if S.AutoOpenThree and not S.FarmBusy and not S.Learning and not S.Observation and not (S.Guidance and not S.Guidance.Enabled) then
+        if S.AutoOpenThree and not S.RespawnBusy and not S.Learning and not S.Observation and not (S.Guidance and not S.Guidance.Enabled) then
             local ok, err = pcall(tickEgg)
             if not ok and S.Running then
                 S.LastError = safeText(err)
@@ -5737,7 +5447,7 @@ print('[SASP Hub] Loaded. No external script downloads. All toggles OFF by defau
 
 end
 
--- Roblox Hub runtime v2.13.1. Build with tools/release.py package-hub.
+-- Roblox Hub runtime v2.14.0. Build with tools/release.py package-hub.
 -- HUB_VERSION, HUB_CATALOG and HUB_MODULES are injected at build time.
 -- All modules are local. Only explicit Telegram delivery uses outbound HTTP.
 
@@ -6096,6 +5806,7 @@ local function gameFeatures()
                 shortDescription = type(feature.shortDescription) == "string" and text(feature.shortDescription, 80) or nil,
                 description = text(feature.description or "", 180), group = text(feature.group or "Tools", 48),
                 kind = feature.kind, enabled = feature.enabled == true, available = feature.available ~= false,
+                configureWhileOff = feature.configureWhileOff == true,
                 inlineActions = inline, passive = feature.kind == "toggle" and feature.passive == true,
                 legacyFavorite = type(feature.legacyFavorite) == "string" and feature.legacyFavorite or nil,
                 reason = text(feature.reason or "", 180),
@@ -6423,6 +6134,7 @@ function H.Load()
         end
         for _, action in ipairs(feature.inlineActions or {}) do migrate(action.id) end
         -- A retired action may still be pinned in a session upgrading directly.
+        if feature.id == "auto-respawn" then migrate("auto-farm") end
         local legacy = feature.legacyFavorite
         if legacy and legacy:sub(1, #feature.id + 1) == feature.id .. "-" then migrate(legacy) end
     end
@@ -6613,6 +6325,7 @@ local function layoutCard(card, feature)
                 local offset = (i - 1) / count
                 control.Position = UDim2.new(offset, 12 - 16 * offset, 0, y)
                 control.Size = UDim2.new(1 / count, -8 - 16 / count, 0, 40)
+                control.TextSize = 13
                 control.Text = H.Busy[action.id] and "..." or action.label
                 control.TextColor3 = action.available and colors.text or colors.muted
                 control.AutoButtonColor = action.available and not H.Busy[action.id]
@@ -6628,10 +6341,10 @@ local function layoutCard(card, feature)
 end
 
 -- Keep launch order independent of module registration / report order.
-local shortcuts = {"auto-rebirth", "auto-farm", "auto-rush", "auto-skill", "anti-afk", "auto-relocate"}
+local shortcuts = {"auto-rebirth", "auto-respawn", "auto-rush", "auto-skill", "anti-afk", "auto-relocate"}
 local hints = {
     ["auto-rebirth"] = "Khi biểu tượng đạt 100%",
-    ["auto-farm"] = "Tự bật Auto Fight",
+    ["auto-respawn"] = "Kẹt map 60s",
     ["auto-rush"] = "Nhận bong bóng x2/x3",
     ["auto-skill"] = "Dùng kỹ năng khi sẵn sàng",
     ["anti-afk"] = "Chống treo mỗi 75 giây",
@@ -6702,6 +6415,8 @@ local function layoutShortcut(card, feature, height)
             extra = extra + width + 2
             control.Position = UDim2.new(1, -right - extra, 0, center)
             control.Size = UDim2.fromOffset(width, 42)
+            control.TextSize = narrow and 11 or 12
+            control.TextWrapped = true
             control.Text = H.Busy[action.id] and "..." or action.shortLabel or action.label
             control.TextColor3 = action.available and colors.text or colors.muted
             control.AutoButtonColor = action.available and not H.Busy[action.id]
