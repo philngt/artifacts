@@ -67,7 +67,7 @@
         <label class="field-label spaced" for="egg-mode">Popup trứng</label>
         <select id="egg-mode"><option value="hidden">Ẩn popup</option><option value="ready">Sẵn sàng · Open 3</option><option value="busy">Đang mở · nút bận</option><option value="disabled">Nút bị vô hiệu hóa</option><option value="ambiguous">Hai nút Open 3</option></select>
         <div class="delay-field" id="egg-delay-field" hidden><label class="field-label" for="egg-delay">Thời gian nút bận (giây)</label><input id="egg-delay" type="number" min="0" max="10" step="0.1" value="1"></div>
-        <label class="field-label spaced" for="farm-mode">Auto Respawn</label>
+        <label class="field-label spaced" for="farm-mode">Auto Farm</label>
         <select id="farm-mode" aria-controls="farm-controls">
           <option value="hidden">Tắt mô phỏng</option>
           <option value="stuck">Kẹt ở map cuối</option>
@@ -103,7 +103,7 @@
           </optgroup>
         </select>
         <div id="farm-controls" hidden>
-          <p class="field-help">Bật Auto Respawn trong hub. Khi kẹt map, bấm +60 giây rồi +10 giây để kiểm tra hồi sinh. Auto Fight mặc định bật sau hồi sinh.</p>
+          <p class="field-help">Bật Auto Farm trong hub. Khi kẹt map, bấm +60 giây rồi +10 giây để kiểm tra hồi sinh. Auto Fight mặc định bật sau hồi sinh.</p>
           <div class="button-pair">
             <button class="button secondary small" id="farm-advance">+60 giây</button>
             <button class="button secondary small" id="respawn-advance">+10 giây</button>
