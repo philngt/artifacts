@@ -1,6 +1,6 @@
 -- Generated Roblox Hub; modules are pinned and bundled locally.
-local HUB_VERSION = "v2.14.1"
-local HUB_CATALOG = {{["name"] = "+1 Samurai Adventure", ["placeIds"] = {120076752101491}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "executor", ["guiName"] = "__SAMURAI_AFK_REBIRTH_V1", ["hideMethod"] = "CancelSelection", ["key"] = "__SAMURAI_AFK_REBIRTH_V1", ["logMethod"] = "ExportLogs", ["preserveFields"] = {"OpenPath", "LearnedProfile"}, ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "0196c8e42ba3db7fe14fa195c7f1f55e507955783092b96f91a853953f951990", ["sharedVersion"] = "v1.6.0", ["slug"] = "one-plus-samurai-adventure", ["sourcePath"] = "games/one-plus-samurai-adventure/versions/v1.16.1/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v1.16.1"}, {["name"] = "Steal a Superpower!", ["placeIds"] = {74183246285569}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "global", ["guiName"] = "SASPSelfContainedHub", ["key"] = "SASPHubState", ["logMethod"] = "ExportLogs", ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "d36bc830905101f0fa753e50ed77a3f87a357d824071078126d04128865ff545", ["slug"] = "steal-a-superpower", ["sourcePath"] = "games/steal-a-superpower/versions/v0.2.0/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v0.2.0"}}
+local HUB_VERSION = "v2.15.0"
+local HUB_CATALOG = {{["name"] = "+1 Samurai Adventure", ["placeIds"] = {120076752101491}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "executor", ["guiName"] = "__SAMURAI_AFK_REBIRTH_V1", ["hideMethod"] = "CancelSelection", ["key"] = "__SAMURAI_AFK_REBIRTH_V1", ["logMethod"] = "ExportLogs", ["preserveFields"] = {"OpenPath", "LearnedProfile"}, ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "eeb7f1ccaa7b006691d190b0210175a6925b508519c9fa42bfd7c33df5c1ded3", ["sharedVersion"] = "v1.6.0", ["slug"] = "one-plus-samurai-adventure", ["sourcePath"] = "games/one-plus-samurai-adventure/versions/v1.17.0/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v1.17.0"}, {["name"] = "Steal a Superpower!", ["placeIds"] = {74183246285569}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "global", ["guiName"] = "SASPSelfContainedHub", ["key"] = "SASPHubState", ["logMethod"] = "ExportLogs", ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "d36bc830905101f0fa753e50ed77a3f87a357d824071078126d04128865ff545", ["slug"] = "steal-a-superpower", ["sourcePath"] = "games/steal-a-superpower/versions/v0.2.0/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v0.2.0"}}
 local HUB_MODULES = {}
 -- Hub shared tools v1.6.0. The packager embeds this factory once.
 -- All delivery is opt-in. Only the Telegram transport can read credentials.
@@ -988,13 +988,13 @@ end
 local HUB_TOOLS
 
 HUB_MODULES["one-plus-samurai-adventure"] = function(HUB_TOOLS)
--- +1 Samurai Adventure | Rebirth, Anti-AFK, Open 3, Auto Farm, Auto Rush and Auto Skill | v1.16.1
+-- +1 Samurai Adventure | Rebirth, Anti-AFK, Open 3, Auto Farm, Auto Rush, Auto Retry and Auto Skill | v1.17.0
 -- Game: https://www.roblox.com/games/120076752101491
 -- Build the standalone module with tools/release.py to include the shared factory.
 -- The hub passes its own instance. Telegram delivery requires explicit opt-in.
 --
 -- HOW TO USE
--- Run through Roblox Hub v2.14.1 for all shared controls. Only Anti-AFK
+-- Run through Roblox Hub v2.15.0 for all shared controls. Only Anti-AFK
 -- starts ON when VirtualUser is available. Recording requires opt-in.
 -- The embedded hub offers guided setup and compacts its board while the user
 -- touches the real game icon. Natural learning and explicit manual selection
@@ -1014,6 +1014,7 @@ HUB_MODULES["one-plus-samurai-adventure"] = function(HUB_TOOLS)
 -- Enable Auto Rebirth as wanted. Auto Open 3 requires a visible enabled
 -- exact Open 3 button inside an egg popup and attempts at least 1.5 seconds apart.
 -- Auto Skill uses the visible Technique control when its cooldown expires.
+-- Auto Retry presses the observed Raid results button once without waiting for the countdown.
 -- Auto Relocate remembers Auto Fight before walking back to its anchor.
 -- Auto Farm watches for 60s without progress during Auto Fight.
 -- Request one character reset, then verify the chosen Auto Fight state.
@@ -1083,7 +1084,7 @@ local S = {
     OpenInput = nil, OpenNext = "Activated", OpenFailures = 0,
     Learning = false, LearnConnections = {}, LearnEpoch = 0,
     Pick = nil, PickGesture = nil,
-    Epoch = 0, Version = "1.16.1", Embedded = false,
+    Epoch = 0, Version = "1.17.0", Embedded = false,
     ObserverEpoch = 0, ObserverState = "disabled", ObserverReason = "Passive recording is OFF.",
     Observation = nil,
     LearnedProfile = rememberedProfile, ObserverCallbacks = setmetatable({}, {__mode = "k"}),
@@ -1094,6 +1095,7 @@ local S = {
     EggStatus = "OFF",
     AutoRush = false, RushEpoch = 0, AutoSkill = false, SkillEpoch = 0,
     Skill = {status="off", attempts=0},
+    AutoRetry = false, RetryEpoch = 0, Retry = {status="off", attempts=0},
     AutoRespawn = false, RespawnBusy = false, RespawnFight = "on", RespawnAttempts = 0,
     RespawnState = "off", RespawnReason = "disabled", RespawnRecoveries = 0,
 }
@@ -1174,6 +1176,7 @@ S.ExportLogs = function()
             "Auto Rush=" .. tostring(S.AutoRush) .. " | " .. (Actions.rushSummary and Actions.rushSummary() or ""),
             "Auto Farm=" .. S.RespawnState .. " | reason=" .. S.RespawnReason .. " | recoveries=" .. S.RespawnRecoveries
                 .. " | map=" .. safeText(S.RespawnMap or "-") .. " | Auto Fight=" .. (S.RespawnAuto or "-"),
+            "Auto Retry=" .. S.Retry.status .. " | attempts=" .. S.Retry.attempts,
             "Auto Skill=" .. S.Skill.status .. " | attempts=" .. S.Skill.attempts,
             "Observer=" .. S.ObserverState .. " | recording=" .. tostring(tools.RecordEvents) .. " | pending=" .. tostring(S.Observation ~= nil),
             "Observer reason: " .. safeText(S.ObserverReason),
@@ -1242,6 +1245,7 @@ S.Stop = function(reason)
     S.AutoOpenThree, S.AutoOpen3 = false, false
     if Actions.setRush then Actions.setRush(false) end
     if Actions.setSkill then Actions.setSkill(false) end
+    if Actions.setRetry then Actions.setRetry(false) end
     if tools.RelocateCancel then tools.RelocateCancel() end
     if Respawn.set then Respawn.set(false) end
     S.ObserverState = "stopped"
@@ -1293,7 +1297,7 @@ S.Collapsed = false
 make("UICorner", panel, {CornerRadius = UDim.new(0, 10)})
 local title = make("TextLabel", panel, {
     Size = UDim2.new(1, -44, 0, 32), Position = UDim2.fromOffset(8, 0),
-    Text = "SAMURAI v1.16.1 | Auto Rebirth", Active = true,
+    Text = "SAMURAI v1.17.0 | Auto Rebirth", Active = true,
     BackgroundTransparency = 1, TextColor3 = Color3.new(1, 1, 1),
     Font = Enum.Font.GothamBold, TextSize = 13,
     TextXAlignment = Enum.TextXAlignment.Left,
@@ -1359,7 +1363,7 @@ local function refresh()
     openEventButton.Text = "Mo: " .. S.OpenMode
     learnButton.Text = S.Learning and "Huy chon" or "Chon nut mo"
     pickerLayer.Visible = S.Learning and (S.Embedded or not S.Collapsed)
-    title.Text = S.Collapsed and "SAMURAI v1.16.1" or "SAMURAI v1.16.1 | Auto Rebirth"
+    title.Text = S.Collapsed and "SAMURAI v1.17.0" or "SAMURAI v1.17.0 | Auto Rebirth"
     collapseButton.Text = S.Collapsed and "+" or "-"
     saveButton.BackgroundColor3 = S.Learning and S.Pick
         and Color3.fromRGB(45, 110, 77) or Color3.fromRGB(55, 66, 85)
@@ -2428,6 +2432,12 @@ connect(UIS.InputBegan, function(input)
     if pointer and S.RushPoint and os.clock() < S.RushUntil and input.Position
         and math.abs(input.Position.X - S.RushPoint.X) <= 3
         and math.abs(input.Position.Y - S.RushPoint.Y) <= 3 then return end
+    -- Respect a real touch even with recording off. Retry does not open Rebirth.
+    if pointer and S.Running and Actions.manualRetry and playerGui:FindFirstChild("SamuraiRaidResults")
+        and Actions.manualRetry(input) then
+        if S.Observation then finishObservation("intervening-input", false) end
+        return
+    end
     if S.Observation then finishObservation("intervening-input", false); return end
     if not pointer or not S.Running or not tools.RecordEvents or S.Learning then return end
     if Recovery.pending and Recovery.pending.needsTouch then
@@ -2543,6 +2553,7 @@ tools.ReportData = function()
     return {
         observerState = S.ObserverState, observerReason = S.ObserverReason,
         autoRush = S.AutoRush, rush = Actions.rushReport(),
+        autoRetry = S.AutoRetry, retry = serializable(S.Retry),
         autoSkill = S.AutoSkill, skill = serializable(S.Skill), relocateFight = S.RelocateFight,
         autoRebirth = S.AutoRebirth, autoOpenThree = S.AutoOpenThree, pending = S.Observation ~= nil,
         autoRespawn = S.AutoRespawn, respawnState = S.RespawnState, respawnReason = S.RespawnReason,
@@ -2579,6 +2590,7 @@ tools.OnClear = function()
     S.RebirthPace = {resets = 0}
     Actions.clearRush()
     S.Skill.attempts, S.RelocateFight = 0, nil
+    S.Retry.attempts, S.Retry.lastDelayMs = 0, nil
     S.RebirthAttempt, S.RebirthGate = nil, nil
     S.CancelObservation("event-log-cleared")
     S.Logs, logDedup, S.RebirthFight = {}, {}, nil
@@ -4254,8 +4266,8 @@ do
     end)
 end
 
--- Read-only match context. A new round gets a new map clock even if the
--- place ID and map label stay identical. No start, leave or retry actions.
+-- Read-only match context for movement. New rounds get a new map clock
+-- even when the place ID and map label are unchanged.
 do
     local function shown(parent, ...)
         for i = 1, select("#", ...) do
@@ -4265,6 +4277,8 @@ do
         if parent and visible(parent) then return parent end
     end
     function Actions.resultsVisible()
+        local screen = playerGui:FindFirstChild("SamuraiRaidResults")
+        if not screen or not screen:IsA("ScreenGui") or not screen.Enabled then return end
         return shown(playerGui, "SamuraiRaidResults", "Scene", "Body", "Panel", "Content")
     end
     function Actions.matchContext()
@@ -4424,11 +4438,122 @@ do
     end
 end
 
+-- A raid result has its own Retry control. The countdown text, changing
+-- button instances and a callback return do not signify a new result.
+do
+    local current, watching
+    local stats = S.Retry
+
+    local function target(content)
+        local retry = oneChild(content, "Retry")
+        if not retry or not retry:IsA("GuiObject") then return end
+        local reach = oneChild(retry, "Reach")
+        if not reach or not reach:IsA("TextButton") or not enabledButton(reach)
+            or sensitiveUI(reach) or (retry:IsA("GuiButton") and not enabledButton(retry)) then return end
+        if not Recovery.screenCenter(reach) then return end
+        -- Inspect only this action. A paid Skip or Leave beside Retry is
+        -- independent, and a time remaining in the caption is normal.
+        local nodes = retry:GetDescendants()
+        table.insert(nodes, retry)
+        for _, node in ipairs(nodes) do
+            if node:IsA("TextBox") or excludedNode(node) then return end
+            if visible(node) then
+                if node ~= reach and node ~= retry and node:IsA("GuiButton") then return end
+                local label = isText(node) and clean(node.Text) or ""
+                local text = clean(node.Name) .. " " .. label
+                for _, word in ipairs({"robux", "$", "price", "cost", "buy", "purchase", "currency",
+                    "premium", "gamepass", "shop", "paid", "skip", "leave", "coin", "gem", "subscribe", "\u{e002}"}) do
+                    if text:find(word, 1, true) then return end
+                end
+            end
+        end
+        return reach
+    end
+
+    local function busy()
+        return not S.Running or S.Learning or (S.Guidance and not S.Guidance.Enabled)
+            or S.RespawnBusy or S.DispatchDepth > 0 or tools.Held or Recovery.down
+            or game:GetService("GuiService").MenuIsOpen or UIS:GetFocusedTextBox() or popupPending(nil)
+    end
+    local function send(result, button, epoch)
+        local function valid()
+            return S.AutoRetry and S.RetryEpoch == epoch and current == result
+                and not result.manual and not busy() and Actions.resultsVisible() == result.content
+                and target(result.content) == button
+        end
+        local function dispatched()
+            -- Commit before invoking game code, which can yield, throw, hide
+            -- the panel or rebuild Reach while the countdown is still running.
+            result.sent = true
+            stats.status, stats.attempts = "dispatched", stats.attempts + 1
+            stats.lastDelayMs = math.floor((os.clock() - result.seen) * 1000 + .5)
+            interaction("retry.attempt", {attempt=stats.attempts, delayMs=stats.lastDelayMs,
+                path=pathText(objectPath(button)), event="Activated"})
+        end
+        local ok, sent = pcall(press, button, "Activated", S.LastInput, nil, epoch, "auto-retry", valid, dispatched)
+        if current ~= result or epoch ~= S.RetryEpoch or result.manual then return end
+        result.pending = false
+        if not ok or not sent then
+            stats.status = result.sent and "unconfirmed" or "blocked"
+        end
+    end
+    local function poll()
+        if current and not visible(current.content) then current = nil end
+        if not S.AutoRetry then return end
+        local content = Actions.resultsVisible()
+        if not content then stats.status = "waiting"; return end
+        if not current then current = {content=content, seen=os.clock()} end
+        if current.sent or current.manual or current.pending then return end
+        local button = target(content)
+        if not button or not S.LastInput then stats.status = "blocked"; return end
+        if busy() then stats.status = "paused"; return end
+        -- A pending passive Rebirth observation is unrelated to this result.
+        if S.Observation then S.CancelObservation("raid-results") end
+        current.pending = true
+        task.spawn(send, current, button, S.RetryEpoch)
+    end
+    local function watch()
+        if watching then return end
+        watching = true
+        task.spawn(function()
+            while S.Running and (S.AutoRetry or current) do
+                if not pcall(poll) then stats.status = "blocked" end
+                task.wait(.05)
+            end
+            watching = false
+        end)
+    end
+    function Actions.manualRetry(input)
+        local content = Actions.resultsVisible()
+        if not content then return false end
+        local button = target(content)
+        if not button or passiveCandidate(input, true) ~= button then return false end
+        current = {content=content, manual=true}
+        if S.AutoRetry then stats.status = "manual" end
+        if tools.RecordEvents then interaction("retry.manual", {path=pathText(objectPath(button))}) end
+        watch()
+        return true
+    end
+    function Actions.setRetry(value)
+        if S.AutoRetry == value then return end
+        S.AutoRetry, S.RetryEpoch = value, S.RetryEpoch + 1
+        if current and not (current.sent or current.manual) then current = nil end
+        stats.status = not value and "off" or current and (current.manual and "manual" or "dispatched") or "waiting"
+        logEvent("toggle.retry", {enabled=value})
+        if value then watch() end
+    end
+    function Actions.retrySummary()
+        local labels = {off="OFF", waiting="Chờ kết quả", dispatched="Đã bấm", manual="Đã chạm tay",
+            paused="Tạm nghỉ", blocked="Chờ nút Retry", unconfirmed="Chưa xác nhận"}
+        return labels[stats.status] .. " · " .. stats.attempts .. " lần"
+    end
+end
 
 -- Shared hub adapter. Plain closure calls; native controls use this same API.
 local function featureAvailability(id)
     if not S.Running then return false, "Module has stopped. Reload it first." end
-    if (id == "auto-rebirth" or id == "auto-open-three" or id == "auto-respawn" or id == "auto-skill") and type(getconnections) ~= "function" then
+    if (id == "auto-rebirth" or id == "auto-open-three" or id == "auto-respawn" or id == "auto-skill"
+        or id == "auto-retry") and type(getconnections) ~= "function" then
         return false, "Executor does not provide getconnections."
     end
     if (id == "learn-opener" or id == "record-events" or id == "auto-rush") and type(playerGui.GetGuiObjectsAtPosition) ~= "function" then
@@ -4621,6 +4746,7 @@ local FEATURES = {
     {id = "auto-open-three", label = "Auto Open 3", description = "Attempt only one exact enabled Open 3 control in a visible egg popup; at least 1.5 seconds apart.", group = "Automation", kind = "toggle", field = "AutoOpenThree"},
     {id = "auto-respawn", label = "Auto Farm", description = "Tự hồi sinh khi kẹt map 60 giây với Auto Fight ON.", group = "Automation", kind = "toggle", field = "AutoRespawn"},
     {id = "auto-rush", label = "Auto Rush", description = "Chạm bong bóng x2/x3 khi xuất hiện.", group = "Automation", kind = "toggle", field = "AutoRush"},
+    {id = "auto-retry", label = "Auto Retry", description = "Bấm Retry ngay khi có kết quả Raid, không chờ đếm ngược.", group = "Automation", kind = "toggle", field = "AutoRetry"},
     {id = "auto-skill", label = "Auto Skill", description = "Dùng kỹ năng khi nút đã hồi, kể cả khi Auto Fight tắt.", group = "Automation", kind = "toggle", field = "AutoSkill"},
     {id = "learn-opener", label = "Choose opener", description = "Select the game's menu icon without activating it.", group = "Phát triển", kind = "action"},
     {id = "save-opener", label = "Save selection", description = "Keep the selected menu button as the opener.", group = "Phát triển", kind = "action"},
@@ -4675,6 +4801,8 @@ S.GetFeatures = function()
         if definition.id == "auto-rush" then
             feature.description = Actions.rushSummary()
             feature.shortDescription = Actions.rushSummary(true)
+        elseif definition.id == "auto-retry" and feature.enabled then
+            feature.description = Actions.retrySummary()
         elseif definition.id == "auto-skill" and feature.enabled then
             feature.description = Actions.skillSummary()
         end
@@ -4692,7 +4820,7 @@ S.SetFeature = function(id, value)
     if not S.Running then return false, "Module has stopped." end
     if tools.Owns(id) then return tools.SetFeature(id, value) end
     if type(value) ~= "boolean" then return false, "Feature value must be a boolean." end
-    if id ~= "auto-rebirth" and id ~= "auto-open-three" and id ~= "auto-respawn" and id ~= "auto-rush" and id ~= "auto-skill" then
+    if id ~= "auto-rebirth" and id ~= "auto-open-three" and id ~= "auto-respawn" and id ~= "auto-rush" and id ~= "auto-skill" and id ~= "auto-retry" then
         return false, "Unknown toggle: " .. safeText(id)
     end
     if value then
@@ -4701,6 +4829,8 @@ S.SetFeature = function(id, value)
     end
     if id == "auto-rush" then
         Actions.setRush(value)
+    elseif id == "auto-retry" then
+        Actions.setRetry(value)
     elseif id == "auto-skill" then
         Actions.setSkill(value)
     elseif id == "auto-respawn" then
@@ -4797,6 +4927,7 @@ S.StopAll = function()
     S.AutoRebirth, S.AutoOpenThree, S.AutoOpen3 = false, false, false
     Actions.setRush(false)
     Actions.setSkill(false)
+    Actions.setRetry(false)
     tools.RelocateCancel()
     if not HUB_TOOLS then tools.StopAll() end
     Respawn.set(false)
@@ -4826,7 +4957,7 @@ end
 
 S.GetDiagnostics = function()
     local state = not S.Running and "stopped" or S.Learning and "selecting" or S.Observation and "observing"
-        or (S.AutoRebirth or tools.AntiAFK or S.AutoOpenThree or S.AutoRespawn or S.AutoRush or S.AutoSkill) and "active" or S.LearnedProfile and "learned"
+        or (S.AutoRebirth or tools.AntiAFK or S.AutoOpenThree or S.AutoRespawn or S.AutoRush or S.AutoSkill or S.AutoRetry) and "active" or S.LearnedProfile and "learned"
         or tools.RecordEvents and "waiting" or "disabled"
     return {
         status = state,
@@ -4834,6 +4965,7 @@ S.GetDiagnostics = function()
         metrics = {
             {label = "Auto Rush", value = Actions.rushSummary()},
             {label = "Nút Rush", value = Actions.rushInputSummary()},
+            {label = "Auto Retry", value = Actions.retrySummary()},
             {label = "Phát hiện", value = S.Rush.detected .. " · đã thử " .. S.Rush.bubbles .. " · " .. S.Rush.attempts .. " lần chạm"},
             {label = "Chưa xác nhận", value = S.Rush.unconfirmed .. " · tỷ lệ xác nhận "
                 .. (S.Rush.confirmationRate and string.format("%.1f%%", S.Rush.confirmationRate) or "—")},
@@ -5447,7 +5579,7 @@ print('[SASP Hub] Loaded. No external script downloads. All toggles OFF by defau
 
 end
 
--- Roblox Hub runtime v2.14.1. Build with tools/release.py package-hub.
+-- Roblox Hub runtime v2.15.0. Build with tools/release.py package-hub.
 -- HUB_VERSION, HUB_CATALOG and HUB_MODULES are injected at build time.
 -- All modules are local. Only explicit Telegram delivery uses outbound HTTP.
 
@@ -6341,12 +6473,14 @@ local function layoutCard(card, feature)
 end
 
 -- Keep launch order independent of module registration / report order.
-local shortcuts = {"auto-rebirth", "auto-respawn", "auto-rush", "auto-skill", "anti-afk", "auto-relocate"}
+local samuraiShortcuts = {"auto-rebirth", "auto-respawn", "auto-rush", "auto-skill", "auto-retry", "auto-relocate"}
+local sharedShortcuts = {"anti-afk", "auto-relocate"}
 local hints = {
     ["auto-rebirth"] = "Khi biểu tượng đạt 100%",
     ["auto-respawn"] = "Kẹt 60s → hồi sinh",
     ["auto-rush"] = "Nhận bong bóng x2/x3",
     ["auto-skill"] = "Dùng kỹ năng khi sẵn sàng",
+    ["auto-retry"] = "Thử lại ngay khi hết trận",
     ["anti-afk"] = "Chống treo mỗi 75 giây",
     ["auto-relocate"] = "Trở về vị trí đã neo",
 }
@@ -6354,6 +6488,7 @@ local hints = {
 local function featureGroups(features, query)
     local home = H.Tab == "all" and query == ""
     local samurai = H.Selected and H.Selected.slug == "one-plus-samurai-adventure"
+    local shortcuts = home and samurai and samuraiShortcuts or sharedShortcuts
     local pinned, priority, groups, order = {}, {}, {}, {}
     if H.Tab == "developer" then
         -- Put the session recorder and report controls ahead of game-specific tuning.
@@ -6361,9 +6496,7 @@ local function featureGroups(features, query)
             if feature.scope == "shared" and feature.group == "Phát triển" then priority[feature.id] = true end
         end
     elseif home or (H.Tab == "shared" and query == "") then
-        for _, id in ipairs(shortcuts) do
-            if (home and samurai) or id == "anti-afk" or id == "auto-relocate" then priority[id] = true end
-        end
+        for _, id in ipairs(shortcuts) do priority[id] = true end
     end
     for _, feature in ipairs(features) do
         local dev = feature.group == "Phát triển"
