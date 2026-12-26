@@ -1,6 +1,6 @@
 -- Generated Roblox Hub; modules are pinned and bundled locally.
-local HUB_VERSION = "v2.17.2"
-local HUB_CATALOG = {{["name"] = "+1 Samurai Adventure", ["placeIds"] = {120076752101491}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "executor", ["guiName"] = "__SAMURAI_AFK_REBIRTH_V1", ["hideMethod"] = "CancelSelection", ["key"] = "__SAMURAI_AFK_REBIRTH_V1", ["logMethod"] = "ExportLogs", ["preserveFields"] = {"OpenPath", "LearnedProfile"}, ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "56229b02ffb02316026f916f65f455573b1a5a248f472c807f90f984e96d428a", ["sharedVersion"] = "v1.8.0", ["slug"] = "one-plus-samurai-adventure", ["sourcePath"] = "games/one-plus-samurai-adventure/versions/v1.18.2/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v1.18.2"}, {["name"] = "Steal a Superpower!", ["placeIds"] = {74183246285569}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "global", ["guiName"] = "SASPSelfContainedHub", ["key"] = "SASPHubState", ["logMethod"] = "ExportLogs", ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "d36bc830905101f0fa753e50ed77a3f87a357d824071078126d04128865ff545", ["slug"] = "steal-a-superpower", ["sourcePath"] = "games/steal-a-superpower/versions/v0.2.0/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v0.2.0"}}
+local HUB_VERSION = "v2.17.3"
+local HUB_CATALOG = {{["name"] = "+1 Samurai Adventure", ["placeIds"] = {120076752101491}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "executor", ["guiName"] = "__SAMURAI_AFK_REBIRTH_V1", ["hideMethod"] = "CancelSelection", ["key"] = "__SAMURAI_AFK_REBIRTH_V1", ["logMethod"] = "ExportLogs", ["preserveFields"] = {"OpenPath", "LearnedProfile"}, ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "5024394a0ee27ebaf0597c90cf767cd739512a79eafb492a7ea92b8272617c6d", ["sharedVersion"] = "v1.8.0", ["slug"] = "one-plus-samurai-adventure", ["sourcePath"] = "games/one-plus-samurai-adventure/versions/v1.18.3/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v1.18.3"}, {["name"] = "Steal a Superpower!", ["placeIds"] = {74183246285569}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "global", ["guiName"] = "SASPSelfContainedHub", ["key"] = "SASPHubState", ["logMethod"] = "ExportLogs", ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "d36bc830905101f0fa753e50ed77a3f87a357d824071078126d04128865ff545", ["slug"] = "steal-a-superpower", ["sourcePath"] = "games/steal-a-superpower/versions/v0.2.0/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v0.2.0"}}
 local HUB_MODULES = {}
 -- Hub shared tools v1.8.0. The packager embeds this factory once.
 -- All delivery is opt-in. Only the Telegram transport can read credentials.
@@ -1017,7 +1017,7 @@ end
 local HUB_TOOLS
 
 HUB_MODULES["one-plus-samurai-adventure"] = function(HUB_TOOLS)
--- +1 Samurai Adventure | Rebirth, Anti-AFK, Open 3, Auto Farm, Auto World Boss, Auto Rush, Auto Retry and Auto Skill | v1.18.2
+-- +1 Samurai Adventure | Rebirth, Anti-AFK, Open 3, Auto Farm, Auto World Boss, Auto Rush, Auto Retry and Auto Skill | v1.18.3
 -- Game: https://www.roblox.com/games/120076752101491
 -- Build the standalone module with tools/release.py to include the shared factory.
 -- The hub passes its own instance. Telegram delivery requires explicit opt-in.
@@ -1115,7 +1115,7 @@ local S = {
     OpenInput = nil, OpenNext = "Activated", OpenFailures = 0,
     Learning = false, LearnConnections = {}, LearnEpoch = 0,
     Pick = nil, PickGesture = nil,
-    Epoch = 0, Version = "1.18.2", Embedded = false,
+    Epoch = 0, Version = "1.18.3", Embedded = false,
     ObserverEpoch = 0, ObserverState = "disabled", ObserverReason = "Passive recording is OFF.",
     Observation = nil,
     LearnedProfile = rememberedProfile, ObserverCallbacks = setmetatable({}, {__mode = "k"}),
@@ -1334,7 +1334,7 @@ S.Collapsed = false
 make("UICorner", panel, {CornerRadius = UDim.new(0, 10)})
 local title = make("TextLabel", panel, {
     Size = UDim2.new(1, -44, 0, 32), Position = UDim2.fromOffset(8, 0),
-    Text = "SAMURAI v1.18.2 | Auto Rebirth", Active = true,
+    Text = "SAMURAI v1.18.3 | Auto Rebirth", Active = true,
     BackgroundTransparency = 1, TextColor3 = Color3.new(1, 1, 1),
     Font = Enum.Font.GothamBold, TextSize = 13,
     TextXAlignment = Enum.TextXAlignment.Left,
@@ -1403,7 +1403,7 @@ local function refresh()
     openEventButton.Text = "Mo: " .. S.OpenMode
     learnButton.Text = S.Learning and "Huy chon" or "Chon nut mo"
     pickerLayer.Visible = S.Learning and (S.Embedded or not S.Collapsed)
-    title.Text = S.Collapsed and "SAMURAI v1.18.2" or "SAMURAI v1.18.2 | Auto Rebirth"
+    title.Text = S.Collapsed and "SAMURAI v1.18.3" or "SAMURAI v1.18.3 | Auto Rebirth"
     collapseButton.Text = S.Collapsed and "+" or "-"
     saveButton.BackgroundColor3 = S.Learning and S.Pick
         and Color3.fromRGB(45, 110, 77) or Color3.fromRGB(55, 66, 85)
@@ -4515,11 +4515,17 @@ do
     local labels = {off="OFF", waiting="Đã neo · chờ boss", joining="Đang vào boss",
         searching="Tìm boss", advancing="Áp sát boss", fighting="Đang dùng skill",
         checking="Chờ xác nhận map", returning="Đang chạy về neo"}
+    local displayNames = {raijin="Raijin", wheeltitan="Wheel Titan", orochi="Orochi"}
     function Actions.bossSummary()
-        if stats.phase == "searching" and stats.encounter == "orochi" then
-            if stats.targetSource == "ambiguous" then return "Orochi · nhiều mục tiêu" end
-            if stats.targetSource == "missing" then return "Orochi · chưa thấy boss" end
-            return "Đang tìm Orochi"
+        local name = displayNames[stats.encounter]
+        if name then
+            if stats.phase == "searching" then
+                if stats.targetSource == "ambiguous" then return name .. " · nhiều mục tiêu" end
+                if stats.targetSource == "missing" then return name .. " · chưa thấy boss" end
+                return "Đang tìm " .. name
+            end
+            if stats.phase == "advancing" then return "Áp sát " .. name end
+            if stats.phase == "fighting" then return name .. " · đang dùng skill" end
         end
         return labels[stats.phase]
     end
@@ -4555,14 +4561,22 @@ do
         if type(value) ~= "string" then return "" end
         return (clean(value):gsub("[%s%p]+", ""))
     end
-    local function orochiName(value)
+    -- Compare whole names after removing formatting, not prefixes such as
+    -- "Raijin" in "Raijin Guard". Each entry maps to a single encounter.
+    local bossAliases = {
+        raijin="raijin", raijinthethunder="raijin", raijinthethundergod="raijin",
+        wheeltitan="wheeltitan", thewheeltitan="wheeltitan",
+        orochi="orochi", yamatanoorochi="orochi", orochitheeightheaded="orochi",
+        orochitheeightheadedserpent="orochi", orochitheeightheadeddragon="orochi",
+    }
+    local function bossId(value)
+        if not value then return nil end
         local id = bossKey(value):gsub("^worldboss", ""):gsub("^globalboss", ""):gsub("^boss", "")
             :gsub("boss$", "")
-        return id == "orochi" or id == "yamatanoorochi" or id == "orochitheeightheaded"
-            or id == "orochitheeightheadedserpent" or id == "orochitheeightheadeddragon"
+        return bossAliases[id]
     end
     local function searchRadius(trip)
-        return trip.names.orochi and 640 or 256
+        return trip.encounter and 640 or 256
     end
     local function context()
         local map, conflict = Respawn.mapIdentity()
@@ -4581,7 +4595,7 @@ do
             -- or a cast. Leave is only an indicator, never an action.
             if map and map ~= "boss" then
                 local trip = session and session.trip
-                if not (trip and trip.names.orochi and orochiName(map)) then return "unknown" end
+                if not trip or not trip.encounter or bossId(map) ~= trip.encounter then return "unknown" end
             end
             local reach = shown(screen, "Group", "Leave", "Reach")
             if not reach or not reach:IsA("GuiButton") or not enabledButton(reach) then return "unknown" end
@@ -4634,6 +4648,7 @@ do
     -- boss from the current encounter, never from the camera or the nearest NPC.
     local function readBossNames(names, panel)
         if not panel then return end
+        local encounter
         for _, item in ipairs(panel:GetDescendants()) do
             if item:IsA("TextLabel") and visible(item) then
                 local field = bossKey(item.Name)
@@ -4643,26 +4658,35 @@ do
                     local full, short = bossKey(title), bossKey(title:match("^[^,]+"))
                     if #short >= 3 and not short:match("^%d+$") and #full <= 96 then
                         names[full], names[short] = true, true
-                        if orochiName(short) or orochiName(full) then names.orochi = true end
+                        local id = bossId(full) or bossId(short)
+                        if id and encounter and encounter ~= id then return false end
+                        encounter = id or encounter
                     end
                 end
             end
         end
+        return encounter
     end
-    local function encounterNames()
+    local function encounterNames(source)
         local names = {}
-        readBossNames(names, shown(playerGui, "SamuraiBossAlert", "Root", "BossCard"))
-        readBossNames(names, shown(playerGui, "SamuraiHud", "Boss", "EventLive"))
-        return names
+        local panel = source == "alert" and shown(playerGui, "SamuraiBossAlert", "Root", "BossCard")
+        local encounter = readBossNames(names, panel)
+        -- The EventLive banner can still describe the previous invitation.
+        if encounter == nil then
+            encounter = readBossNames(names, shown(playerGui, "SamuraiHud", "Boss", "EventLive"))
+        end
+        return names, encounter
     end
     local function livePart(model, trip)
         if not model or not model:IsDescendantOf(workspace) or model == player.Character
             or Players:GetPlayerFromCharacter(model) then return end
         local hum = model:FindFirstChildOfClass("Humanoid")
-        local orochi = trip.names.orochi and (orochiName(model.Name)
-            or orochiName(hum and hum.DisplayName) or orochiName(model:GetAttribute("BossName")))
+        local actorId = bossId(model.Name) or bossId(model:GetAttribute("BossName"))
+            or bossId(hum and hum.DisplayName)
+        if trip.encounter and actorId and actorId ~= trip.encounter then return end
+        local matched = actorId ~= nil and actorId == trip.encounter
         local health = model:GetAttribute("Health") or model:GetAttribute("HP")
-        if orochi then
+        if matched then
             hum = hum or model:FindFirstChildWhichIsA("Humanoid", true)
             local hp = model:FindFirstChild("Health") or model:FindFirstChild("HP")
             if hp and (hp:IsA("NumberValue") or hp:IsA("IntValue")) then health = hp.Value end
@@ -4670,20 +4694,21 @@ do
         if hum and (hum.Health <= 0 or (hum.Parent ~= model and hum.Parent:IsA("Model")
             and Players:GetPlayerFromCharacter(hum.Parent))) then return end
         if type(health) == "number" and health <= 0 then return end
-        if not hum and not model:FindFirstChildWhichIsA("AnimationController", orochi == true)
+        if not hum and not model:FindFirstChildWhichIsA("AnimationController", matched)
             and type(health) ~= "number" then return end
         local part = model:FindFirstChild("HumanoidRootPart") or model.PrimaryPart
             or model:FindFirstChild("RootPart") or model:FindFirstChild("Torso")
-        if not part and orochi then
+        if not part and matched then
             -- Aim at the shared root or damage volume, not a random head.
             for _, name in ipairs({"HumanoidRootPart", "Hitbox", "HitBox", "Hurtbox", "Root", "Body"}) do
                 local candidate = model:FindFirstChild(name, true)
                 if candidate and candidate:IsA("BasePart") then part = candidate; break end
             end
         end
-        if part and part:IsA("BasePart") and part:IsDescendantOf(model) then return part, hum, orochi end
+        if part and part:IsA("BasePart") and part:IsDescendantOf(model) then return part, hum, matched end
     end
-    local function rankActor(model, hum, names)
+    local function rankActor(model, hum, trip)
+        local names = trip.names
         local id = bossKey(model.Name)
         local explicit = model:GetAttribute("IsWorldBoss") == true or model:GetAttribute("IsGlobalBoss") == true
             or model:GetAttribute("WorldBoss") == true or id == "worldboss" or id == "globalboss"
@@ -4695,9 +4720,13 @@ do
             local plate = head and head:FindFirstChildOfClass("BillboardGui")
             if plate and plate.Enabled then
                 for _, label in ipairs(plate:GetDescendants()) do
-                    if label:IsA("TextLabel") and label.Visible and names[bossKey(label.Text)] then
-                        match = true
-                        break
+                    if label:IsA("TextLabel") and label.Visible then
+                        local id = bossId(label.Text)
+                        if id and trip.encounter then
+                            if id ~= trip.encounter then return 0 end
+                            return 5, id
+                        end
+                        if names[bossKey(label.Text)] then match = true end
                     end
                 end
             end
@@ -4709,21 +4738,27 @@ do
         return 0
     end
     local function findBoss(trip, root)
-        readBossNames(trip.names, shown(playerGui, "SamuraiGlobalBossHud", "Group"))
-        if trip.names.orochi then stats.encounter = "orochi" end
-        local seen, best, score, tied, source = {}, nil, 0, false, nil
+        local current = readBossNames(trip.names, shown(playerGui, "SamuraiGlobalBossHud", "Group"))
+        if current == false or (not current and trip.encounter == false)
+            or (current and trip.encounter and current ~= trip.encounter) then
+            return nil, "ambiguous"
+        end
+        if current then trip.encounter, stats.encounter = current, current end
+        local seen, best, bestPart, score, tied, source = {}, nil, nil, 0, false, nil
         local radius = searchRadius(trip)
         local function consider(model)
             if not model or seen[model] or not model:IsA("Model") then return end
             seen[model] = true
-            local part, hum, orochi = livePart(model, trip)
+            local part, hum, matched = livePart(model, trip)
             if not part or (part.Position-root.Position).Magnitude > radius then return end
-            local rank, reason = rankActor(model, hum, trip.names)
-            if orochi then rank, reason = 5, "orochi" end
-            if rank == 1 and trip.identified then return end
+            local rank, reason
+            if matched then rank, reason = 5, trip.encounter
+            else rank, reason = rankActor(model, hum, trip) end
+            if (trip.namedTarget and rank < 5) or (rank == 1 and trip.identified) then return end
             if rank > score then
-                best, score, source, tied = model, rank, reason, false
-            elseif rank > 0 and rank == score then
+                best, bestPart, score, source, tied = model, part, rank, reason, false
+            elseif rank > 0 and rank == score and part ~= bestPart then
+                -- A named wrapper and its inner rig can share the same root.
                 tied = true
             end
         end
@@ -4739,7 +4774,7 @@ do
                 while node and node ~= workspace and not visited[node] do
                     visited[node] = true
                     consider(node)
-                    if not trip.names.orochi then break end
+                    if not trip.encounter then break end
                     node = node.Parent
                 end
             end
@@ -4754,6 +4789,7 @@ do
                 end
             end
         end
+        if score == 5 then trip.namedTarget = true end
         if score > 1 then trip.identified = true end
         if tied then return nil, "ambiguous" end
         return best, source or "missing"
@@ -4768,9 +4804,9 @@ do
         -- Commit before invoking the handler. A delayed callback must not
         -- block arrival detection or submit the next invitation.
         local function dispatched()
-            trip = {deadline=os.clock()+30, names=encounterNames()}
-            stats.targetSource = "searching"
-            stats.encounter = trip.names.orochi and "orochi" or nil
+            local names, encounter = encounterNames(source)
+            trip = {deadline=os.clock()+30, names=names, encounter=encounter}
+            stats.targetSource, stats.encounter = "searching", encounter or nil
             s.trip, s.usedAlert, s.usedLive = trip, true, true
             s.sending = nil
             stats.joins = stats.joins + 1
@@ -4814,6 +4850,22 @@ do
         end
         return 4
     end
+    -- A boss's solid body may extend well beyond its small root. A nearby
+    -- surface only counts when the first solid hit belongs to this boss.
+    local function withinReach(trip, root, delta, distance, tolerance)
+        if distance <= reach(trip.part) + tolerance then return true end
+        if not trip.encounter or distance > 64 or not RaycastParams then return false end
+        if not trip.ray or trip.rayCharacter ~= root.Parent then
+            local ray = RaycastParams.new()
+            ray.FilterType = Enum.RaycastFilterType.Exclude
+            ray.FilterDescendantsInstances = {root.Parent}
+            ray.RespectCanCollide = true
+            trip.ray, trip.rayCharacter = ray, root.Parent
+        end
+        local direction = Vector3.new(delta.X, 0, delta.Z) * ((4 + tolerance)/distance)
+        local result = workspace:Raycast(root.Position, direction, trip.ray)
+        return result and result.Instance.CanCollide and result.Instance:IsDescendantOf(trip.boss)
+    end
     local facingCosine = math.cos(math.rad(1))
     local function facingBoss(root, delta, distance)
         -- Directly under the boss there is no unique yaw. Keep the last one.
@@ -4843,7 +4895,7 @@ do
         if not part or part ~= trip.part or hum ~= turnOwner then return false end
         local delta = part.Position-root.Position
         local distance = horizontal(delta)
-        if distance > reach(part)+.45 then return false end
+        if not withinReach(trip, root, delta, distance, .45) then return false end
         local velocity = root.AssemblyLinearVelocity
         if velocity and velocity.Magnitude > CONFIG.StillSpeed then return false end
         -- The boss can sidestep between a render frame and a ready skill.
@@ -4895,7 +4947,7 @@ do
         trip.part = part
         local delta, radius = part.Position-root.Position, reach(part)
         local distance = horizontal(delta)
-        if distance <= radius + (stats.phase == "fighting" and .45 or .15) then
+        if withinReach(trip, root, delta, distance, stats.phase == "fighting" and .45 or .15) then
             tools.CancelWalk()
             trip.target = nil
             faceBoss(root, hum, delta, distance)
@@ -6406,7 +6458,7 @@ print('[SASP Hub] Loaded. No external script downloads. All toggles OFF by defau
 
 end
 
--- Roblox Hub runtime v2.17.2. Build with tools/release.py package-hub.
+-- Roblox Hub runtime v2.17.3. Build with tools/release.py package-hub.
 -- HUB_VERSION, HUB_CATALOG and HUB_MODULES are injected at build time.
 -- All modules are local. Only explicit Telegram delivery uses outbound HTTP.
 
