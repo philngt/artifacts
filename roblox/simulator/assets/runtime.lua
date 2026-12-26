@@ -115,6 +115,13 @@ local function cf(x,y,z)
     local p=type(x)=='table' and vector(x.X,x.Y,x.Z) or vector(x,y,z)
     return {Position=p,X=p.X,Y=p.Y,Z=p.Z,LookVector=vector(0,0,-1)}
 end
+local function lookAt(position, target)
+    local frame, delta = cf(position), target-position
+    local distance = delta.Magnitude
+    assert(distance > 0, "Cannot face a coincident point")
+    frame.LookVector = delta * (1/distance)
+    return frame
+end
 local function color(r,g,b)return {R=r or 0,G=g or 0,B=b or 0}end
 local function hex(c) c=c or color(1,1,1);return string.format('#%02x%02x%02x',math.floor(clamp(c.R,0,1)*255+.5),math.floor(clamp(c.G,0,1)*255+.5),math.floor(clamp(c.B,0,1)*255+.5))end
 local inheritance={TextButton='GuiButton',ImageButton='GuiButton',GuiButton='GuiObject',Frame='GuiObject',ScrollingFrame='GuiObject',TextLabel='GuiObject',ImageLabel='GuiObject',TextBox='GuiObject',GuiObject='GuiBase2d',ScreenGui='LayerCollector',LayerCollector='GuiBase2d',Part='BasePart',MeshPart='BasePart',BasePart='PVInstance',Model='PVInstance',Workspace='Model',Tool='BackpackItem'}
@@ -370,7 +377,7 @@ function M.new(options)
     local safeTable=shallow(table);safeTable.find=function(t,v)for i,x in ipairs(t)do if x==v then return i end end end;safeTable.clear=function(t)for k in pairs(t)do t[k]=nil end end
     local safeMath=shallow(math);safeMath.clamp=clamp
     local E={_G=globals,assert=assert,error=error,ipairs=ipairs,pairs=pairs,next=next,pcall=pcall,xpcall=xpcall,select=select,tonumber=tonumber,tostring=tostring,type=type,rawequal=rawequal,rawget=rawget,rawset=rawset,setmetatable=setmetatable,getmetatable=getmetatable,table=safeTable,string=shallow(string),math=safeMath,coroutine=shallow(coroutine),utf8=shallow(utf8)}
-    E.Instance={new=instance};E.Enum=enum;E.UDim2={new=udim2,fromOffset=function(x,y)return size(x,y)end,fromScale=function(x,y)return udim2(x,0,y,0)end};E.UDim={new=function(s,o)return {Scale=s,Offset=o}end};E.Vector2={new=vector};E.Vector3={new=vector};E.CFrame={new=cf};E.Color3={new=color,fromRGB=function(r,g,b)return color(r/255,g/255,b/255)end}
+    E.Instance={new=instance};E.Enum=enum;E.UDim2={new=udim2,fromOffset=function(x,y)return size(x,y)end,fromScale=function(x,y)return udim2(x,0,y,0)end};E.UDim={new=function(s,o)return {Scale=s,Offset=o}end};E.Vector2={new=vector};E.Vector3={new=vector};E.CFrame={new=cf,lookAt=lookAt};E.Color3={new=color,fromRGB=function(r,g,b)return color(r/255,g/255,b/255)end}
     -- A fixed UTC epoch makes recorded sessions replay byte-for-byte.
     E.os={clock=function()return sim.now end,date=function(format,timestamp)
         format=format or '!%c';if format:sub(1,1)~='!'then format='!'..format end
@@ -506,7 +513,7 @@ function M.new(options)
         if player.Character then player.CharacterRemoving:Emit(player.Character);player.Character:Destroy()end
         local character=make('Model','Character',workspace)
         local root=make('Part','HumanoidRootPart',character,{Position=vector(0,0,0)});character.PrimaryPart=root
-        local humanoid=make('Humanoid','Humanoid',character,{Health=100, WalkSpeed=16})
+        local humanoid=make('Humanoid','Humanoid',character,{Health=100, WalkSpeed=16, AutoRotate=true})
         if sim.scenario=='samurai'then
             -- A reset leaves the dead model in place until a new character
             -- arrives. A manual replacement supersedes the pending one.

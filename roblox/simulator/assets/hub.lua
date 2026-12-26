@@ -1,6 +1,6 @@
 -- Generated Roblox Hub; modules are pinned and bundled locally.
-local HUB_VERSION = "v2.17.0"
-local HUB_CATALOG = {{["name"] = "+1 Samurai Adventure", ["placeIds"] = {120076752101491}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "executor", ["guiName"] = "__SAMURAI_AFK_REBIRTH_V1", ["hideMethod"] = "CancelSelection", ["key"] = "__SAMURAI_AFK_REBIRTH_V1", ["logMethod"] = "ExportLogs", ["preserveFields"] = {"OpenPath", "LearnedProfile"}, ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "2583c0cac4970a0063536a3ef421b51ddc9058e45c393d7be8f494ffefa0371a", ["sharedVersion"] = "v1.8.0", ["slug"] = "one-plus-samurai-adventure", ["sourcePath"] = "games/one-plus-samurai-adventure/versions/v1.18.0/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v1.18.0"}, {["name"] = "Steal a Superpower!", ["placeIds"] = {74183246285569}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "global", ["guiName"] = "SASPSelfContainedHub", ["key"] = "SASPHubState", ["logMethod"] = "ExportLogs", ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "d36bc830905101f0fa753e50ed77a3f87a357d824071078126d04128865ff545", ["slug"] = "steal-a-superpower", ["sourcePath"] = "games/steal-a-superpower/versions/v0.2.0/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v0.2.0"}}
+local HUB_VERSION = "v2.17.2"
+local HUB_CATALOG = {{["name"] = "+1 Samurai Adventure", ["placeIds"] = {120076752101491}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "executor", ["guiName"] = "__SAMURAI_AFK_REBIRTH_V1", ["hideMethod"] = "CancelSelection", ["key"] = "__SAMURAI_AFK_REBIRTH_V1", ["logMethod"] = "ExportLogs", ["preserveFields"] = {"OpenPath", "LearnedProfile"}, ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "56229b02ffb02316026f916f65f455573b1a5a248f472c807f90f984e96d428a", ["sharedVersion"] = "v1.8.0", ["slug"] = "one-plus-samurai-adventure", ["sourcePath"] = "games/one-plus-samurai-adventure/versions/v1.18.2/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v1.18.2"}, {["name"] = "Steal a Superpower!", ["placeIds"] = {74183246285569}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "global", ["guiName"] = "SASPSelfContainedHub", ["key"] = "SASPHubState", ["logMethod"] = "ExportLogs", ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "d36bc830905101f0fa753e50ed77a3f87a357d824071078126d04128865ff545", ["slug"] = "steal-a-superpower", ["sourcePath"] = "games/steal-a-superpower/versions/v0.2.0/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v0.2.0"}}
 local HUB_MODULES = {}
 -- Hub shared tools v1.8.0. The packager embeds this factory once.
 -- All delivery is opt-in. Only the Telegram transport can read credentials.
@@ -1017,13 +1017,13 @@ end
 local HUB_TOOLS
 
 HUB_MODULES["one-plus-samurai-adventure"] = function(HUB_TOOLS)
--- +1 Samurai Adventure | Rebirth, Anti-AFK, Open 3, Auto Farm, Auto World Boss, Auto Rush, Auto Retry and Auto Skill | v1.18.0
+-- +1 Samurai Adventure | Rebirth, Anti-AFK, Open 3, Auto Farm, Auto World Boss, Auto Rush, Auto Retry and Auto Skill | v1.18.2
 -- Game: https://www.roblox.com/games/120076752101491
 -- Build the standalone module with tools/release.py to include the shared factory.
 -- The hub passes its own instance. Telegram delivery requires explicit opt-in.
 --
 -- HOW TO USE
--- Run through Roblox Hub v2.17.0 for all shared controls. Only Anti-AFK
+-- Run through Roblox Hub for all shared controls. Only Anti-AFK
 -- starts ON when VirtualUser is available. Recording requires opt-in.
 -- The embedded hub offers guided setup and compacts its board while the user
 -- touches the real game icon. Natural learning and explicit manual selection
@@ -1043,7 +1043,7 @@ HUB_MODULES["one-plus-samurai-adventure"] = function(HUB_TOOLS)
 -- Enable Auto Rebirth as wanted. Auto Open 3 requires a visible enabled
 -- exact Open 3 button inside an egg popup and attempts at least 1.5 seconds apart.
 -- Enable Auto World Boss in the overworld to save a session-only return point.
--- The 20-stud destination belongs to one encounter. Leave is observed, never pressed.
+-- Follow the live boss and face it while in melee range. Leave is observed, never pressed.
 -- Auto Skill uses the visible Technique control when its cooldown expires.
 -- Auto Retry presses the observed Raid results button once without waiting for the countdown.
 -- Auto Relocate remembers Auto Fight before walking back to its anchor.
@@ -1115,7 +1115,7 @@ local S = {
     OpenInput = nil, OpenNext = "Activated", OpenFailures = 0,
     Learning = false, LearnConnections = {}, LearnEpoch = 0,
     Pick = nil, PickGesture = nil,
-    Epoch = 0, Version = "1.18.0", Embedded = false,
+    Epoch = 0, Version = "1.18.2", Embedded = false,
     ObserverEpoch = 0, ObserverState = "disabled", ObserverReason = "Passive recording is OFF.",
     Observation = nil,
     LearnedProfile = rememberedProfile, ObserverCallbacks = setmetatable({}, {__mode = "k"}),
@@ -1126,7 +1126,7 @@ local S = {
     EggStatus = "OFF",
     AutoRush = false, RushEpoch = 0, AutoSkill = false, SkillEpoch = 0,
     AutoWorldBoss = false, BossBusy = false,
-    WorldBoss = {phase="off", joins=0, casts=0, returns=0},
+    WorldBoss = {phase="off", joins=0, casts=0, returns=0, closeAttempts=0},
     Skill = {status="off", attempts=0},
     AutoRetry = false, RetryEpoch = 0, Retry = {status="off", attempts=0},
     AutoRespawn = false, RespawnBusy = false, RespawnFight = "on", RespawnAttempts = 0,
@@ -1334,7 +1334,7 @@ S.Collapsed = false
 make("UICorner", panel, {CornerRadius = UDim.new(0, 10)})
 local title = make("TextLabel", panel, {
     Size = UDim2.new(1, -44, 0, 32), Position = UDim2.fromOffset(8, 0),
-    Text = "SAMURAI v1.18.0 | Auto Rebirth", Active = true,
+    Text = "SAMURAI v1.18.2 | Auto Rebirth", Active = true,
     BackgroundTransparency = 1, TextColor3 = Color3.new(1, 1, 1),
     Font = Enum.Font.GothamBold, TextSize = 13,
     TextXAlignment = Enum.TextXAlignment.Left,
@@ -1403,7 +1403,7 @@ local function refresh()
     openEventButton.Text = "Mo: " .. S.OpenMode
     learnButton.Text = S.Learning and "Huy chon" or "Chon nut mo"
     pickerLayer.Visible = S.Learning and (S.Embedded or not S.Collapsed)
-    title.Text = S.Collapsed and "SAMURAI v1.18.0" or "SAMURAI v1.18.0 | Auto Rebirth"
+    title.Text = S.Collapsed and "SAMURAI v1.18.2" or "SAMURAI v1.18.2 | Auto Rebirth"
     collapseButton.Text = S.Collapsed and "+" or "-"
     saveButton.BackgroundColor3 = S.Learning and S.Pick
         and Color3.fromRGB(45, 110, 77) or Color3.fromRGB(55, 66, 85)
@@ -2476,6 +2476,9 @@ connect(UIS.InputBegan, function(input)
     if pointer and S.RushPoint and os.clock() < S.RushUntil and input.Position
         and math.abs(input.Position.X - S.RushPoint.X) <= 3
         and math.abs(input.Position.Y - S.RushPoint.Y) <= 3 then return end
+    if S.BossBusy and Actions.bossInput and (pointer or input.UserInputType == Enum.UserInputType.Keyboard) then
+        Actions.bossInput()
+    end
     -- Respect a real touch even with recording off. Retry does not open Rebirth.
     if pointer and S.Running and Actions.manualRetry and playerGui:FindFirstChild("SamuraiRaidResults")
         and Actions.manualRetry(input) then
@@ -2588,6 +2591,7 @@ connect(UIS.InputChanged, function(input)
     end
 end)
 connect(UIS.InputEnded, function(input)
+    if S.BossBusy and Actions.bossInput and os.clock() >= S.RushUntil then Actions.bossInput() end
     local observation = S.Observation
     if observation and sameGesture(input, observation) then observation.Released = true end
 end)
@@ -2634,7 +2638,7 @@ tools.OnClear = function()
     Recovery.verifiedReach = nil
     S.RebirthPace = {resets = 0}
     Actions.clearRush()
-    S.WorldBoss.joins, S.WorldBoss.casts, S.WorldBoss.returns = 0, 0, 0
+    S.WorldBoss.joins, S.WorldBoss.casts, S.WorldBoss.returns, S.WorldBoss.closeAttempts = 0, 0, 0, 0
     S.Skill.attempts, S.RelocateFight = 0, nil
     S.Retry.attempts, S.Retry.lastDelayMs = 0, nil
     S.RebirthAttempt, S.RebirthGate = nil, nil
@@ -4429,7 +4433,6 @@ do
 
     -- Only the observed technique button can authorize a cast.
     local function readySkill()
-        if S.AutoWorldBoss and not Actions.bossCanCast() then return nil, "paused" end
         local character = player.Character
         local humanoid = character and character:FindFirstChildOfClass("Humanoid")
         if not humanoid or humanoid.Health <= 0 or S.RespawnBusy or S.RebirthBusy or Recovery.pending
@@ -4454,6 +4457,7 @@ do
                 end
             end
         end
+        if S.AutoWorldBoss and not Actions.bossCanCast() then return nil, "paused" end
         return button
     end
     local nextCast = 0
@@ -4505,17 +4509,31 @@ do
         end
     end
 
-    -- Only the toggle captures the return anchor. The trip owns the entry
-    -- direction and destination, and is discarded after each return.
+    -- The toggle owns the return anchor. Each trip tracks only its own boss and menus.
     local stats, session = S.WorldBoss
     local BIND = "__Samurai_WorldBoss"
     local labels = {off="OFF", waiting="Đã neo · chờ boss", joining="Đang vào boss",
-        advancing="Tiến 20 studs", fighting="Giữ vị trí · dùng skill",
+        searching="Tìm boss", advancing="Áp sát boss", fighting="Đang dùng skill",
         checking="Chờ xác nhận map", returning="Đang chạy về neo"}
     function Actions.bossSummary()
+        if stats.phase == "searching" and stats.encounter == "orochi" then
+            if stats.targetSource == "ambiguous" then return "Orochi · nhiều mục tiêu" end
+            if stats.targetSource == "missing" then return "Orochi · chưa thấy boss" end
+            return "Đang tìm Orochi"
+        end
         return labels[stats.phase]
     end
+    -- Save the setting on the exact humanoid that we turn. A respawn can
+    -- replace it before the next update, including while leaving the arena.
+    local turnOwner, savedAutoRotate
+    local function releaseFacing()
+        if not turnOwner then return end
+        local hum, previous = turnOwner, savedAutoRotate
+        turnOwner, savedAutoRotate = nil, nil
+        pcall(function() hum.AutoRotate = previous end)
+    end
     local function phase(value)
+        if value ~= "fighting" then releaseFacing() end
         if stats.phase == value then return end
         local previous = stats.phase
         stats.phase = value
@@ -4533,6 +4551,19 @@ do
             return actor:FindFirstChild("HumanoidRootPart"), hum
         end
     end
+    local function bossKey(value)
+        if type(value) ~= "string" then return "" end
+        return (clean(value):gsub("[%s%p]+", ""))
+    end
+    local function orochiName(value)
+        local id = bossKey(value):gsub("^worldboss", ""):gsub("^globalboss", ""):gsub("^boss", "")
+            :gsub("boss$", "")
+        return id == "orochi" or id == "yamatanoorochi" or id == "orochitheeightheaded"
+            or id == "orochitheeightheadedserpent" or id == "orochitheeightheadeddragon"
+    end
+    local function searchRadius(trip)
+        return trip.names.orochi and 640 or 256
+    end
     local function context()
         local map, conflict = Respawn.mapIdentity()
         local scene = Actions.matchContext()
@@ -4548,7 +4579,10 @@ do
         if scene == "boss" then
             -- A stale boss HUD on a normal map cannot authorize movement
             -- or a cast. Leave is only an indicator, never an action.
-            if map and map ~= "boss" then return "unknown" end
+            if map and map ~= "boss" then
+                local trip = session and session.trip
+                if not (trip and trip.names.orochi and orochiName(map)) then return "unknown" end
+            end
             local reach = shown(screen, "Group", "Leave", "Reach")
             if not reach or not reach:IsA("GuiButton") or not enabledButton(reach) then return "unknown" end
             if not Actions.onScreen(reach) then
@@ -4596,6 +4630,134 @@ do
         local live = shown(playerGui, "SamuraiHud", "Boss", "EventLive", "Join")
         if live then return "live", live end
     end
+    -- The arena can spawn a player facing any direction. Resolve a living
+    -- boss from the current encounter, never from the camera or the nearest NPC.
+    local function readBossNames(names, panel)
+        if not panel then return end
+        for _, item in ipairs(panel:GetDescendants()) do
+            if item:IsA("TextLabel") and visible(item) then
+                local field = bossKey(item.Name)
+                if field == "nameplate" or field == "bossname" or field == "progress"
+                    or field == "title" or field == "name" then
+                    local title = clean(item.Text):gsub("%s+is here.*$", ""):gsub("%s+%d+%%.*$", "")
+                    local full, short = bossKey(title), bossKey(title:match("^[^,]+"))
+                    if #short >= 3 and not short:match("^%d+$") and #full <= 96 then
+                        names[full], names[short] = true, true
+                        if orochiName(short) or orochiName(full) then names.orochi = true end
+                    end
+                end
+            end
+        end
+    end
+    local function encounterNames()
+        local names = {}
+        readBossNames(names, shown(playerGui, "SamuraiBossAlert", "Root", "BossCard"))
+        readBossNames(names, shown(playerGui, "SamuraiHud", "Boss", "EventLive"))
+        return names
+    end
+    local function livePart(model, trip)
+        if not model or not model:IsDescendantOf(workspace) or model == player.Character
+            or Players:GetPlayerFromCharacter(model) then return end
+        local hum = model:FindFirstChildOfClass("Humanoid")
+        local orochi = trip.names.orochi and (orochiName(model.Name)
+            or orochiName(hum and hum.DisplayName) or orochiName(model:GetAttribute("BossName")))
+        local health = model:GetAttribute("Health") or model:GetAttribute("HP")
+        if orochi then
+            hum = hum or model:FindFirstChildWhichIsA("Humanoid", true)
+            local hp = model:FindFirstChild("Health") or model:FindFirstChild("HP")
+            if hp and (hp:IsA("NumberValue") or hp:IsA("IntValue")) then health = hp.Value end
+        end
+        if hum and (hum.Health <= 0 or (hum.Parent ~= model and hum.Parent:IsA("Model")
+            and Players:GetPlayerFromCharacter(hum.Parent))) then return end
+        if type(health) == "number" and health <= 0 then return end
+        if not hum and not model:FindFirstChildWhichIsA("AnimationController", orochi == true)
+            and type(health) ~= "number" then return end
+        local part = model:FindFirstChild("HumanoidRootPart") or model.PrimaryPart
+            or model:FindFirstChild("RootPart") or model:FindFirstChild("Torso")
+        if not part and orochi then
+            -- Aim at the shared root or damage volume, not a random head.
+            for _, name in ipairs({"HumanoidRootPart", "Hitbox", "HitBox", "Hurtbox", "Root", "Body"}) do
+                local candidate = model:FindFirstChild(name, true)
+                if candidate and candidate:IsA("BasePart") then part = candidate; break end
+            end
+        end
+        if part and part:IsA("BasePart") and part:IsDescendantOf(model) then return part, hum, orochi end
+    end
+    local function rankActor(model, hum, names)
+        local id = bossKey(model.Name)
+        local explicit = model:GetAttribute("IsWorldBoss") == true or model:GetAttribute("IsGlobalBoss") == true
+            or model:GetAttribute("WorldBoss") == true or id == "worldboss" or id == "globalboss"
+        local match = names[id] or names[id:gsub("^worldboss", ""):gsub("^globalboss", "")]
+            or names[bossKey(hum and hum.DisplayName)]
+            or names[bossKey(model:GetAttribute("BossName"))]
+        if not match then
+            local head = model:FindFirstChild("Head")
+            local plate = head and head:FindFirstChildOfClass("BillboardGui")
+            if plate and plate.Enabled then
+                for _, label in ipairs(plate:GetDescendants()) do
+                    if label:IsA("TextLabel") and label.Visible and names[bossKey(label.Text)] then
+                        match = true
+                        break
+                    end
+                end
+            end
+        end
+        if explicit then return match and 4 or 3, "world-boss" end
+        if match then return 2, "event-name" end
+        -- Never fall through to a generic mob after the named boss dies.
+        if not next(names) and (id == "boss" or model:GetAttribute("IsBoss") == true) then return 1, "boss" end
+        return 0
+    end
+    local function findBoss(trip, root)
+        readBossNames(trip.names, shown(playerGui, "SamuraiGlobalBossHud", "Group"))
+        if trip.names.orochi then stats.encounter = "orochi" end
+        local seen, best, score, tied, source = {}, nil, 0, false, nil
+        local radius = searchRadius(trip)
+        local function consider(model)
+            if not model or seen[model] or not model:IsA("Model") then return end
+            seen[model] = true
+            local part, hum, orochi = livePart(model, trip)
+            if not part or (part.Position-root.Position).Magnitude > radius then return end
+            local rank, reason = rankActor(model, hum, trip.names)
+            if orochi then rank, reason = 5, "orochi" end
+            if rank == 1 and trip.identified then return end
+            if rank > score then
+                best, score, source, tied = model, rank, reason, false
+            elseif rank > 0 and rank == score then
+                tied = true
+            end
+        end
+        -- Use nearby parts for nested rigs. Also handle NPCs which are not
+        -- queryable, without traversing map geometry on every render frame.
+        local ok, parts = pcall(function() return workspace:GetPartBoundsInRadius(root.Position, radius) end)
+        if ok and parts then
+            local visited = {}
+            for _, part in ipairs(parts) do
+                -- A mesh may belong to a head submodel. Inspect each ancestor
+                -- once per query even when a rig has hundreds of parts.
+                local node = part.Parent
+                while node and node ~= workspace and not visited[node] do
+                    visited[node] = true
+                    consider(node)
+                    if not trip.names.orochi then break end
+                    node = node.Parent
+                end
+            end
+        end
+        for _, child in ipairs(workspace:GetChildren()) do
+            if child:IsA("Model") then consider(child)
+            elseif child:IsA("Folder") then
+                local name = clean(child.Name)
+                if not ok or name:find("npc",1,true) or name:find("boss",1,true)
+                    or name:find("enem",1,true) or name:find("mob",1,true) or name == "characters" then
+                    for _, model in ipairs(child:GetChildren()) do consider(model) end
+                end
+            end
+        end
+        if score > 1 then trip.identified = true end
+        if tied then return nil, "ambiguous" end
+        return best, source or "missing"
+    end
     local function sendJoin(s, source, button)
         local trip
         local function valid()
@@ -4606,7 +4768,9 @@ do
         -- Commit before invoking the handler. A delayed callback must not
         -- block arrival detection or submit the next invitation.
         local function dispatched()
-            trip = {deadline=os.clock()+30}
+            trip = {deadline=os.clock()+30, names=encounterNames()}
+            stats.targetSource = "searching"
+            stats.encounter = trip.names.orochi and "orochi" or nil
             s.trip, s.usedAlert, s.usedLive = trip, true, true
             s.sending = nil
             stats.joins = stats.joins + 1
@@ -4639,39 +4803,353 @@ do
             task.spawn(sendJoin, s, source, button)
         end
     end
-    local function atTarget(root, target)
-        local d = root.Position - target
-        return d.X*d.X + d.Z*d.Z <= .25^2 and math.abs(d.Y) <= 3
+    local function horizontal(delta)
+        return math.sqrt(delta.X*delta.X + delta.Z*delta.Z)
+    end
+    local function reach(part)
+        -- Leave room for the avatar's collision body and larger boss roots.
+        local size = part.Size
+        if size and type(size.X) == "number" and type(size.Z) == "number" then
+            return math.max(4, math.max(size.X, size.Z) * .5 + 1.5)
+        end
+        return 4
+    end
+    local facingCosine = math.cos(math.rad(1))
+    local function facingBoss(root, delta, distance)
+        -- Directly under the boss there is no unique yaw. Keep the last one.
+        if distance < .001 then return true end
+        local look = root.CFrame.LookVector
+        return math.abs(look.Y) < .001
+            and look.X*delta.X + look.Z*delta.Z >= distance*facingCosine
+    end
+    local function faceBoss(root, hum, delta, distance)
+        if turnOwner ~= hum then
+            releaseFacing()
+            turnOwner, savedAutoRotate = hum, hum.AutoRotate
+        end
+        if hum.AutoRotate then hum.AutoRotate = false end
+        if not facingBoss(root, delta, distance) then
+            local position = root.Position
+            root.CFrame = CFrame.lookAt(position, position + Vector3.new(delta.X, 0, delta.Z))
+        end
     end
     function Actions.bossCanCast()
         local trip = session and session.trip
-        if stats.phase ~= "fighting" or not trip or not trip.target or context() ~= "boss" then return false end
+        if stats.phase ~= "fighting" or not trip or context() ~= "boss" then return false end
         local root, hum = body()
-        if root ~= trip.root or not root or root.Anchored or hum.Sit or hum.PlatformStand
-            or hum.FloorMaterial == Enum.Material.Air or not atTarget(root, trip.target) then return false end
+        if not root or root ~= trip.root or root.Anchored or hum.Sit or hum.PlatformStand
+            or hum.FloorMaterial == Enum.Material.Air then return false end
+        local part = livePart(trip.boss, trip)
+        if not part or part ~= trip.part or hum ~= turnOwner then return false end
+        local delta = part.Position-root.Position
+        local distance = horizontal(delta)
+        if distance > reach(part)+.45 then return false end
         local velocity = root.AssemblyLinearVelocity
-        return not velocity or velocity.Magnitude <= CONFIG.StillSpeed
+        if velocity and velocity.Magnitude > CONFIG.StillSpeed then return false end
+        -- The boss can sidestep between a render frame and a ready skill.
+        -- Correct now so a moving target cannot starve the skill loop.
+        faceBoss(root, hum, delta, distance)
+        return facingBoss(root, delta, distance)
     end
     local function arena(trip, root, hum, now, dt)
         trip.homeAt, trip.lastArena, trip.seen = nil, root.Position, true
-        if not trip.target then
-            -- Capture spawn facing, before normal input can rotate the avatar.
-            -- The HUD can appear before a delayed spawn position update.
-            if trip.root ~= root or not trip.readyAt or (root.Position-trip.entry).Magnitude > 24 then
-                local look = root.CFrame.LookVector
-                local length = look and math.sqrt(look.X^2 + look.Z^2) or 0
-                if length < .001 or hum.FloorMaterial == Enum.Material.Air then return end
-                trip.root, trip.entry, trip.readyAt = root, root.Position, now + 1
-                trip.forward = Vector3.new(look.X/length, 0, look.Z/length)
-            end
-            if now < trip.readyAt then return end
-            trip.target = trip.entry + trip.forward * 20
+        if trip.root ~= root or not trip.readyAt then
+            trip.root, trip.readyAt, trip.nextScan = root, now + .6, 0
+            trip.boss, trip.target, trip.part = nil, nil, nil
+            tools.CancelWalk()
+            phase("searching")
         end
-        -- A knockback or a new character uses the same destination, never
-        -- another offset from the current position.
-        trip.root = root
-        if stats.phase == "fighting" and atTarget(root, trip.target) then return end
-        if tools.WalkStep(trip.target, dt) then phase("fighting") else phase("advancing") end
+        if now < trip.readyAt then return end
+        if hum.FloorMaterial == Enum.Material.Air then
+            tools.CancelWalk()
+            trip.target = nil
+            phase("searching")
+            return
+        end
+        if now >= trip.nextScan then
+            -- Keep spatial queries off the render callback. Revalidate the
+            -- character, encounter and scene before accepting the result.
+            trip.nextScan = now + (trip.boss and 1.25 or .5)
+            local epoch = trip.readyAt
+            task.defer(function()
+                if not session or session.trip ~= trip or trip.returning or trip.readyAt ~= epoch
+                    or body() ~= root or context() ~= "boss" then return end
+                local ok, boss, source = pcall(findBoss, trip, root)
+                if not ok then boss, source = nil, "unavailable" end
+                if boss ~= trip.boss then
+                    trip.boss, trip.target, trip.part = boss, nil, nil
+                    tools.CancelWalk()
+                    phase("searching")
+                end
+                stats.targetSource = source
+            end)
+        end
+        local part = livePart(trip.boss, trip)
+        if not part or (part.Position-root.Position).Magnitude > searchRadius(trip) then
+            if trip.boss then trip.nextScan, stats.targetSource = now, "missing" end
+            trip.boss, trip.target, trip.part = nil, nil, nil
+            tools.CancelWalk()
+            phase("searching")
+            return
+        end
+        trip.part = part
+        local delta, radius = part.Position-root.Position, reach(part)
+        local distance = horizontal(delta)
+        if distance <= radius + (stats.phase == "fighting" and .45 or .15) then
+            tools.CancelWalk()
+            trip.target = nil
+            faceBoss(root, hum, delta, distance)
+            phase("fighting")
+            return
+        end
+        -- Keep a stable goal for pathfinding until the boss moves. Approach
+        -- horizontally, since the boss's root can be well above the floor.
+        if not trip.target or horizontal(part.Position-trip.lastBoss) > .3
+            or horizontal(root.Position-trip.target) < .2 then
+            trip.lastBoss = part.Position
+            local step = (distance-radius) / distance
+            trip.target = root.Position + Vector3.new(delta.X*step, 0, delta.Z*step)
+        end
+        phase("advancing")
+        tools.WalkStep(trip.target, dt)
+    end
+    -- Home collision menus use a small Close control, often with a blank
+    -- Reach on top. Do not search their contents for arbitrary action buttons.
+    local closeNames = {close=true, closebutton=true, btnclose=true, closebtn=true, x=true, xbutton=true}
+    local function closeButton(panel)
+        local owner
+        local function inspect(parent)
+            for _, item in ipairs(parent:GetChildren()) do
+                if item:IsA("GuiObject") and visible(item) then
+                    local id = clean(item.Name)
+                    local glyph = isText(item) and clean(item.Text)
+                    if closeNames[id] or ((id == "button" or id == "textbutton") and (glyph == "x" or glyph == "×" or glyph == "✕" or glyph == "✖")) then
+                        if owner then return false end
+                        owner = item
+                    end
+                end
+            end
+            return true
+        end
+        if not inspect(panel) then return end
+        for _, name in ipairs({"Header", "Top", "TopBar", "TitleBar"}) do
+            local header, duplicate = oneChild(panel, name)
+            if duplicate or (header and visible(header) and not inspect(header)) then return end
+        end
+        if not owner or sensitiveUI(owner) then return end
+        local reach, duplicate = oneChild(owner, "Reach")
+        local hit = reach or owner
+        if duplicate or not hit:IsA("GuiButton") or not enabledButton(hit) or not Actions.onScreen(hit) then return end
+        local nodes = owner:GetDescendants()
+        table.insert(nodes, owner)
+        for _, node in ipairs(nodes) do
+            if visible(node) then
+                if node:IsA("TextBox") or (node:IsA("GuiButton") and node ~= owner and node ~= hit) then return end
+                local name = clean(node.Name)
+                if Actions.risky(name) or name == "confirm" or name == "paid" or name == "currency" then return end
+                if isText(node) then
+                    local caption = clean(node.Text)
+                    if caption ~= "" and caption ~= "x" and caption ~= "×" and caption ~= "✕"
+                        and caption ~= "✖" and caption ~= "close" and caption ~= "đóng" then return end
+                end
+            end
+        end
+        return hit
+    end
+    -- A game-owned Buy Item dialog can appear over an inventory that was
+    -- already open. Keep separate visibility records for these two panels.
+    local function buyItemPanel(screen, outer, id)
+        local named = id == "buyitem" or id == "buyitemgui" or id == "samuraibuyitem"
+            or id == "buyitemprompt" or id == "samuraibuyitemprompt"
+        local panel
+        if named or id == "purchaseprompt" or id == "samuraipurchaseprompt" then
+            panel = outer or shown(screen, "Root", "Panel") or shown(screen, "Main") or shown(screen, "Root")
+        else
+            for _, parent in ipairs({screen, outer}) do
+                for _, name in ipairs({"BuyItem", "BuyItemPrompt", "BuyItemDialog"}) do
+                    local sheet, duplicate = oneChild(parent, name)
+                    if duplicate then return end
+                    if sheet and visible(sheet) and not sheet:IsA("GuiButton") then
+                        if panel then return end
+                        panel = shown(sheet, "Panel") or shown(sheet, "Main") or sheet
+                        named = true
+                    end
+                end
+            end
+        end
+        if not panel or not panel:IsA("GuiObject") or panel:IsA("GuiButton") or sensitiveUI(panel) then return end
+        local title = shown(panel, "Title") or shown(panel, "Header", "Title")
+            or shown(panel, "TopBar", "Title") or shown(panel, "TitleBar", "Title")
+        -- A generic purchase dialog needs an explicit Buy Item title.
+        if title then
+            if not title:IsA("TextLabel") or bossKey(title.Text) ~= "buyitem" then return end
+        elseif not named then
+            return
+        end
+        return panel
+    end
+    local function homePanels(screen)
+        if not screen:IsA("ScreenGui") or not screen.Enabled or screen.Parent ~= playerGui
+            or ownedNode(screen) or sensitiveUI(screen) or oneChild(playerGui, screen.Name) ~= screen then return end
+        local id = bossKey(screen.Name)
+        for _, excluded in ipairs({"rebirth", "raid", "boss", "results", "invite", "trade",
+            "confirm", "chat", "settings", "alert", "notification"}) do
+            if id:find(excluded, 1, true) then return end
+        end
+        local outer = shown(screen, "Scene", "Body", "Panel") or shown(screen, "Panel")
+        local buy = buyItemPanel(screen, outer, id)
+        if not screen.Name:match("^Samurai") or id:find("hud",1,true) or id:find("buyitem",1,true)
+            or id:find("purchase",1,true) or id:find("dialog",1,true) or id:find("prompt",1,true) then
+            outer = nil
+        end
+        return buy, outer
+    end
+    function Actions.bossInput()
+        local trip = session and session.trip
+        if trip then trip.manualUntil = os.clock() + 1 end
+    end
+    local function closeOnWalk(s, trip, record, hit)
+        local function valid()
+            if session ~= s or s.trip ~= trip or stats.phase ~= "returning" or record.keep
+                or trip.windows[record.key] ~= record or not body() or not S.Running
+                or os.clock() < (trip.manualUntil or 0) or S.DispatchDepth > 0 or tools.Held
+                or UIS:GetFocusedTextBox() or game:GetService("GuiService").MenuIsOpen then return false end
+            local scene, map = context()
+            local buy, outer = homePanels(record.screen)
+            return scene == "world" and (not map or map == "home" or map == s.originMap)
+                and (buy or outer) == record.panel and closeButton(record.panel) == hit
+        end
+        local function sent()
+            record.sent = true
+            stats.closeAttempts = stats.closeAttempts + 1
+            interaction("worldBoss.close", {attempt=stats.closeAttempts})
+        end
+        pcall(press, hit, "Auto", S.LastInput, nil, nil, "world-boss-close", valid, sent)
+        record.pending = nil
+    end
+    local function scanWindows(s, trip, now, initial)
+        if not initial and now < trip.scanAt then return end
+        trip.scanAt = now + .15
+        local previous, current = trip.windows or {}, {}
+        local manual = now < (trip.manualUntil or 0)
+        local candidate, button
+        local function track(screen, panel, covered)
+            local key = panel and objectPathKey(panel)
+            if key then
+                local record = previous[key]
+                if not record or record.panel ~= panel then
+                    record = {key=key, screen=screen, panel=panel, keep=initial or manual or (record and record.keep)}
+                end
+                current[key] = record
+                if manual then record.keep = true end
+                if not covered and not candidate and not record.keep and not record.sent and not record.pending
+                    and now >= (record.nextTry or 0) then
+                    local hit = closeButton(panel)
+                    if hit then candidate, button = record, hit end
+                end
+            end
+        end
+        for _, screen in ipairs(playerGui:GetChildren()) do
+            local buy, outer = homePanels(screen)
+            if buy then track(screen, buy) end
+            if outer then track(screen, outer, buy ~= nil) end
+        end
+        -- A hidden panel is eligible again if a later collision reopens it.
+        trip.windows = current
+        if candidate then
+            candidate.pending, candidate.nextTry = true, now + .6
+            task.spawn(closeOnWalk, s, trip, candidate, button)
+        end
+    end
+    -- The Roblox purchase prompt is not part of PlayerGui. Route around
+    -- identifiable x50 Training Zone pads before contact on the Home leg.
+    local function trainingPad(part)
+        local node, training, x50 = part, false, false
+        local function read(value)
+            local id = bossKey(value)
+            training = training or id:find("trainingzone", 1, true) or id == "training"
+            x50 = x50 or id == "50" or id:match("x50%f[%D]") or id:match("%f[%d]50x")
+                or id == "trainingzone50"
+        end
+        for _ = 1, 5 do
+            if not node or node == workspace then break end
+            read(node.Name)
+            if not x50 then
+                local factor = node:GetAttribute("Multiplier") or node:GetAttribute("TrainingMultiplier")
+                if factor then read(tostring(factor)) end
+            end
+            if training and x50 then return true end
+            if node:IsA("BasePart") then
+                local sign = node:FindFirstChildOfClass("BillboardGui") or node:FindFirstChildOfClass("SurfaceGui")
+                if sign and sign.Enabled then
+                    for _, label in ipairs(sign:GetDescendants()) do
+                        if label:IsA("TextLabel") and label.Visible then read(label.Text) end
+                    end
+                    if training and x50 then return true end
+                end
+            end
+            node = node.Parent
+        end
+        return false
+    end
+    local function trainingDetour(start, anchor, passed)
+        local delta = anchor - start
+        local length = horizontal(delta)
+        if length < 1 then return end
+        local forward = Vector3.new(delta.X/length, 0, delta.Z/length)
+        local side = Vector3.new(-forward.Z, 0, forward.X)
+        local span = math.min(length, 120)
+        local parts = workspace:GetPartBoundsInRadius(start + forward*(span*.5), span*.5 + 16)
+        local first, last, left, right, pads = length, 0, 0, 0, {}
+        for _, part in ipairs(parts) do
+            if not passed[part] and part:IsA("BasePart") and part.Anchored then
+                local offset, size = part.Position-start, part.Size
+                local along = offset.X*forward.X + offset.Z*forward.Z
+                local across = offset.X*side.X + offset.Z*side.Z
+                -- The half diagonal also covers rotated pads. Allow for the
+                -- character's width and the walker's arrival tolerance.
+                local margin = math.max(10, horizontal(size)*.5 + 3)
+                if along > 0 and along < length and margin < 80 and math.abs(across) < margin
+                    and math.abs(offset.Y) <= size.Y*.5 + 8 and trainingPad(part) then
+                    first, last = math.min(first, along-margin), math.max(last, along+margin)
+                    left, right = math.min(left, across-margin), math.max(right, across+margin)
+                    table.insert(pads, part)
+                end
+            end
+        end
+        if last == 0 then return end
+        local shift = side * (right <= -left and right or left)
+        return {start + forward*math.max(0, first) + shift,
+            start + forward*math.min(length, last) + shift, pads=pads}
+    end
+    local function walkHome(s, trip, root, now, dt)
+        if trip.walkRoot ~= root then
+            trip.walkRoot, trip.detour, trip.zoneScan, trip.passed = root, nil, nil, {}
+        end
+        if not trip.detour and now >= (trip.zoneScan or 0) then
+            local initial = not trip.zoneScan
+            trip.zoneScan = now + 1
+            task.defer(function()
+                if session ~= s or s.trip ~= trip or stats.phase ~= "returning"
+                    or body() ~= root or context() ~= "world" then return end
+                local ok, route = pcall(trainingDetour, root.Position, s.anchor, trip.passed)
+                if ok and route then trip.detour = route end
+            end)
+            if initial then return false end
+        end
+        if trip.detour then
+            if tools.WalkStep(trip.detour[1], dt) then
+                table.remove(trip.detour, 1)
+                if #trip.detour == 0 then
+                    -- A nearby anchor can lie inside the clearance margin.
+                    -- Do not keep circling a pad after passing both corners.
+                    for _, part in ipairs(trip.detour.pads) do trip.passed[part] = true end
+                    trip.detour, trip.zoneScan = nil, nil
+                end
+            end
+            return false
+        end
+        return tools.WalkStep(s.anchor, dt)
     end
     local function home(s, trip, root, map, now, dt)
         if not trip.returning then
@@ -4685,12 +5163,23 @@ do
             trip.homeAt = trip.homeAt or now
             if now - trip.homeAt < 1 then return end
             trip.returning = true
+            scanWindows(s, trip, now, true)
         end
         phase("returning")
-        if tools.WalkStep(s.anchor, dt) then
+        if not trip.arrived then scanWindows(s, trip, now, false) end
+        if walkHome(s, trip, root, now, dt) then
+            -- Catch an X that appeared during the final step before retiring
+            -- this trip. Give its guarded callback one turn to start.
+            if not trip.arrived then
+                trip.arrived, trip.scanAt = true, 0
+                scanWindows(s, trip, now, false)
+                return
+            end
             stats.returns = stats.returns + 1
             s.trip = nil
             phase("waiting")
+        else
+            trip.arrived = nil
         end
     end
     local function tick(s, dt)
@@ -4708,6 +5197,7 @@ do
         end
         if not root or root.Anchored or hum.Sit or hum.PlatformStand or UIS:GetFocusedTextBox()
             or game:GetService("GuiService").MenuIsOpen then
+            if trip.returning then trip.manualUntil = now + .5 end
             scene = "unknown"
         end
         if scene == "boss" and not trip.returning then
@@ -4718,10 +5208,12 @@ do
         else
             tools.CancelWalk()
             trip.homeAt = nil
-            if not trip.target then trip.readyAt = nil end
+            trip.readyAt, trip.boss, trip.part, trip.target = nil, nil, nil, nil
             if trip.seen then phase("checking") end
         end
-        if stats.phase == "returning" or stats.phase == "advancing" then s.nextRead = nil end
+        if stats.phase == "returning" or stats.phase == "advancing" or stats.phase == "fighting" then
+            s.nextRead = nil
+        end
     end
     function Actions.setBoss(value)
         if S.AutoWorldBoss == value then return true end
@@ -5067,7 +5559,7 @@ end
 local FEATURES = {
     {id = "auto-rebirth", label = "Auto Rebirth", description = "Tự bấm Rebirth miễn phí khi icon đạt 100%. Giữ trạng thái Auto Fight sau Rebirth.", group = "Automation", kind = "toggle", field = "AutoRebirth"},
     {id = "setup-rebirth", label = "Thiết lập Auto Rebirth", description = "Hướng dẫn từng bước; hub thu nhỏ để chạm icon, học nút mở rồi bật Auto Rebirth.", group = "Bắt đầu", kind = "action"},
-    {id = "auto-world-boss", label = "Auto World Boss", description = "Lưu neo, vào boss, tiến 20 studs và dùng skill tại đó. Về Home tự chạy lại neo.", group = "Automation", kind = "toggle", field = "AutoWorldBoss"},
+    {id = "auto-world-boss", label = "Auto World Boss", description = "Áp sát, giữ hướng nhìn về boss và dùng skill. Về Home tự đóng cửa sổ mới và chạy về neo.", group = "Automation", kind = "toggle", field = "AutoWorldBoss"},
     {id = "auto-open-three", label = "Auto Open 3", description = "Attempt only one exact enabled Open 3 control in a visible egg popup; at least 1.5 seconds apart.", group = "Automation", kind = "toggle", field = "AutoOpenThree"},
     {id = "auto-respawn", label = "Auto Farm", description = "Tự hồi sinh khi kẹt map 60 giây với Auto Fight ON.", group = "Automation", kind = "toggle", field = "AutoRespawn"},
     {id = "auto-rush", label = "Auto Rush", description = "Chạm bong bóng x2/x3 khi xuất hiện.", group = "Automation", kind = "toggle", field = "AutoRush"},
@@ -5914,7 +6406,7 @@ print('[SASP Hub] Loaded. No external script downloads. All toggles OFF by defau
 
 end
 
--- Roblox Hub runtime v2.17.0. Build with tools/release.py package-hub.
+-- Roblox Hub runtime v2.17.2. Build with tools/release.py package-hub.
 -- HUB_VERSION, HUB_CATALOG and HUB_MODULES are injected at build time.
 -- All modules are local. Only explicit Telegram delivery uses outbound HTTP.
 
