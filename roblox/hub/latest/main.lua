@@ -1,8 +1,8 @@
 -- Generated Roblox Hub; modules are pinned and bundled locally.
-local HUB_VERSION = "v2.15.0"
-local HUB_CATALOG = {{["name"] = "+1 Samurai Adventure", ["placeIds"] = {120076752101491}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "executor", ["guiName"] = "__SAMURAI_AFK_REBIRTH_V1", ["hideMethod"] = "CancelSelection", ["key"] = "__SAMURAI_AFK_REBIRTH_V1", ["logMethod"] = "ExportLogs", ["preserveFields"] = {"OpenPath", "LearnedProfile"}, ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "eeb7f1ccaa7b006691d190b0210175a6925b508519c9fa42bfd7c33df5c1ded3", ["sharedVersion"] = "v1.6.0", ["slug"] = "one-plus-samurai-adventure", ["sourcePath"] = "games/one-plus-samurai-adventure/versions/v1.17.0/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v1.17.0"}, {["name"] = "Steal a Superpower!", ["placeIds"] = {74183246285569}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "global", ["guiName"] = "SASPSelfContainedHub", ["key"] = "SASPHubState", ["logMethod"] = "ExportLogs", ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "d36bc830905101f0fa753e50ed77a3f87a357d824071078126d04128865ff545", ["slug"] = "steal-a-superpower", ["sourcePath"] = "games/steal-a-superpower/versions/v0.2.0/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v0.2.0"}}
+local HUB_VERSION = "v2.17.0"
+local HUB_CATALOG = {{["name"] = "+1 Samurai Adventure", ["placeIds"] = {120076752101491}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "executor", ["guiName"] = "__SAMURAI_AFK_REBIRTH_V1", ["hideMethod"] = "CancelSelection", ["key"] = "__SAMURAI_AFK_REBIRTH_V1", ["logMethod"] = "ExportLogs", ["preserveFields"] = {"OpenPath", "LearnedProfile"}, ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "2583c0cac4970a0063536a3ef421b51ddc9058e45c393d7be8f494ffefa0371a", ["sharedVersion"] = "v1.8.0", ["slug"] = "one-plus-samurai-adventure", ["sourcePath"] = "games/one-plus-samurai-adventure/versions/v1.18.0/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v1.18.0"}, {["name"] = "Steal a Superpower!", ["placeIds"] = {74183246285569}, ["platforms"] = {"Android"}, ["runtime"] = {["environment"] = "global", ["guiName"] = "SASPSelfContainedHub", ["key"] = "SASPHubState", ["logMethod"] = "ExportLogs", ["runningField"] = "Running", ["stopMethod"] = "Stop"}, ["sha256"] = "d36bc830905101f0fa753e50ed77a3f87a357d824071078126d04128865ff545", ["slug"] = "steal-a-superpower", ["sourcePath"] = "games/steal-a-superpower/versions/v0.2.0/main.lua", ["status"] = "experimental", ["verifiedInGame"] = false, ["version"] = "v0.2.0"}}
 local HUB_MODULES = {}
--- Hub shared tools v1.6.0. The packager embeds this factory once.
+-- Hub shared tools v1.8.0. The packager embeds this factory once.
 -- All delivery is opt-in. Only the Telegram transport can read credentials.
 local function createHubTools(player, playerGui, env, options)
     local opts = options or {}
@@ -262,7 +262,7 @@ local function createHubTools(player, playerGui, env, options)
         local radius, entered = 0, S.LogStarted
         local lastScene, lastMap, nextMapRead = nil, nil, 0
         local BIND = "__RobloxHub_Relocate"
-        local active
+        local active, trip
         local function character()
             local model = player.Character
             local humanoid = model and model:FindFirstChildOfClass("Humanoid")
@@ -272,6 +272,7 @@ local function createHubTools(player, playerGui, env, options)
         local function status(s, phase, reason)
             if s.phase == phase and s.reason == reason then return end
             s.phase, s.reason = phase, reason
+            if s == trip then return end
             S.Record("relocate.state", {phase=phase, reason=reason, returns=s.returns, radius=radius})
         end
         local function release(s)
@@ -279,6 +280,7 @@ local function createHubTools(player, playerGui, env, options)
             s.owner = nil
             if owner then
                 pcall(function() owner:Move(Vector3.new(0, 0, 0), false) end)
+                if s == trip then return end
                 S.RelocateReleasedAt = os.clock()
                 if S.RelocateReleased then S.RelocateReleased() end
             end
@@ -318,7 +320,7 @@ local function createHubTools(player, playerGui, env, options)
                     if path.Status == Enum.PathStatus.Success then return path:GetWaypoints() end
                 end)
                 if path then pcall(function() path:Destroy() end) end
-                if s.pending ~= token or active ~= s then return end
+                if s.pending ~= token or (active ~= s and trip ~= s) then return end
                 s.pending = nil
                 if not ok or type(nodes) ~= "table" or #nodes < 2 then
                     s.retryAt = os.clock() + RETRY
@@ -377,12 +379,38 @@ local function createHubTools(player, playerGui, env, options)
             end
             if distance < .01 then release(s); return end
             status(s, "returning", s.waypoints and "path" or "direct")
-            if not s.owner and S.RelocateMoving then S.RelocateMoving() end
+            if s ~= trip and not s.owner and S.RelocateMoving then S.RelocateMoving() end
             s.owner = humanoid
             -- Ease off when one full-speed frame could overshoot the target.
             local stride = math.max(0, humanoid.WalkSpeed or 16) * math.min(dt or .05, .2)
             local divisor = math.max(distance, stride)
             humanoid:Move(Vector3.new(dx/divisor, 0, dz/divisor), false)
+        end
+        -- Modules that own a temporary destination drive the same walker
+        -- while RelocatePause is active. Never replace a user anchor, change
+        -- its radius, or fire Auto Fight restoration for a module walk.
+        function S.CancelWalk()
+            if not trip then return end
+            release(trip)
+            cancelRoute(trip)
+            trip = nil
+        end
+        function S.WalkStep(goal, dt)
+            local humanoid, root = character()
+            if not S.Running or not humanoid or humanoid.Sit or humanoid.PlatformStand
+                or root.Anchored or (active and active.owner) then
+                S.CancelWalk()
+                return false
+            end
+            if trip and (trip.humanoid ~= humanoid or trip.anchor ~= goal) then S.CancelWalk() end
+            local delta = goal - root.Position
+            if delta.X^2 + delta.Z^2 <= ARRIVE^2 and math.abs(delta.Y) <= 3 then
+                S.CancelWalk()
+                return humanoid.FloorMaterial ~= Enum.Material.Air
+            end
+            trip = trip or {anchor=goal, humanoid=humanoid}
+            steer(trip, humanoid, root.Position, os.clock(), dt)
+            return false
         end
         -- Track the map clock independently of the switch. A respawn in the
         -- same map does not reset the clock. Ignore missing labels during HUD rebuilds.
@@ -956,6 +984,7 @@ local function createHubTools(player, playerGui, env, options)
     end
     function S.StopAll(shuttingDown)
         S.InputPauseUntil = nil
+        S.CancelWalk()
         Relocate.set(false)
         local restored, restoreError = Landscape.set(false)
         S.Telegram.Disable()
@@ -988,13 +1017,13 @@ end
 local HUB_TOOLS
 
 HUB_MODULES["one-plus-samurai-adventure"] = function(HUB_TOOLS)
--- +1 Samurai Adventure | Rebirth, Anti-AFK, Open 3, Auto Farm, Auto Rush, Auto Retry and Auto Skill | v1.17.0
+-- +1 Samurai Adventure | Rebirth, Anti-AFK, Open 3, Auto Farm, Auto World Boss, Auto Rush, Auto Retry and Auto Skill | v1.18.0
 -- Game: https://www.roblox.com/games/120076752101491
 -- Build the standalone module with tools/release.py to include the shared factory.
 -- The hub passes its own instance. Telegram delivery requires explicit opt-in.
 --
 -- HOW TO USE
--- Run through Roblox Hub v2.15.0 for all shared controls. Only Anti-AFK
+-- Run through Roblox Hub v2.17.0 for all shared controls. Only Anti-AFK
 -- starts ON when VirtualUser is available. Recording requires opt-in.
 -- The embedded hub offers guided setup and compacts its board while the user
 -- touches the real game icon. Natural learning and explicit manual selection
@@ -1013,6 +1042,8 @@ HUB_MODULES["one-plus-samurai-adventure"] = function(HUB_TOOLS)
 -- the transition. It selects a binding without claiming that its callback works.
 -- Enable Auto Rebirth as wanted. Auto Open 3 requires a visible enabled
 -- exact Open 3 button inside an egg popup and attempts at least 1.5 seconds apart.
+-- Enable Auto World Boss in the overworld to save a session-only return point.
+-- The 20-stud destination belongs to one encounter. Leave is observed, never pressed.
 -- Auto Skill uses the visible Technique control when its cooldown expires.
 -- Auto Retry presses the observed Raid results button once without waiting for the countdown.
 -- Auto Relocate remembers Auto Fight before walking back to its anchor.
@@ -1084,7 +1115,7 @@ local S = {
     OpenInput = nil, OpenNext = "Activated", OpenFailures = 0,
     Learning = false, LearnConnections = {}, LearnEpoch = 0,
     Pick = nil, PickGesture = nil,
-    Epoch = 0, Version = "1.17.0", Embedded = false,
+    Epoch = 0, Version = "1.18.0", Embedded = false,
     ObserverEpoch = 0, ObserverState = "disabled", ObserverReason = "Passive recording is OFF.",
     Observation = nil,
     LearnedProfile = rememberedProfile, ObserverCallbacks = setmetatable({}, {__mode = "k"}),
@@ -1094,6 +1125,8 @@ local S = {
     AutoOpenThree = false, AutoOpen3 = false, EggEpoch = 0, EggNextAt = 0, EggAttempts = 0, EggCycles = 0,
     EggStatus = "OFF",
     AutoRush = false, RushEpoch = 0, AutoSkill = false, SkillEpoch = 0,
+    AutoWorldBoss = false, BossBusy = false,
+    WorldBoss = {phase="off", joins=0, casts=0, returns=0},
     Skill = {status="off", attempts=0},
     AutoRetry = false, RetryEpoch = 0, Retry = {status="off", attempts=0},
     AutoRespawn = false, RespawnBusy = false, RespawnFight = "on", RespawnAttempts = 0,
@@ -1103,6 +1136,7 @@ env[KEY] = S
 local Respawn, Recovery, Actions = {}, {}, {}
 local tools = HUB_TOOLS or createHubTools(player, playerGui, env, {moduleVersion=S.Version})
 function tools.RelocatePause()
+    if S.BossBusy then return "Auto World Boss" end
     if Actions.onResults then return "Kết quả" end
     if S.RespawnBusy then return "Auto Farm" end
     if tools.InputPauseUntil and os.clock() < tools.InputPauseUntil then return "Rebirth" end
@@ -1176,6 +1210,8 @@ S.ExportLogs = function()
             "Auto Rush=" .. tostring(S.AutoRush) .. " | " .. (Actions.rushSummary and Actions.rushSummary() or ""),
             "Auto Farm=" .. S.RespawnState .. " | reason=" .. S.RespawnReason .. " | recoveries=" .. S.RespawnRecoveries
                 .. " | map=" .. safeText(S.RespawnMap or "-") .. " | Auto Fight=" .. (S.RespawnAuto or "-"),
+            "Auto World Boss=" .. S.WorldBoss.phase .. " | joins=" .. S.WorldBoss.joins
+                .. " | casts=" .. S.WorldBoss.casts .. " | returns=" .. S.WorldBoss.returns,
             "Auto Retry=" .. S.Retry.status .. " | attempts=" .. S.Retry.attempts,
             "Auto Skill=" .. S.Skill.status .. " | attempts=" .. S.Skill.attempts,
             "Observer=" .. S.ObserverState .. " | recording=" .. tostring(tools.RecordEvents) .. " | pending=" .. tostring(S.Observation ~= nil),
@@ -1245,6 +1281,7 @@ S.Stop = function(reason)
     S.AutoOpenThree, S.AutoOpen3 = false, false
     if Actions.setRush then Actions.setRush(false) end
     if Actions.setSkill then Actions.setSkill(false) end
+    if Actions.setBoss then Actions.setBoss(false) end
     if Actions.setRetry then Actions.setRetry(false) end
     if tools.RelocateCancel then tools.RelocateCancel() end
     if Respawn.set then Respawn.set(false) end
@@ -1289,7 +1326,7 @@ S.Capabilities.inputSinkAll = pcall(function() pickerLayer.InputSink = Enum.Inpu
 logEvent("capabilities", S.Capabilities)
 local panel = make("Frame", gui, {
     Name = "SamuraiNativePanel",
-    Size = UDim2.fromOffset(272, 328), Position = UDim2.new(0, 12, 0, 40),
+    Size = UDim2.fromOffset(272, 364), Position = UDim2.new(0, 12, 0, 40),
     BackgroundColor3 = Color3.fromRGB(24, 27, 36), BorderSizePixel = 0,
     Active = true, ZIndex = 2,
 })
@@ -1297,7 +1334,7 @@ S.Collapsed = false
 make("UICorner", panel, {CornerRadius = UDim.new(0, 10)})
 local title = make("TextLabel", panel, {
     Size = UDim2.new(1, -44, 0, 32), Position = UDim2.fromOffset(8, 0),
-    Text = "SAMURAI v1.17.0 | Auto Rebirth", Active = true,
+    Text = "SAMURAI v1.18.0 | Auto Rebirth", Active = true,
     BackgroundTransparency = 1, TextColor3 = Color3.new(1, 1, 1),
     Font = Enum.Font.GothamBold, TextSize = 13,
     TextXAlignment = Enum.TextXAlignment.Left,
@@ -1331,6 +1368,8 @@ local stopButton = button("STOP", 140, 156, 124)
 stopButton.BackgroundColor3 = Color3.fromRGB(145, 47, 62)
 local rushButton = button("", 8, 196, 124)
 local skillButton = button("", 140, 196, 124)
+local bossButton = button("", 8, 236, 256)
+bossButton.Name = "AutoWorldBoss"
 local function label(y, height)
     return make("TextLabel", panel, {
         Position = UDim2.fromOffset(10, y), Size = UDim2.new(1, -20, 0, height),
@@ -1341,11 +1380,11 @@ local function label(y, height)
         Font = Enum.Font.Gotham, TextSize = 12, Text = "",
     })
 end
-status = label(236, 48)
-afkStatus = label(284, 36)
+status = label(274, 46)
+afkStatus = label(320, 36)
 local bodyControls = {
     afkButton, rebirthButton, openEventButton, eventButton,
-    learnButton, saveButton, copyLogButton, stopButton, rushButton, skillButton, status, afkStatus,
+    learnButton, saveButton, copyLogButton, stopButton, rushButton, skillButton, bossButton, status, afkStatus,
 }
 local function clampPanelPosition(x, y)
     local viewport = workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize
@@ -1357,13 +1396,14 @@ end
 local function refresh()
     afkButton.Text = "Anti-AFK: " .. (tools.AntiAFK and "ON" or "OFF")
     rushButton.Text = "Auto Rush: " .. (S.AutoRush and "ON" or "OFF")
+    bossButton.Text = "Auto World Boss · " .. (S.AutoWorldBoss and Actions.bossSummary() or "OFF")
     skillButton.Text = "Auto Skill: " .. (S.AutoSkill and "ON" or "OFF")
     rebirthButton.Text = "Rebirth: " .. (S.AutoRebirth and "ON" or "OFF")
     eventButton.Text = "Bam: " .. S.Mode
     openEventButton.Text = "Mo: " .. S.OpenMode
     learnButton.Text = S.Learning and "Huy chon" or "Chon nut mo"
     pickerLayer.Visible = S.Learning and (S.Embedded or not S.Collapsed)
-    title.Text = S.Collapsed and "SAMURAI v1.17.0" or "SAMURAI v1.17.0 | Auto Rebirth"
+    title.Text = S.Collapsed and "SAMURAI v1.18.0" or "SAMURAI v1.18.0 | Auto Rebirth"
     collapseButton.Text = S.Collapsed and "+" or "-"
     saveButton.BackgroundColor3 = S.Learning and S.Pick
         and Color3.fromRGB(45, 110, 77) or Color3.fromRGB(55, 66, 85)
@@ -1378,7 +1418,7 @@ S.SetCollapsed = function(value)
         S.CancelSelection("collapse")
     end
     S.Collapsed = collapsed
-    panel.Size = collapsed and UDim2.fromOffset(196, 34) or UDim2.fromOffset(272, 328)
+    panel.Size = collapsed and UDim2.fromOffset(196, 34) or UDim2.fromOffset(272, 364)
     for _, control in ipairs(bodyControls) do control.Visible = not collapsed end
     clampPanelPosition(panel.Position.X.Offset, panel.Position.Y.Offset)
     refresh()
@@ -1445,6 +1485,10 @@ connect(rushButton.Activated, function()
 end)
 connect(skillButton.Activated, function()
     local ok, reason = S.SetFeature("auto-skill", not S.AutoSkill)
+    if not ok then report(reason) end
+end)
+connect(bossButton.Activated, function()
+    local ok, reason = S.SetFeature("auto-world-boss", not S.AutoWorldBoss)
     if not ok then report(reason) end
 end)
 connect(rebirthButton.Activated, function()
@@ -1911,7 +1955,7 @@ local function press(buttonObject, mode, input, preferred, epoch, target, guard,
         if not S.Running or S.Learning or S.Observation then return false end
         if S.Guidance and not S.Guidance.Enabled then return false end
         if guard then return guard() end
-        if S.RespawnBusy then return false end
+        if S.RespawnBusy or S.BossBusy then return false end
         if target == "egg-open-three" then return S.AutoOpenThree and S.EggEpoch == epoch end
         return S.AutoRebirth and S.Epoch == epoch
     end
@@ -2554,6 +2598,7 @@ tools.ReportData = function()
         observerState = S.ObserverState, observerReason = S.ObserverReason,
         autoRush = S.AutoRush, rush = Actions.rushReport(),
         autoRetry = S.AutoRetry, retry = serializable(S.Retry),
+        autoWorldBoss = S.AutoWorldBoss, worldBoss = serializable(S.WorldBoss),
         autoSkill = S.AutoSkill, skill = serializable(S.Skill), relocateFight = S.RelocateFight,
         autoRebirth = S.AutoRebirth, autoOpenThree = S.AutoOpenThree, pending = S.Observation ~= nil,
         autoRespawn = S.AutoRespawn, respawnState = S.RespawnState, respawnReason = S.RespawnReason,
@@ -2589,6 +2634,7 @@ tools.OnClear = function()
     Recovery.verifiedReach = nil
     S.RebirthPace = {resets = 0}
     Actions.clearRush()
+    S.WorldBoss.joins, S.WorldBoss.casts, S.WorldBoss.returns = 0, 0, 0
     S.Skill.attempts, S.RelocateFight = 0, nil
     S.Retry.attempts, S.Retry.lastDelayMs = 0, nil
     S.RebirthAttempt, S.RebirthGate = nil, nil
@@ -2616,7 +2662,7 @@ end
 
 local function rebirthActive(epoch)
     return S.Running and S.AutoRebirth and S.Epoch == epoch and not S.Learning
-        and not S.Observation and not S.RespawnBusy and not (S.Guidance and not S.Guidance.Enabled)
+        and not S.Observation and not S.RespawnBusy and not S.BossBusy and not (S.Guidance and not S.Guidance.Enabled)
 end
 
 -- Scope the badge to the canonical icon, or to the resolved opener in
@@ -4022,7 +4068,8 @@ do
     -- Do not walk the entire game UI on every frame.
     function Respawn.mapIdentity()
         local view = {}
-        local hud = oneChild(playerGui, "SamuraiHud")
+        local hud, duplicate = oneChild(playerGui, "SamuraiHud")
+        if duplicate then return nil, true end
         local function labels(parent)
             if not parent then return end
             for _, node in ipairs(parent:GetChildren()) do
@@ -4030,6 +4077,8 @@ do
                     local name = key(node.Name)
                     if mapNames[name] or name == "world" or name == "map" or name == "stage"
                         or name == "zone" or name == "area" then
+                        local value = key(node.Text)
+                        if value == "loading" or value == "?" then view.loading = true end
                         readMap(view, node.Text, node)
                     end
                 end
@@ -4042,7 +4091,8 @@ do
             labels(farm and oneChild(farm, "Top"))
         end
         readMapAttributes(view, player.Character)
-        if not view.conflict then return view.map end
+        if view.conflict or view.loading then return nil, true end
+        return view.map, false
     end
     local function distance(a, b)
         if not a or not b then return 0 end
@@ -4106,13 +4156,20 @@ do
         local humanoid = character:FindFirstChildOfClass("Humanoid")
         if humanoid and humanoid.Health > 0 then return humanoid end
     end
-    local function busy()
+    local function busy(joining)
         return S.RebirthBusy or Recovery.pending or Recovery.opening or Recovery.down or popupPending(nil)
             or S.DispatchDepth > 0 or S.Learning or S.Observation or (S.Guidance and not S.Guidance.Enabled)
             or tools.Held or tools.AfkBusy or os.clock() < (tools.InputPauseUntil or 0)
             or game:GetService("GuiService").MenuIsOpen or UIS:GetFocusedTextBox()
-            or (tools.AutoRelocate and tools.RelocateReport().phase == "returning")
+            or (not joining and tools.AutoRelocate and tools.RelocateReport().phase == "returning")
     end
+    -- Share the same exclusions as a respawn, except that an invitation
+    -- may interrupt a walk. The shared walker yields on the next step.
+    function Actions.joinReady()
+        return S.Running and not S.RespawnBusy and living(player.Character) and not busy(true)
+    end
+    Actions.onScreen = onScreen
+    Actions.risky = risky
     local function request(character, now)
         local humanoid = living(character)
         if not humanoid or busy() then return end
@@ -4210,7 +4267,9 @@ do
             session.home = nil
         end
         local reason, detail
-        if not living(view.character) then
+        if S.BossBusy then
+            reason, detail = "world-boss", "Chờ World Boss"
+        elseif not living(view.character) then
             reason, detail = "character", "Chờ nhân vật"
         elseif view.conflict or Actions.matchContext() ~= "world" or view.map == "boss" then
             reason, detail = "context", "Chờ map thường"
@@ -4307,7 +4366,7 @@ do
     end
     function tools.RelocateMoving()
         pending = nil
-        if not Actions.fightBeforeMove and not Recovery.pending and not S.RespawnBusy then
+        if not S.BossBusy and not Actions.fightBeforeMove and not Recovery.pending and not S.RespawnBusy then
             Actions.fightBeforeMove = Respawn.readFight()
         end
     end
@@ -4336,7 +4395,7 @@ do
                 end
             elseif actual and button and not request.sent and now >= request.stableAt + .15 then
                 local function valid()
-                    if not live(request) or S.RespawnBusy or Recovery.pending or S.RebirthBusy
+                    if not live(request) or S.BossBusy or S.RespawnBusy or Recovery.pending or S.RebirthBusy
                         or tools.Held or Recovery.down or S.DispatchDepth > 0 or Actions.resultsVisible() then return false end
                     local current, target = Respawn.readFight()
                     return current == actual and target == button and enabledButton(button)
@@ -4370,6 +4429,7 @@ do
 
     -- Only the observed technique button can authorize a cast.
     local function readySkill()
+        if S.AutoWorldBoss and not Actions.bossCanCast() then return nil, "paused" end
         local character = player.Character
         local humanoid = character and character:FindFirstChildOfClass("Humanoid")
         if not humanoid or humanoid.Health <= 0 or S.RespawnBusy or S.RebirthBusy or Recovery.pending
@@ -4397,12 +4457,20 @@ do
         return button
     end
     local nextCast = 0
+    -- One dispatcher and one cooldown across both switches. A boss trip
+    -- owns the scope even when the standalone Auto Skill switch is ON.
+    function Actions.syncSkill()
+        S.SkillEpoch = S.SkillEpoch + 1
+        local enabled = (S.AutoWorldBoss and S.WorldBoss.phase == "fighting")
+            or (not S.AutoWorldBoss and S.AutoSkill)
+        S.Skill.status = enabled and "waiting" or S.AutoWorldBoss and "paused" or "off"
+        if enabled then task.spawn(Actions.runSkill, S.SkillEpoch) end
+    end
     function Actions.setSkill(value)
         if value == S.AutoSkill then return end
-        S.AutoSkill, S.SkillEpoch = value, S.SkillEpoch + 1
-        S.Skill.status = value and "waiting" or "off"
+        S.AutoSkill = value
         logEvent("toggle.skill", {enabled=value})
-        if value then task.spawn(Actions.runSkill, S.SkillEpoch) end
+        if not S.AutoWorldBoss then Actions.syncSkill() end
     end
     function Actions.skillSummary()
         local labels = {off="OFF", waiting="Chờ kỹ năng", cooldown="Chờ hồi chiêu", paused="Tạm nghỉ",
@@ -4414,10 +4482,11 @@ do
         if not button then S.Skill.status = reason; return end
         local epoch = S.SkillEpoch
         local function valid()
-            return S.AutoSkill and S.SkillEpoch == epoch and readySkill() == button
+            return S.SkillEpoch == epoch and (S.AutoWorldBoss or S.AutoSkill) and readySkill() == button
         end
         local sent = press(button, "Auto", S.LastInput, nil, epoch, "auto-skill", valid, function()
             nextCast = os.clock() + .5
+            if S.AutoWorldBoss then S.WorldBoss.casts = S.WorldBoss.casts + 1 end
             S.Skill.attempts = S.Skill.attempts + 1
             interaction("skill.attempt", {attempt=S.Skill.attempts})
         end)
@@ -4426,15 +4495,270 @@ do
             if not sent then nextCast = os.clock() + 2 end
         end
     end
-    -- One worker per enable. A suspended callback cannot block a fresh
-    -- enable, resume a stale handler or overwrite the new worker's status.
+    -- Revoke suspended callbacks whenever the owner or encounter changes.
     function Actions.runSkill(epoch)
-        while S.Running and S.AutoSkill and S.SkillEpoch == epoch do
+        while S.Running and (S.AutoWorldBoss or S.AutoSkill) and S.SkillEpoch == epoch do
             if os.clock() >= nextCast and not pcall(cast) and S.SkillEpoch == epoch then
                 nextCast, S.Skill.status = os.clock() + 2, "blocked"
             end
             task.wait(.25)
         end
+    end
+
+    -- Only the toggle captures the return anchor. The trip owns the entry
+    -- direction and destination, and is discarded after each return.
+    local stats, session = S.WorldBoss
+    local BIND = "__Samurai_WorldBoss"
+    local labels = {off="OFF", waiting="Đã neo · chờ boss", joining="Đang vào boss",
+        advancing="Tiến 20 studs", fighting="Giữ vị trí · dùng skill",
+        checking="Chờ xác nhận map", returning="Đang chạy về neo"}
+    function Actions.bossSummary()
+        return labels[stats.phase]
+    end
+    local function phase(value)
+        if stats.phase == value then return end
+        local previous = stats.phase
+        stats.phase = value
+        if previous == "fighting" or value == "fighting" or previous == "off" or value == "off" then
+            Actions.syncSkill()
+        end
+        S.BossBusy = value ~= "waiting" and value ~= "off"
+        interaction("worldBoss.phase", {phase=value})
+        refresh()
+    end
+    local function body()
+        local actor = player.Character
+        local hum = actor and actor:FindFirstChildOfClass("Humanoid")
+        if actor and actor.Parent and hum and hum.Health > 0 then
+            return actor:FindFirstChild("HumanoidRootPart"), hum
+        end
+    end
+    local function context()
+        local map, conflict = Respawn.mapIdentity()
+        local scene = Actions.matchContext()
+        if conflict or scene == "results" or scene == "round" then return "unknown" end
+        local screen, duplicate = oneChild(playerGui, "SamuraiGlobalBossHud")
+        if duplicate then return "unknown" end
+        -- These screens may stay enabled with hidden content between rounds.
+        -- Only the visible raid panels or conflicting copies block this trip.
+        for _, name in ipairs({"SamuraiRaidResults", "SamuraiRaidHud"}) do
+            local _, ambiguous = oneChild(playerGui, name)
+            if ambiguous then return "unknown" end
+        end
+        if scene == "boss" then
+            -- A stale boss HUD on a normal map cannot authorize movement
+            -- or a cast. Leave is only an indicator, never an action.
+            if map and map ~= "boss" then return "unknown" end
+            local reach = shown(screen, "Group", "Leave", "Reach")
+            if not reach or not reach:IsA("GuiButton") or not enabledButton(reach) then return "unknown" end
+            if not Actions.onScreen(reach) then
+                -- IgnoreGuiInset puts some mobile controls above Y=0.
+                local p, size = reach.AbsolutePosition, reach.AbsoluteSize
+                local x, y = p.X + size.X/2, p.Y + size.Y/2
+                local ok, inset = pcall(function() return game:GetService("GuiService"):GetGuiInset().Y end)
+                if size.X <= 0 or size.Y <= 0 or x < 0 or x >= workspace.CurrentCamera.ViewportSize.X
+                    or y >= 0 or not ok or y < -math.min(inset, 128) then return "unknown" end
+            end
+            return "boss"
+        end
+        if map == "boss" or shown(screen, "Group") then return "unknown" end
+        return "world", map
+    end
+    -- Validate the complete Join region. The blank Reach overlay can have
+    -- a sibling price outside Button. An unsafe alert also vetoes EventLive.
+    local function joinButton(holder, live)
+        local button = holder and oneChild(holder, "Button")
+        if not button or not visible(button) or sensitiveUI(button) then return end
+        local reach = oneChild(button, "Reach")
+        if not reach or not reach:IsA("GuiButton") or not enabledButton(reach)
+            or not Actions.onScreen(reach) or blockedButton(reach) then return end
+        if button:IsA("GuiButton") and not enabledButton(button) then return end
+        if live then
+            local label = oneChild(button, "Label")
+            if not label or not visible(label) or not isText(label) or clean(label.Text) ~= "join" then return end
+        end
+        for _, node in ipairs(holder:GetDescendants()) do
+            if visible(node) then
+                if node:IsA("TextBox") or (node:IsA("GuiButton") and node ~= reach and node ~= button) then return end
+                local name = clean(node.Name)
+                local text = isText(node) and clean(node.Text) or ""
+                if Actions.risky(name) or name:find("currency",1,true) or name:find("coin",1,true)
+                    or name:find("paid",1,true) or (text ~= "" and text ~= "join") then return end
+            end
+        end
+        return reach
+    end
+    local function invitation()
+        local alert, duplicate = oneChild(playerGui, "SamuraiBossAlert")
+        if duplicate then return "alert" end
+        local card = shown(alert, "Root", "BossCard")
+        if card then return "alert", shown(card, "Join") end
+        local live = shown(playerGui, "SamuraiHud", "Boss", "EventLive", "Join")
+        if live then return "live", live end
+    end
+    local function sendJoin(s, source, button)
+        local trip
+        local function valid()
+            if session ~= s or s.trip ~= trip or context() ~= "world" or not Actions.joinReady() then return false end
+            local current, holder = invitation()
+            return current == source and joinButton(holder, source == "live") == button
+        end
+        -- Commit before invoking the handler. A delayed callback must not
+        -- block arrival detection or submit the next invitation.
+        local function dispatched()
+            trip = {deadline=os.clock()+30}
+            s.trip, s.usedAlert, s.usedLive = trip, true, true
+            s.sending = nil
+            stats.joins = stats.joins + 1
+            tools.RelocateCancel()
+            phase("joining")
+            interaction("worldBoss.join", {source=source, attempt=stats.joins})
+        end
+        pcall(press, button, "Auto", S.LastInput, nil, nil, "world-boss-join", valid, dispatched)
+        if session == s and not trip then
+            s.tryAt, s.sending = os.clock()+1, nil
+        end
+    end
+    local function waitForInvite(s, now)
+        local source, holder = invitation()
+        if source ~= "alert" then s.usedAlert = false end
+        if not source then
+            s.usedLive, s.liveAt = false, nil
+            return
+        elseif source == "alert" then
+            s.usedLive = true
+            if s.usedAlert then return end
+        else
+            s.liveAt = s.liveAt or now
+            if s.usedLive or now - s.liveAt < 1 then return end
+        end
+        if s.sending or now < (s.tryAt or 0) or context() ~= "world" or not Actions.joinReady() then return end
+        local button = joinButton(holder, source == "live")
+        if button then
+            s.sending = true
+            task.spawn(sendJoin, s, source, button)
+        end
+    end
+    local function atTarget(root, target)
+        local d = root.Position - target
+        return d.X*d.X + d.Z*d.Z <= .25^2 and math.abs(d.Y) <= 3
+    end
+    function Actions.bossCanCast()
+        local trip = session and session.trip
+        if stats.phase ~= "fighting" or not trip or not trip.target or context() ~= "boss" then return false end
+        local root, hum = body()
+        if root ~= trip.root or not root or root.Anchored or hum.Sit or hum.PlatformStand
+            or hum.FloorMaterial == Enum.Material.Air or not atTarget(root, trip.target) then return false end
+        local velocity = root.AssemblyLinearVelocity
+        return not velocity or velocity.Magnitude <= CONFIG.StillSpeed
+    end
+    local function arena(trip, root, hum, now, dt)
+        trip.homeAt, trip.lastArena, trip.seen = nil, root.Position, true
+        if not trip.target then
+            -- Capture spawn facing, before normal input can rotate the avatar.
+            -- The HUD can appear before a delayed spawn position update.
+            if trip.root ~= root or not trip.readyAt or (root.Position-trip.entry).Magnitude > 24 then
+                local look = root.CFrame.LookVector
+                local length = look and math.sqrt(look.X^2 + look.Z^2) or 0
+                if length < .001 or hum.FloorMaterial == Enum.Material.Air then return end
+                trip.root, trip.entry, trip.readyAt = root, root.Position, now + 1
+                trip.forward = Vector3.new(look.X/length, 0, look.Z/length)
+            end
+            if now < trip.readyAt then return end
+            trip.target = trip.entry + trip.forward * 20
+        end
+        -- A knockback or a new character uses the same destination, never
+        -- another offset from the current position.
+        trip.root = root
+        if stats.phase == "fighting" and atTarget(root, trip.target) then return end
+        if tools.WalkStep(trip.target, dt) then phase("fighting") else phase("advancing") end
+    end
+    local function home(s, trip, root, map, now, dt)
+        if not trip.returning then
+            tools.CancelWalk()
+            phase("checking")
+            -- Compact HUD: require a world control and a real spawn change.
+            -- Losing the arena overlay alone must never start the walk.
+            local arrived = map == "home" or (not map and (root ~= trip.root
+                or (root.Position - trip.lastArena).Magnitude > 4) and Respawn.readFight())
+            if not arrived then trip.homeAt = nil; return end
+            trip.homeAt = trip.homeAt or now
+            if now - trip.homeAt < 1 then return end
+            trip.returning = true
+        end
+        phase("returning")
+        if tools.WalkStep(s.anchor, dt) then
+            stats.returns = stats.returns + 1
+            s.trip = nil
+            phase("waiting")
+        end
+    end
+    local function tick(s, dt)
+        local now, trip = os.clock(), s.trip
+        if now < (s.nextRead or 0) then return end
+        s.nextRead = now + .1
+        if not trip then waitForInvite(s, now); return end
+        if not shown(playerGui, "SamuraiBossAlert", "Root", "BossCard") then s.usedAlert = false end
+        local scene, map = context()
+        local root, hum = body()
+        if not trip.seen and now >= trip.deadline and scene == "world" then
+            s.trip = nil
+            phase("waiting")
+            return
+        end
+        if not root or root.Anchored or hum.Sit or hum.PlatformStand or UIS:GetFocusedTextBox()
+            or game:GetService("GuiService").MenuIsOpen then
+            scene = "unknown"
+        end
+        if scene == "boss" and not trip.returning then
+            arena(trip, root, hum, now, dt)
+        elseif scene == "world" and trip.seen and (not trip.returning
+            or not map or map == "home" or map == s.originMap) then
+            home(s, trip, root, map, now, dt)
+        else
+            tools.CancelWalk()
+            trip.homeAt = nil
+            if not trip.target then trip.readyAt = nil end
+            if trip.seen then phase("checking") end
+        end
+        if stats.phase == "returning" or stats.phase == "advancing" then s.nextRead = nil end
+    end
+    function Actions.setBoss(value)
+        if S.AutoWorldBoss == value then return true end
+        if not value then
+            local old = session
+            session, S.AutoWorldBoss = nil, false
+            if old.bound then pcall(function() old.run:UnbindFromRenderStep(BIND) end) end
+            tools.CancelWalk()
+            phase("off")
+            return true
+        end
+        local root = body()
+        local scene, map = context()
+        if not root or S.RespawnBusy or scene ~= "world" then
+            return false, "Hãy bật ở map thường khi nhân vật còn sống để lưu điểm neo."
+        end
+        local p = root.Position
+        local s = {anchor=Vector3.new(p.X, p.Y, p.Z), originMap=map}
+        session, S.AutoWorldBoss = s, true
+        phase("waiting")
+        local function step(dt)
+            if session ~= s or not S.Running then return end
+            local ok, err = pcall(tick, s, dt)
+            if not ok and session == s then
+                S.LastError = safeText(err)
+                Actions.setBoss(false)
+                logEvent("worldBoss.error", {reason="update-failed"})
+            end
+        end
+        s.run = game:GetService("RunService")
+        s.bound = pcall(function() s.run:BindToRenderStep(BIND, 191, step) end)
+        if not s.bound then
+            task.spawn(function()
+                while session == s and S.Running do step(.05); task.wait(.05) end
+            end)
+        end
+        return true
     end
 end
 
@@ -4553,7 +4877,7 @@ end
 local function featureAvailability(id)
     if not S.Running then return false, "Module has stopped. Reload it first." end
     if (id == "auto-rebirth" or id == "auto-open-three" or id == "auto-respawn" or id == "auto-skill"
-        or id == "auto-retry") and type(getconnections) ~= "function" then
+        or id == "auto-world-boss" or id == "auto-retry") and type(getconnections) ~= "function" then
         return false, "Executor does not provide getconnections."
     end
     if (id == "learn-opener" or id == "record-events" or id == "auto-rush") and type(playerGui.GetGuiObjectsAtPosition) ~= "function" then
@@ -4743,6 +5067,7 @@ end
 local FEATURES = {
     {id = "auto-rebirth", label = "Auto Rebirth", description = "Tự bấm Rebirth miễn phí khi icon đạt 100%. Giữ trạng thái Auto Fight sau Rebirth.", group = "Automation", kind = "toggle", field = "AutoRebirth"},
     {id = "setup-rebirth", label = "Thiết lập Auto Rebirth", description = "Hướng dẫn từng bước; hub thu nhỏ để chạm icon, học nút mở rồi bật Auto Rebirth.", group = "Bắt đầu", kind = "action"},
+    {id = "auto-world-boss", label = "Auto World Boss", description = "Lưu neo, vào boss, tiến 20 studs và dùng skill tại đó. Về Home tự chạy lại neo.", group = "Automation", kind = "toggle", field = "AutoWorldBoss"},
     {id = "auto-open-three", label = "Auto Open 3", description = "Attempt only one exact enabled Open 3 control in a visible egg popup; at least 1.5 seconds apart.", group = "Automation", kind = "toggle", field = "AutoOpenThree"},
     {id = "auto-respawn", label = "Auto Farm", description = "Tự hồi sinh khi kẹt map 60 giây với Auto Fight ON.", group = "Automation", kind = "toggle", field = "AutoRespawn"},
     {id = "auto-rush", label = "Auto Rush", description = "Chạm bong bóng x2/x3 khi xuất hiện.", group = "Automation", kind = "toggle", field = "AutoRush"},
@@ -4801,6 +5126,9 @@ S.GetFeatures = function()
         if definition.id == "auto-rush" then
             feature.description = Actions.rushSummary()
             feature.shortDescription = Actions.rushSummary(true)
+        elseif definition.id == "auto-world-boss" and feature.enabled then
+            feature.description = Actions.bossSummary()
+            feature.shortDescription = feature.description
         elseif definition.id == "auto-retry" and feature.enabled then
             feature.description = Actions.retrySummary()
         elseif definition.id == "auto-skill" and feature.enabled then
@@ -4820,7 +5148,8 @@ S.SetFeature = function(id, value)
     if not S.Running then return false, "Module has stopped." end
     if tools.Owns(id) then return tools.SetFeature(id, value) end
     if type(value) ~= "boolean" then return false, "Feature value must be a boolean." end
-    if id ~= "auto-rebirth" and id ~= "auto-open-three" and id ~= "auto-respawn" and id ~= "auto-rush" and id ~= "auto-skill" and id ~= "auto-retry" then
+    if id ~= "auto-rebirth" and id ~= "auto-open-three" and id ~= "auto-respawn" and id ~= "auto-rush" and id ~= "auto-skill" and id ~= "auto-retry"
+        and id ~= "auto-world-boss" then
         return false, "Unknown toggle: " .. safeText(id)
     end
     if value then
@@ -4829,6 +5158,9 @@ S.SetFeature = function(id, value)
     end
     if id == "auto-rush" then
         Actions.setRush(value)
+    elseif id == "auto-world-boss" then
+        local ok, reason = Actions.setBoss(value)
+        if not ok then return false, reason end
     elseif id == "auto-retry" then
         Actions.setRetry(value)
     elseif id == "auto-skill" then
@@ -4927,6 +5259,7 @@ S.StopAll = function()
     S.AutoRebirth, S.AutoOpenThree, S.AutoOpen3 = false, false, false
     Actions.setRush(false)
     Actions.setSkill(false)
+    Actions.setBoss(false)
     Actions.setRetry(false)
     tools.RelocateCancel()
     if not HUB_TOOLS then tools.StopAll() end
@@ -4957,7 +5290,7 @@ end
 
 S.GetDiagnostics = function()
     local state = not S.Running and "stopped" or S.Learning and "selecting" or S.Observation and "observing"
-        or (S.AutoRebirth or tools.AntiAFK or S.AutoOpenThree or S.AutoRespawn or S.AutoRush or S.AutoSkill or S.AutoRetry) and "active" or S.LearnedProfile and "learned"
+        or (S.AutoRebirth or tools.AntiAFK or S.AutoOpenThree or S.AutoRespawn or S.AutoRush or S.AutoSkill or S.AutoRetry or S.AutoWorldBoss) and "active" or S.LearnedProfile and "learned"
         or tools.RecordEvents and "waiting" or "disabled"
     return {
         status = state,
@@ -4965,6 +5298,8 @@ S.GetDiagnostics = function()
         metrics = {
             {label = "Auto Rush", value = Actions.rushSummary()},
             {label = "Nút Rush", value = Actions.rushInputSummary()},
+            {label = "Auto World Boss", value = Actions.bossSummary() .. " · " .. S.WorldBoss.casts
+                .. " skill · " .. S.WorldBoss.returns .. " lần về neo"},
             {label = "Auto Retry", value = Actions.retrySummary()},
             {label = "Phát hiện", value = S.Rush.detected .. " · đã thử " .. S.Rush.bubbles .. " · " .. S.Rush.attempts .. " lần chạm"},
             {label = "Chưa xác nhận", value = S.Rush.unconfirmed .. " · tỷ lệ xác nhận "
@@ -4992,7 +5327,7 @@ task.spawn(function()
     while S.Running do
         local guidancePending = S.Guidance and not S.Guidance.Enabled
         local delay = 0.25
-        if S.AutoRebirth and not S.RespawnBusy and not S.Learning and not S.Observation and not guidancePending then
+        if S.AutoRebirth and not S.BossBusy and not S.RespawnBusy and not S.Learning and not S.Observation and not guidancePending then
             local epoch = S.Epoch
             local ok, result = pcall(tickRebirth, epoch)
             if not Recovery.pending then disconnectReset() end
@@ -5020,7 +5355,7 @@ end)
 -- their own dispatch deadline without accelerating Rebirth or overlapping eggs.
 task.spawn(function()
     while S.Running do
-        if S.AutoOpenThree and not S.RespawnBusy and not S.Learning and not S.Observation and not (S.Guidance and not S.Guidance.Enabled) then
+        if S.AutoOpenThree and not S.BossBusy and not S.RespawnBusy and not S.Learning and not S.Observation and not (S.Guidance and not S.Guidance.Enabled) then
             local ok, err = pcall(tickEgg)
             if not ok and S.Running then
                 S.LastError = safeText(err)
@@ -5579,7 +5914,7 @@ print('[SASP Hub] Loaded. No external script downloads. All toggles OFF by defau
 
 end
 
--- Roblox Hub runtime v2.15.0. Build with tools/release.py package-hub.
+-- Roblox Hub runtime v2.17.0. Build with tools/release.py package-hub.
 -- HUB_VERSION, HUB_CATALOG and HUB_MODULES are injected at build time.
 -- All modules are local. Only explicit Telegram delivery uses outbound HTTP.
 
