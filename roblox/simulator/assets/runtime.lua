@@ -113,7 +113,7 @@ vecMeta.__index=function(v,k)if k=='Magnitude' then return math.sqrt(v.X*v.X+v.Y
 local function udim2(xs,x,ys,y)return {X={Scale=xs or 0,Offset=x or 0},Y={Scale=ys or 0,Offset=y or 0}}end
 local function cf(x,y,z)
     local p=type(x)=='table' and vector(x.X,x.Y,x.Z) or vector(x,y,z)
-    return {Position=p,X=p.X,Y=p.Y,Z=p.Z}
+    return {Position=p,X=p.X,Y=p.Y,Z=p.Z,LookVector=vector(0,0,-1)}
 end
 local function color(r,g,b)return {R=r or 0,G=g or 0,B=b or 0}end
 local function hex(c) c=c or color(1,1,1);return string.format('#%02x%02x%02x',math.floor(clamp(c.R,0,1)*255+.5),math.floor(clamp(c.G,0,1)*255+.5),math.floor(clamp(c.B,0,1)*255+.5))end
